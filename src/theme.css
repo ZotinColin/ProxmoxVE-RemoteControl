@@ -113,7 +113,7 @@ dialog::backdrop {background:#090c12a3}
   dialog .sheet>.sheet-body {padding-block:10px}
   dialog .sheet>footer {padding-block:6px}
 }
-@media(max-height:290px) {
+@media(max-height:170px) {
   .sheet>.sheet-body {flex:none;overflow:visible;min-height:0}
 }
 @media(prefers-reduced-motion:reduce) {*,*::before,*::after {transition:none!important;animation:none!important;scroll-behavior:auto!important}}

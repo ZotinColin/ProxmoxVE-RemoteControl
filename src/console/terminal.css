@@ -44,8 +44,13 @@ dialog:has(.output-search) .sheet footer .button {padding-inline:5px;white-space
   .term-scroll {inset:1px 0 1px 5px}
 }
 .monitor-input,.monitor-tools {margin-bottom:4px}
-.monitor-tools .button {flex:1;padding-inline:6px;white-space:nowrap}
+.monitor-tools .button {flex:1 0 auto;padding-inline:6px;white-space:nowrap}
 .monitor-input input {font-family:monospace}
+@media(max-height:260px) {
+  .console:has(.monitor-input) {gap:0}
+  .console .remote-output {padding:4px 8px}
+  .monitor-input,.monitor-tools {margin:0}
+}
 dialog:has(.composer) .sheet footer .button {min-width:0;padding-inline:5px;white-space:nowrap}
 @media(max-height:310px){
   dialog:has(.composer,.output-search) .sheet header {padding-block:0}

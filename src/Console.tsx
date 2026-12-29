@@ -103,10 +103,13 @@ export default function Console({resource,cmd,opts}:Props){
     close();ask(undefined);choose(session.key,m);error('');seek(false)
   }
   const modeLabel=cmd==='upgrade'?'系统升级':cmd==='ceph_install'?'Ceph 安装':viewer==='xtermjs'&&vm?'串口':viewer?names[viewer]:'控制台'
+  const subtitle=(demo?'演示 · ':'')+modeLabel+(finding?' · 重新定位…':guest?' · '+r.vmid+' · '+host:'')
+  const brief=(guest?r.vmid+' · ':'')+(finding?'重新定位…':modeLabel)
   return <>
-    {header((demo?'演示 · ':'')+modeLabel+(finding?' · 重新定位…':guest?' · '+r.vmid+' · '+host:''),()=>show('viewer'),canPower?()=>show('power'):undefined)}
+    {header(subtitle,brief,()=>show('viewer'),canPower?()=>show('power'):undefined)}
     <div className="console" hidden={!active} inert={!active}>
     {panel==='viewer'&&<Sheet title="连接方式" onClose={close}><div className="stack">
+      <small>{sessionName(session)}{guest?' · '+host:''}</small>
       {floating&&viewer==='html5'&&<Toggle value={auto} change={follow}>随远端分辨率调整窗口</Toggle>}
       {peer&&<Group><Row icon={ArrowLeftRight} title={sessionName(peer)} sub="切回已打开的会话" onClick={swapToPeer}/></Group>}
       {!peer&&!cmd&&viewer&&options.length>1&&<Toggle value={preserve} change={keep}>保留当前会话，另开连接</Toggle>}

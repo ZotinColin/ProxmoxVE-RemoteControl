@@ -21,7 +21,7 @@ function inspect(){
   const all=(query,parent=document)=>Array.from(parent.querySelectorAll(query)).filter(active)
   const first=(query,parent)=>all(query,parent)[0]
   const bounds=el=>el.getBoundingClientRect()
-  const title=el=>el.getAttribute('aria-label')||el.className||el.textContent.slice(0,30)
+  const title=el=>el===document.documentElement?'document':el.getAttribute('aria-label')||el.className||el.textContent.slice(0,30)
   const w=innerWidth,h=innerHeight
   function check(ok,message){if(!ok)problems.push(message)}
   function inside(el,area){
@@ -45,6 +45,11 @@ function inspect(){
   const floating=first('.viewer-window.floating')
   const root=all('dialog[open]').at(-1)||first('.viewer-window')||document
   noOverflow(doc)
+  if(doc.scrollWidth>doc.clientWidth+2){
+    const outside=all('body *').filter(el=>bounds(el).right>doc.clientWidth+2&&!el.closest('.key-row,.compare,.vnc-surface,.tab-sizes'))
+    problems.push('right edges '+outside.slice(0,12).map(el=>title(el)+' '+Math.round(bounds(el).right)).join(', '))
+    if(nav)problems.push('nav '+[bounds(nav).width,nav.style.getPropertyValue('--lens-x'),getComputedStyle(nav,'::before').transform])
+  }
   if(main){
     check(doc.scrollHeight<=h+1,'page scrolls behind the header')
     check(!bar.querySelector('[aria-label="前进"]'),'header forward button')
@@ -52,6 +57,7 @@ function inspect(){
   }
   const viewport={left:0,top:0,right:w,bottom:h}
   for(const el of all('.app-bar,.app>main,.app>nav,.activity-dock,dialog[open],.viewer-window,.viewer-window>header,.full-tools'))inside(el,viewport)
+  if(h>=195)for(const el of all('dialog[open] .sheet>footer,.monitor-input,.monitor-tools'))inside(el,viewport)
   for(const el of all('main,.sheet,.sheet-body,.tabs,.app-bar,.console-dock,.remote-bar,.guest-quick,.section-head,.actions,.key-grid',root))noOverflow(el)
   for(const group of all('.app-bar,.app>nav,.tabs,.section-head,.actions,.sheet>footer,.guest-quick,.guest-power,.key-grid,.console-dock,.remote-bar',root)){
     separate(Array.from(group.children).filter(el=>active(el)&&!el.classList.contains('tab-sizes')))
@@ -124,6 +130,10 @@ try {
   const openwrt=page.locator('.overview .resource').filter({hasText:'OpenWrt'})
   await openwrt.waitFor()
   await capture('home')
+  await page.locator('.overview .node-link').first().click()
+  await show('.app>.details .metrics-panel')
+  await capture('node',['compact','large','tablet'])
+  await button('返回').click()
   await page.locator('.server-switch').click()
   await show('dialog[open]')
   await capture('preferences',['compact','large','landscape','tablet'])
@@ -190,10 +200,21 @@ try {
   await button('回看输出').click()
   await capture('output',['compact','large','landscape','keyboard'])
   await close()
+  await page.locator('.session-title').click()
+  await page.locator('dialog .row').filter({hasText:'QEMU 命令行'}).click()
+  await show('.monitor-tools')
+  await capture('monitor',['compact','large','landscape','keyboard'])
   await button('断开并返回').click()
   await button('返回').click()
   await openwrt.waitFor()
   await capture('back',['compact'])
+  const scrollTop=()=>page.locator('.overview').evaluate(el=>el.closest('main').scrollTop)
+  const previous=await scrollTop()
+  await page.keyboard.press('Alt+ArrowRight')
+  await show('.guest-quick')
+  await page.keyboard.press('Alt+ArrowLeft')
+  await openwrt.waitFor()
+  if(Math.abs((await scrollTop())-previous)>1)throw Error('Lost scroll position after navigation')
   // A second run also exercises a persisted log drawer, longer English labels and dark surfaces.
   await page.evaluate(()=>{
     localStorage.setItem('log.height','300')

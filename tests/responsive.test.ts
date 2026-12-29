@@ -31,4 +31,9 @@ test('floating window respects the page header, side rail and task dock if space
   const viewport={width:1024,height:768},area={left:120,top:80,right:1000,bottom:570}
   assert.deepEqual(windowPosition({x:0,y:800},{width:400,height:280},viewport,area),{x:124,y:286})
   assert.deepEqual(windowPosition({x:650,y:0},{width:400,height:56},viewport,area),{x:596,y:84})
+  const landscape={width:736,height:320}
+  const size=windowSize({width:768,height:480},104,landscape,266)
+  const pos=windowPosition({x:8,y:8},size,landscape,{left:0,top:54,right:736,bottom:320})
+  assert.ok(pos.y>=58)
+  assert.ok(pos.y+size.height<=312)
 })

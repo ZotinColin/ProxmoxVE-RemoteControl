@@ -33,7 +33,7 @@
 .app-bar h1:first-child {padding-left:8px;font-size:1.25rem}
 .server-switch {gap:9px}
 .app nav {
-  max-width:496px;margin:6px 0 12px;
+  max-width:496px;margin:6px 0 12px;overflow:clip;
   padding:6px;gap:2px;border:1px solid var(--rim);border-radius:38px;
   background:linear-gradient(153deg,var(--gleam),transparent 43%),var(--material);
   box-shadow:var(--edge-light),var(--depth);
@@ -97,7 +97,7 @@ body:has(dialog[open]) :is(.app nav,.app-bar) {backdrop-filter:none}
 .viewer-window>header strong {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .viewer-window>.console {flex:1;min-height:0;height:auto}
 .viewer-window.floating {
-  inset:auto;width:min(440px,95vw);height:min(460px,56vh);min-width:min(330px,92vw);min-height:min(270px,100vh - 16px);
+  inset:auto;width:min(440px,95vw);height:min(460px,56vh);min-width:min(330px,92vw);min-height:min(230px,100vh - 16px);
   max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);
   padding:0;gap:0;overflow:hidden;border-radius:18px;border:1px solid var(--rim);
   box-shadow:var(--edge-light),0 12px 44px #0004;background:var(--glass-solid)

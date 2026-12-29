@@ -1,6 +1,6 @@
 .remote-bar {display:flex;align-items:center;gap:4px;flex:none}
 .remote-bar small,.remote-bar input {min-width:0;flex:1;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-.console .remote-output {min-height:0;flex:1;overflow:auto;white-space:pre-wrap;user-select:text}
+.console .remote-output {min-height:0;flex:1;overflow:auto;white-space:pre-wrap;user-select:text;margin:0}
 .console .actions input:not([type]) {flex:1}
 
 .viewer-window {gap:4px;padding-inline:6px}
@@ -16,10 +16,15 @@
 .viewer-window.floating .key-row {padding:4px 5px;background:var(--soft)}
 .viewer-window.floating .remote-key {border-radius:7px}
 .viewer-window.floating .practice-caption {padding-block:2px}
-.session-title {display:flex;flex:1;min-width:0;align-items:center;gap:6px;text-align:left}
+.session-title {display:flex;flex:1;min-width:0;align-items:center;gap:6px;text-align:left;container:session-title / inline-size}
 .session-title span {display:flex;flex-direction:column;min-width:0}
 .session-title b,.session-title small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .session-title small {font-size:.75rem}
+.session-title .session-brief {display:none}
+@container session-title (width < 12.5rem) {
+  .session-title .session-detail {display:none}
+  .session-title .session-brief {display:block}
+}
 .viewer-window.immersive {padding:0;background:#101419}
 .viewer-window.immersive .screen {border-radius:0}
 .full-tools {position:absolute;z-index:3;top:4px;right:4px;display:flex;gap:2px}
@@ -82,7 +87,7 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 .session-ime[type=password] {position:absolute;width:1px!important;height:1px;min-height:0!important;max-height:1px;padding:0!important;opacity:0;pointer-events:none;bottom:0;left:4px;border:0!important}
 .remote-notice {color:var(--accent);font-size:.875rem;min-height:42px;border-radius:14px;background:var(--tint)}
 .practice-caption {font:500 .8125rem/1.7 monospace;text-align:center;color:var(--muted)}
-.vnc-screen {position:relative;background:#101419;touch-action:none;overscroll-behavior:contain;user-select:none;cursor:none;padding:0;isolation:isolate;outline:none}
+.vnc-screen {position:relative;background:#101419;touch-action:none;overscroll-behavior:contain;user-select:none;cursor:none;padding:0;isolation:isolate;outline:none;border-radius:0}
 .vnc-surface {position:absolute;inset:0;pointer-events:none}
 .vnc-surface>div {overflow:hidden!important}
 .vnc-surface canvas {position:absolute;left:0;top:0;transform-origin:0 0;margin:0!important;max-width:none}
@@ -92,7 +97,7 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 @container (width < 26rem) {
   .viewer-window.immersive .dock-button span {display:none}
 }
-@container (width < 18rem) {
+@container (width < 270px) {
   .dock-button span {display:none}
 }
 @media(max-width:370px){

@@ -26,8 +26,10 @@ export function windowPosition(pos:{x:number,y:number},size:Size,viewport:Size,a
     y:place(pos.y,size.height,viewport.height,area?.top,area?.bottom)}
 }
 
-export function windowSize(frame:Size,controls:number,viewport:Size){
-  const width=Math.min(560,viewport.width-2*margin),height=viewport.height-2*margin
+export function windowSize(frame:Size,controls:number,viewport:Size,contentHeight=0){
+  const free=contentHeight-2*margin
+  const width=Math.min(560,viewport.width-2*margin)
+  const height=Math.min(viewport.height-2*margin,free>=Math.max(230,controls+80)?free:Infinity)
   const scale=Math.min(1,(width-2)/frame.width,Math.max(1,height-controls)/frame.height)
   return {
     width:Math.min(width,Math.max(330,Math.ceil(frame.width*scale)+2)),

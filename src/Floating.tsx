@@ -9,7 +9,7 @@ import type {ConsolePage,Session} from './console/sessions'
 
 type Actions={start:(page:ConsolePage,mode:Viewer)=>void,swap:()=>void,choose:(key:number,mode:Viewer)=>void}
 type Frame={
-  header:(subtitle:string,menu:()=>void,power?:()=>void)=>ReactNode,
+  header:(subtitle:string,brief:string,menu:()=>void,power?:()=>void)=>ReactNode,
   mini:boolean,full:boolean,floating:boolean,landscape:boolean,rotate:(enabled:boolean)=>void
   auto:boolean,follow:(enabled:boolean)=>void
   session:Session,peer?:Session,active:boolean
@@ -52,7 +52,8 @@ export function Floating({children,floating,setFloat,close,sessions,start:open,s
       if(canvas instanceof HTMLCanvasElement&&auto&&!mini&&canvas.width&&canvas.height){
         const screen=canvas.closest<HTMLElement>('.screen')!
         const chrome=el.offsetHeight-screen.offsetHeight
-        const size=windowSize(canvas,chrome,{width:innerWidth,height:innerHeight})
+        const content=document.querySelector('.app>main:not([hidden])')
+        const size=windowSize(canvas,chrome,{width:innerWidth,height:innerHeight},content?.clientHeight)
         el.style.width=size.width+'px'
         el.style.height=size.height+'px'
       }
@@ -68,7 +69,7 @@ export function Floating({children,floating,setFloat,close,sessions,start:open,s
     window.addEventListener('resize',schedule);adjust()
     return ()=>{cancelAnimationFrame(frame);sizes.disconnect();changes.disconnect();window.removeEventListener('resize',schedule)}
   },[floating,auto,mini,front.key,front.mode])
-  function header(subtitle:string,menu:()=>void,power?:()=>void){
+  function header(subtitle:string,brief:string,menu:()=>void,power?:()=>void){
     if(full)return <div className="full-tools">
       <Button icon={tucked?PanelBottomOpen:PanelBottomClose} aria-label={tucked?'展开会话工具':'隐藏会话工具'} onClick={()=>tuck(!tucked)}/>
       <Button icon={Minimize} aria-label="退出全屏" data-exit-full onClick={()=>expand(false)}/>
@@ -87,7 +88,7 @@ export function Floating({children,floating,setFloat,close,sessions,start:open,s
         place({x:pos.x+(e.key==='ArrowLeft'?-24:e.key==='ArrowRight'?24:0),y:pos.y+(e.key==='ArrowUp'?-24:e.key==='ArrowDown'?24:0)})
       }}><GripVertical size={20}/></button>}
       {mini?<strong>{name}</strong>:<button className="session-title" aria-label={'连接方式 · '+name+' · '+subtitle} onClick={menu}>
-        <span><b>{name}</b><small>{subtitle}</small></span><ChevronDown size={16}/>
+        <span><b>{name}</b><small className="session-detail">{subtitle}</small><small className="session-brief">{brief}</small></span><ChevronDown size={16}/>
       </button>}
       {floating?<>
         <Button icon={mini?Maximize2:Minus} aria-label={mini?'展开':'收起'} variant="plain" onClick={()=>shrink(!mini)}/>
