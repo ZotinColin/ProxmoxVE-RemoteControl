@@ -91,6 +91,15 @@ internal class Vault(context: Context) {
         }
     }
 
+    fun clearUser(id: String): JSONObject {
+        val stored = requireNotNull(read(id))
+        val profile = Profile.parse(stored.getJSONObject("profile"))
+        val anonymous = profile.copy(user = "@" + profile.user.substringAfterLast('@').substringBefore('!'),
+            remember = false, token = false)
+        save(anonymous, "", null)
+        return anonymous.json()
+    }
+
     fun delete(id: String) {
         check(store.edit().remove(id).commit()) { "无法移除连接" }
     }

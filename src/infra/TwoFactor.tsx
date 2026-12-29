@@ -11,10 +11,10 @@ function generateKey(){
   const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
   return Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>alphabet[n&31]).join('')
 }
-export function TwoFactor(){
+export function TwoFactor({initial=''}:{initial?:string}={}){
   const {profile,run}=useApp()
   const {any}=useCapabilities()
-  const [user,select]=useState(''),[search,find]=useState('')
+  const [user,select]=useState(initial),[search,find]=useState('')
   const [entry,edit]=useState<Item>()
   const q=useQuery<Item[]>('/access/tfa')
   const users=useQuery<Item[]>('/access/users')
@@ -96,6 +96,7 @@ function Factor({user,existing:e,close,after}:{user:string,existing:Item,close:(
         <State error={error}/>
         <div className="actions">
           <Button onClick={async()=>{try{await navigator.clipboard.writeText(output);toast('恢复码已复制')}catch{warn('请长按文本复制。')}}}>复制</Button>
+          <Button onClick={()=>native('printRecovery',{text:output}).catch(e=>warn(e.message))}>打印</Button>
           <Button variant="primary" onClick={close}>已保存</Button>
         </div>
       </div>

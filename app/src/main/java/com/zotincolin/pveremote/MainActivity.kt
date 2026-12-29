@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.print.PrintManager
+import android.text.TextUtils
 import android.view.Gravity
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -41,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private lateinit var bridge: Bridge
+    private var printView: WebView? = null
     private var upload: ((Uri?) -> Unit)? = null
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val callback = upload
@@ -51,6 +54,29 @@ class MainActivity : ComponentActivity() {
         val callback = upload
         upload = null
         callback?.invoke(if (result.resultCode == RESULT_OK) result.data?.data else null)
+    }
+
+    /** Never put printable secrets into the application's WebView or a temporary file. */
+    private fun printText(title: String, text: String) {
+        val manager = checkNotNull(getSystemService(PrintManager::class.java)) { "此设备不支持打印" }
+        check(printView == null) { "正在准备打印" }
+        val page = WebView(this)
+        printView = page
+        page.settings.apply {
+            allowFileAccess = false
+            allowContentAccess = false
+            blockNetworkLoads = true
+        }
+        page.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                if (printView !== view) return
+                printView = null
+                manager.print(title, view.createPrintDocumentAdapter(title), null)
+            }
+        }
+        val html = "<meta charset=utf-8><h2>$title</h2><pre style='white-space:pre-wrap;overflow-wrap:anywhere'>" +
+            TextUtils.htmlEncode(text) + "</pre>"
+        page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
     }
 
     private fun usePasskey(json: String, register: Boolean, callback: (String?) -> Unit) {
@@ -132,6 +158,7 @@ class MainActivity : ComponentActivity() {
         bridge = Bridge(
             applicationContext, ::evaluate,
             openWeb = { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+            print = ::printText,
             setTheme = ::setPalette,
             pickFile = { callback ->
                 check(upload == null) { "正在选择文件" }
@@ -176,6 +203,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         upload = null
+        printView?.destroy()
+        printView = null
         if (::bridge.isInitialized) {
             bridge.close()
             root.removeView(web)

@@ -88,14 +88,14 @@ export function MediaField({node,stores,vm}:{node:string,stores:Store[],vm:boole
   </>
 }
 
-export function BridgeField({node,optional,initial}:{node:string,optional?:string,initial?:string}) {
+export function BridgeField({node,optional,initial,name='bridge'}:{name?:string,node:string,optional?:string,initial?:string}) {
   const net=useQuery<{iface:string,type:string}[]>(nodePath(node)+'/network',{type:'any_bridge'})
   const options=net.data?.filter(i=>['bridge','OVSBridge','vnet'].includes(i.type))
   return <Field label="网桥" hint={net.error?'无法读取网桥，请手动填写':undefined}>
-    {options?.length?<select key={node} name="bridge" required={!optional} defaultValue={initial??options.find(o=>o.iface==='vmbr0')?.iface}>
+    {options?.length?<select key={node} name={name} required={!optional} defaultValue={initial??options.find(o=>o.iface==='vmbr0')?.iface}>
       {optional && <option value="">{optional}</option>}
       {initial && !options.some(i=>i.iface===initial) && <option>{initial}</option>}
       {options.map(i=><option key={i.iface}>{i.iface}</option>)}
-    </select>:<input name="bridge" placeholder={optional} defaultValue={initial??'vmbr0'} pattern="[a-zA-Z0-9_.\-]+" required={!optional}/>}
+    </select>:<input name={name} placeholder={optional} defaultValue={initial??'vmbr0'} pattern="[a-zA-Z0-9_.\-]+" required={!optional}/>}
   </Field>
 }

@@ -45,7 +45,7 @@ export type Input={
   key:string,label:string,required?:boolean,kind?:'text'|'textarea'|'email'|'number'|'password'|'url'|'date',
   section?:string,multi?:boolean,suggestions?:string[]|((values:Values)=>string[]),
   placeholder?:string,choices?:Choices,initial?:string,hint?:string,when?:(v:Values)=>boolean,
-  fixed?:boolean,clear?:'empty'|'delete',min?:number
+  fixed?:boolean,clear?:'empty'|'delete',min?:number,max?:number,step?:number|'any'
 }
 export const note:Input={key:'comment',label:'备注',clear:'empty'}
 export const yesNo={1:'是',0:'否'}
@@ -84,7 +84,7 @@ export function Editor({title,fields,source={},onClose,after,request,remove,chil
     void run({...request,path:pathFor?.(values)??request.path,params:{...request.params,...(transform?transform(params,values):params)},after:done})
   }
   return <Sheet title={title} onClose={onClose} footer={<>
-    {remove&&<Button icon={Trash2} variant="danger" onClick={()=>void run({...remove,danger:true,after:done})}>删除</Button>}
+    {remove&&<Button icon={Trash2} variant="danger" onClick={()=>void run({...remove,danger:true,after:()=>{remove.after?.();done()}})}>删除</Button>}
     <Button type="submit" form={id} variant="primary">{submit}</Button>
   </>}>
     <form id={id} className="stack" onSubmit={e=>{e.preventDefault();save()}}>
@@ -105,7 +105,7 @@ export function Editor({title,fields,source={},onClose,after,request,remove,chil
             {f.required&&!initial[f.key]&&<option value="">请选择</option>}
             {value&&!(value in f.choices)&&<option value={value}>{value}</option>}
             {Object.entries(f.choices).map(([k,v])=><option key={k} value={k}>{v}</option>)}
-          </select>:f.kind==='textarea'?<textarea rows={3} {...props}/>:<input {...props} list={hints?.length?optionsId:undefined} type={f.kind??'text'} min={f.min} autoComplete={f.kind==='password'?'new-password':'off'}/>}
+          </select>:f.kind==='textarea'?<textarea rows={3} {...props}/>:<input {...props} list={hints?.length?optionsId:undefined} type={f.kind??'text'} min={f.min} max={f.max} step={f.step} autoComplete={f.kind==='password'?'new-password':'off'}/>}
           {!!hints?.length&&<datalist id={optionsId}>{hints.map(s=><option value={s} key={s}/>)}</datalist>}
         </Field>}{renderField?.(f.key,values)}</Fragment>
         })}</div>

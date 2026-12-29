@@ -57,7 +57,10 @@ export function diskValue(vm:boolean,v:Values,raw=''){
   const first=vm?'file':'volume'
   const current=props(raw,first)
   const value={...current,...subset(v,'disk.')}
-  if(!raw)value[first]=v.existing||v.storage+':'+v.size
+  if(vm&&!raw&&v.source){
+    value.file=v.storage+':0'
+    value['import-from']=v.source
+  } else if(!raw)value[first]=v.existing||v.storage+':'+v.size
   if(vm&&v.format&&!v.existing)value.format=v.format
   if(!vm&&v.mounts)value.mountoptions=Object.keys(subset(v,'opt.')).join(';')
   if(!vm&&v.mapping==='pass')value.idmap='passthrough'

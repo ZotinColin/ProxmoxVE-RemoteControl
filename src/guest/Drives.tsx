@@ -1,8 +1,8 @@
 import {useState} from 'react'
 import {Minus, Plus} from 'lucide-react'
-import {Button,Field,Sheet,State} from '../ui'
+import {Button,Field,Sheet,State,Tabs} from '../ui'
 import {useApp,useCapabilities,useQuery,resourcePath,type Params,type Resource} from '../core'
-import {Check,MediaField,StorageField,submit,useStorage,type Config} from './fields'
+import {storeContent,Check,MediaField,StorageField,submit,useStorage,type Config} from './fields'
 import {Choice,DiskStoreField,Fold,Num,useDiskStores,type DiskStore} from './FormParts'
 import {diskValue,nicValue,props,type Values} from './editorParams'
 import {Network} from './FormParts'
@@ -40,11 +40,27 @@ function IdMap({value,prefix:p}:{value?:string,prefix:string}){
   </Fold>
 }
 
-type DiskProps={vm:boolean,node:string,config:Config,stores:DiskStore[],prefix?:string,start?:number,initialBus?:string,raw?:string,slot?:string,root?:boolean,unprivileged?:boolean}
-export function Drive({vm,node,stores,config,prefix:p='',start,initialBus='scsi',raw,slot,root,unprivileged}:DiskProps){
+function ImageSource({node,prefix}:{node:string,prefix:string}){
+  const content=useStorage(node)
+  const stores=content.stores('import')
+  const [choice,pick]=useState('')
+  const storage=choice||stores[0]?.storage||''
+  const query=useQuery<{format:string,volid:string}[]>(storeContent(node,storage),{content:'import'})
+  const files=(query.data||[]).filter(f=>['qcow2','vmdk','raw'].includes(f.format))
+  return <>
+    <StorageField label="导入源" name={prefix+'src'} value={storage} onChange={pick} stores={stores}/>
+    <State loading={content.loading||query.loading} error={content.error||query.error} retry={()=>{content.reload();query.reload()}}/>
+    <Choice key={storage} label="磁盘镜像" name={prefix+'source'} required choices={{'':files.length?'选择镜像':'无 QCOW2、RAW 或 VMDK 镜像',...Object.fromEntries(files.map(f=>[f.volid,f.volid]))}}/>
+  </>
+}
+
+type DiskProps={importDisk?:boolean,source?:string,vm:boolean,node:string,config:Config,stores:DiskStore[],prefix?:string,start?:number,initialBus?:string,raw?:string,slot?:string,root?:boolean,unprivileged?:boolean}
+export function Drive({source,importDisk,vm,node,stores,config,prefix:p='',start,initialBus='scsi',raw,slot,root,unprivileged}:DiskProps){
   const [bus,set]=useState(slot?.replace(/\d+$/,'')||(vm?initialBus:'mp'))
   const d=props(raw,vm?'file':'volume')
   const bind=d.volume?.startsWith('/')
+  const [importing,toggle]=useState(!!source||!!importDisk)
+  const targets=importing?stores.filter(s=>!s.select_existing):stores
   const [chosen,setStore]=useState<DiskStore>()
   const store=raw?stores.find(s=>d.volume?.startsWith(s.storage+':')):chosen||stores[0]
   const quota=!bind&&!unprivileged&&!['zfs','zfspool'].includes(store?.type||'')
@@ -52,8 +68,10 @@ export function Drive({vm,node,stores,config,prefix:p='',start,initialBus='scsi'
   return <>
     {!slot&&!root&&<Slot config={config} prefix={p} start={start} initial={bus} buses={vm?config.arch==='aarch64'?['scsi','sata','virtio']:undefined:['mp']} onBus={set}/>}
     {!raw&&<>
-      <DiskStoreField vm={vm} stores={stores} prefix={p} existing node={node} onStore={setStore}/>
-      {!store?.select_existing&&<Num label="容量 (GiB)" name={p+'size'} step={0.001} min={0.001} initial={vm?32:8} required/>}
+      {vm&&!source&&!importDisk&&<Tabs value={importing?'image':'new'} items={[{value:'new',label:'空白磁盘'},{value:'image',label:'导入镜像'}]} onChange={k=>{toggle(k==='image');setStore(undefined)}}/>}
+      {source?<input type="hidden" name={p+'source'} value={source}/>:importing&&<ImageSource node={node} prefix={p}/>}
+      <DiskStoreField key={String(importing)} vm={vm} stores={targets} prefix={p} existing={!importing} node={node} onStore={setStore}/>
+      {!importing&&!store?.select_existing&&<Num label="容量 (GiB)" name={p+'size'} step={0.001} min={0.001} initial={vm?32:8} required/>}
     </>}
     {!vm&&!root&&<Field label="挂载路径"><input name={p+'disk.mp'} defaultValue={d.mp} pattern="/[^,]+" required placeholder="/mnt/data"/></Field>}
     <Fold title={vm?'缓存、I/O 与备份':'挂载与备份设置'}>
@@ -92,8 +110,8 @@ export function Drive({vm,node,stores,config,prefix:p='',start,initialBus='scsi'
   </>
 }
 type Save=(title:string,params:Params,danger?:boolean,detail?:string)=>void
-type DeviceProps={r:Resource,c:Config,save:Save,close:()=>void,cloud?:boolean,disk?:string}
-export function Device({r,c,save,close,cloud,disk}:DeviceProps){
+type DeviceProps={r:Resource,c:Config,save:Save,importDisk?:boolean,close:()=>void,cloud?:boolean,disk?:string}
+export function Device({r,c,save,close,cloud,disk,importDisk}:DeviceProps){
   const vm=r.type==='qemu',node=r.node
   const {stores,error,reload}=useDiskStores(node,vm)
   const {can}=useCapabilities()
@@ -109,14 +127,15 @@ export function Device({r,c,save,close,cloud,disk}:DeviceProps){
     const key=disk&&!unused?disk:v.slot
     const val=kind==='disk'?diskValue(vm,v,disk?String(c[disk]):''):kind==='net'?nicValue(vm,'',v):
       kind==='cloud'?v.storage+':cloudinit':(medium==='iso'?v.media:medium)+',media=cdrom'
-    save((disk&&!unused?'修改 ':'添加 ')+key,{[key]:val})
+    const importing=kind==='disk'&&!!v.source
+    save((importing?'导入磁盘到 ':disk&&!unused?'修改 ':'添加 ')+key,{[key]:val},false,importing?val:undefined)
   }
-  return <Sheet title={cloud?'挂载 Cloud-Init':disk?(unused?'重新挂载 ':'编辑 ')+disk:'添加设备'} onClose={close}>
+  return <Sheet title={importDisk?'导入磁盘':cloud?'挂载 Cloud-Init':disk?(unused?'重新挂载 ':'编辑 ')+disk:'添加设备'} onClose={close}>
     <form className="stack" onSubmit={submit(attach)}>
-      {!cloud&&!disk&&<Choice label="设备" name="kind" initial={kind} choices={choices} onChange={set}/>}
+      {!cloud&&!disk&&!importDisk&&<Choice label="设备" name="kind" initial={kind} choices={choices} onChange={set}/>}
       {kind==='disk'?<>
         <State error={error} retry={reload}/>
-        <Drive vm={vm} node={node} stores={stores} config={c} raw={disk?String(c[disk]):undefined}
+        <Drive importDisk={importDisk} vm={vm} node={node} stores={stores} config={c} raw={disk?String(c[disk]):undefined}
           slot={unused?undefined:disk} unprivileged={!!Number(c.unprivileged)} root={disk==='rootfs'}/>
       </>:kind==='net'?<>
         <Slot initial="net" config={c} buses={['net']}/><Network vm={vm} node={node} index={Array.from({length:32},(_,i)=>i).find(i=>!c['net'+i])}/>

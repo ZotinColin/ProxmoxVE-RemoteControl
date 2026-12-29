@@ -125,6 +125,12 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
     catch(e){fail((e as Error).message)}
     askRemove(false)
   }
+  async function clearUser(){
+    try{
+      const item=await native<Saved>('clearUser',{profileId:profile.id})
+      save(profiles.map(p=>p.id===item.id?item:p));start(item)
+    }catch(e){fail((e as Error).message)}
+  }
   function proceed(){if(notice)connected(notice.profile,false)}
   return <main className="login" lang={language}>
     <header className="between"><div className="actions"><Logo/><strong>PVE Remote</strong></div>
@@ -132,7 +138,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
         <Button variant="plain" aria-label="登录页语言 / Login language" onClick={()=>setLanguage(language==='zh'?'en':'zh')}>{t('English','中文')}</Button>}</header>
     <div className="welcome"><h1>{chooser?t('选择服务器','Servers'):challenge?t('二次验证','Verify'):saved?t('登录服务器','Sign in'):t('连接服务器','Connect')}</h1><Rack/></div>
     {chooser?<div className="stack">
-      <Group>{profiles.map(p=><Row key={p.id} icon={Server} title={p.name} sub={p.user+' · '+p.url.replace('https://','')} onClick={()=>start(p)}/>)}</Group>
+      <Group>{profiles.map(p=><Row key={p.id} icon={Server} title={p.name} sub={(p.user.startsWith('@')?'':p.user+' · ')+p.url.replace('https://','')} onClick={()=>start(p)}/>)}</Group>
       <Button icon={Plus} variant="primary" onClick={()=>start(fresh())}>{t('添加服务器','Add server')}</Button>
       {error&&<p role="alert" className="danger-text">{error}</p>}
     </div>:<form onSubmit={submit} className="stack">
@@ -167,6 +173,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
       <details><summary>{t('连接选项','Options')}</summary><div className="stack">
         <Field label={t('服务器别名','Server name')}><input disabled={busy} placeholder={t('默认使用主机名','Host name by default')} value={profile.name} onChange={e=>change({name:e.target.value})}/></Field>
         {profile.fingerprint&&<small>SHA-256<br/>{profile.fingerprint}</small>}
+        {saved&&!saved.user.startsWith('@')&&<Button disabled={busy} onClick={()=>void clearUser()}>{t('清除已存账号和凭据','Forget sign-in details')}</Button>}
         {saved&&<Button disabled={busy} icon={Trash2} onClick={()=>askRemove(true)}>{t('移除服务器','Remove server')}</Button>}
       </div></details></>:<>
         <small>{profile.user} · {profile.name||profile.url}</small>

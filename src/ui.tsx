@@ -1,3 +1,4 @@
+import {t} from './locale'
 import {type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState} from 'react'
 import {glint,useLens} from './glass'
 import {Check, ChevronDown, ChevronRight, LoaderCircle, RefreshCw, X, type LucideIcon} from 'lucide-react'
@@ -5,10 +6,10 @@ import {bytes, clock, percent, resourcePath, usePreference, useQuery, type Resou
 export function Button({icon:Icon,variant='soft',children,className='',type='button',...rest}:ButtonHTMLAttributes<HTMLButtonElement>&{
   icon?:LucideIcon,variant?:'primary'|'danger'|'soft'|'plain'
 }) {
-  return <button type={type} className={['button',variant,!children?'icon':'',className].join(' ')} {...rest}>{Icon && <Icon size={children?18:21}/>} {children}</button>
+  return <button type={type} className={['button',variant,!children?'icon':'',className].join(' ')} {...rest}>{Icon && <Icon size={children?18:21}/>} {typeof children==='string'?t(children):children}</button>
 }
 export function Section({title,action,children}:{title?:string,action?:ReactNode,children?:ReactNode}) {
-  return <section>{(title||action)&&<div className="section-head"><h2>{title}</h2>{action}</div>}{children}</section>
+  return <section>{(title||action)&&<div className="section-head"><h2>{title&&t(title)}</h2>{action}</div>}{children}</section>
 }
 export const Group = ({children}:{children?:ReactNode})=><div className="group panel">{children}</div>
 export function Row({icon:Icon,title,sub,end,onClick,danger}:{icon?:LucideIcon,title:ReactNode,sub?:ReactNode,end?:ReactNode,onClick?:()=>void,danger?:boolean}) {
@@ -19,6 +20,7 @@ export function Row({icon:Icon,title,sub,end,onClick,danger}:{icon?:LucideIcon,t
   </Tag>
 }
 export function Tabs({items,value,onChange}:{items:{value:string,label:string}[],value:string,onChange:(s:string)=>void}) {
+  items=items.map(i=>({...i,label:t(i.label)}))
   const [all,expand]=useState(false)
   const ref=useLens(value+items.length)
   const [room,resize]=useState(360)
@@ -50,11 +52,11 @@ export function Sheet({title,onClose,footer,children}:{title:string,onClose:()=>
   const ref=useRef<HTMLDialogElement>(null), id=useId()
   useEffect(()=>{const d=ref.current!; d.showModal();return ()=>d.close()},[])
   return <dialog ref={ref} aria-labelledby={id} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===ref.current)onClose()}}>
-    <div className="sheet"><header><h2 id={id}>{title}</h2><Button variant="plain" icon={X} aria-label="关闭" onClick={onClose}/></header>
+    <div className="sheet"><header><h2 id={id}>{t(title)}</h2><Button variant="plain" icon={X} aria-label="关闭" onClick={onClose}/></header>
       <div className="sheet-body">{children}</div>{footer&&<footer>{footer}</footer>}</div></dialog>
 }
 export function Field({label,hint,children}:{label:string,hint?:string,children:ReactNode}) {
-  return <label className="field"><span>{label}</span>{children}{hint&&<small>{hint}</small>}</label>
+  return <label className="field"><span>{t(label)}</span>{children}{hint&&<small>{hint}</small>}</label>
 }
 export function State({loading,error,empty,retry}:{loading?:boolean,error?:string,empty?:boolean,retry?:()=>void}) {
   if(!loading&&!error&&!empty)return null
@@ -63,10 +65,10 @@ export function State({loading,error,empty,retry}:{loading?:boolean,error?:strin
 export function Status({value}:{value?:string}) {
   const map:Record<string,string>={online:'在线',running:'运行中',offline:'离线',active:'可用',available:'可用',stopped:'已停止',paused:'已暂停',suspended:'已挂起',unknown:'未知',disabled:'已禁用',enabled:'已启用',OK:'成功',ERROR:'失败',pending:'等待中',mounted:'已挂载',inactive:'未激活',warning:'警告'}
   const tone = ['online','running','active','available','OK','enabled','mounted'].includes(value||'')?'ok':['offline','ERROR','failed'].includes(value||'')?'bad':['warning','pending','paused','suspended'].includes(value||'')?'warn':''
-  return <span className={'status '+tone}><i/>{value?map[value]??value:'未知'}</span>
+  return <span className={'status '+tone}><i/>{t(value?map[value]??value:'未知')}</span>
 }
 export function Facts({data}:{data:Record<string,any>}) {
-  return <dl className="facts panel pad">{Object.entries(data).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v==null||v===''?'—':typeof v==='boolean'?(v?'是':'否'):typeof v==='object'&&!v.$$typeof?JSON.stringify(v):v}</dd></div>)}</dl>
+  return <dl className="facts panel pad">{Object.entries(data).map(([k,v])=><div key={k}><dt>{t(k)}</dt><dd>{v==null||v===''?'—':typeof v==='boolean'?(v?'是':'否'):typeof v==='object'&&!v.$$typeof?JSON.stringify(v):v}</dd></div>)}</dl>
 }
 
 type Sample = {time:number,[key:string]:number}

@@ -94,7 +94,7 @@ export function Hardware({resource:r,config:c,reload}:Props) {
         <Row title={vm?'系统与外设':'容器选项'} icon={Settings} sub={vm?'固件、外设与高级选项':'设备、功能与环境变量'} onClick={()=>show('options')}/>
       </Group>
     </Section>
-    <Section title="磁盘与网络" action={<Button variant="plain" icon={Plus} disabled={!canAdd} onClick={()=>show('add')}>添加</Button>}>
+    <Section title="磁盘与网络" action={<div className="actions">{vm&&grant('Disk')&&<Button variant="plain" onClick={()=>show('import')}>导入磁盘</Button>}<Button variant="plain" icon={Plus} disabled={!canAdd} onClick={()=>show('add')}>添加</Button></div>}>
       <Group>{drives.map(key=>{
         const val=String(c[key]),net=isNet(key),cd=val.includes('media=cdrom')
         return <Row key={key} title={(net?'网卡':driveName(key,val))+' · '+key} sub={val} icon={net?Network:cd?Disc3:HardDrive}
@@ -144,7 +144,7 @@ export function Hardware({resource:r,config:c,reload}:Props) {
         <Button variant="primary" type="submit">保存</Button>
       </form>
     </Sheet>}
-    {(sheet==='add'||sheet==='init') && <Device r={r} c={c} cloud={sheet==='init'} save={save} close={close}/>}
+    {(sheet==='add'||sheet==='init'||sheet==='import') && <Device r={r} c={c} importDisk={sheet==='import'} cloud={sheet==='init'} save={save} close={close}/>}
     {sheet.startsWith('drv:')&&<Device r={r} c={c} disk={selected} save={save} close={close}/>}
     {sheet.startsWith('own:')&&<Reassign r={r} c={c} disk={selected} close={close} done={done}/>}
     {sheet.startsWith('net:') && <NetworkEditor resource={r} name={selected} raw={String(c[selected])} advanced={()=>show('key:'+selected)} save={save} close={close}/>}

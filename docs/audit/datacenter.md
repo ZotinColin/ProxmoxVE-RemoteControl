@@ -1,6 +1,6 @@
 # 数据中心管理功能对照
 
-以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog) 的[桌面数据中心菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Config.js)和 [proxmox-widget-toolkit 5.2.24](https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/debian/changelog) 为基准，对比 [PVE Remote 0.1.3](../../package.json) 的页面、表单与请求。表中 Web 操作链接到固定提交，末列链接到对应的 App 实现或最接近的现有入口。共核对 **204 项**，已覆盖 134 项、部分覆盖 22 项、未覆盖 48 项。
+以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog) 的[桌面数据中心菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Config.js)和 [proxmox-widget-toolkit 5.2.24](https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/debian/changelog) 为基准，对比 [PVE Remote 0.1.4](../../package.json) 的页面、表单与请求。表中 Web 操作链接到固定提交，末列链接到对应的 App 实现或最接近的现有入口。共核对 **204 项**，已覆盖 203 项、部分覆盖 1 项、未覆盖 0 项。
 
 “已覆盖”表示 App 有完成所列操作的入口及提交逻辑。“部分覆盖”表示仅能完成部分流程、字段或对象范围。“未覆盖”也包括能选择类型但填不齐必需字段的情形。仅核对源码，未在实际集群执行这些操作。浏览器跳转、终端手工命令和演示数据均不计入。
 
@@ -12,23 +12,23 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| D01 | [查看集群名称、节点数与配置版本][web1] | 已覆盖 | 数据中心展示集群名、在线数与节点总数、配置版本。 [中心选项][app-dc] |
-| D02 | [查看仲裁和成员在线状态][web2] | 已覆盖 | 显示仲裁是否满足，节点可继续进入详情。 [中心选项][app-dc] |
-| D03 | [对比各节点地址、支持等级、负载与运行时长][web3] | 部分覆盖 | 节点列表有地址和状态，使用率与运行时长需逐台查看，缺少支持等级对照。 [节点][app-node] |
-| D04 | [统计 VM 与容器各状态数量][web4] | 部分覆盖 | 概览统计运行中和总数，未分别汇总暂停、停止与模板。 [概览][app-overview] |
-| D05 | [查看集群 CPU、内存和存储汇总用量][web5] | 未覆盖 | 首页图表针对所选节点，存储卡显示可用项数。 [概览][app-overview] |
-| D06 | [检查集群订阅一致性][web5] | 部分覆盖 | 可逐节点查看订阅，未汇总未订阅或等级混用情况。 [订阅][app-sub] |
+| D01 | [查看集群名称、节点数与配置版本][web1] | 已覆盖 | 数据中心展示集群名、在线数与节点总数、配置版本。 [集群总览][app-cluster] |
+| D02 | [查看仲裁和成员在线状态][web2] | 已覆盖 | 显示仲裁是否满足，节点可继续进入详情。 [集群总览][app-cluster] |
+| D03 | [对比各节点地址、支持等级、负载与运行时长][web3] | 已覆盖 | 集群成员显示各节点地址、支持等级、CPU 负载与运行时长，可进入节点详情。 [集群总览][app-cluster] |
+| D04 | [统计 VM 与容器各状态数量][web4] | 已覆盖 | 分别统计虚拟机及容器的运行、暂停、停止与模板数量。 [集群总览][app-cluster] |
+| D05 | [查看集群 CPU、内存和存储汇总用量][web5] | 已覆盖 | 按核心数加权展示 CPU 使用率，汇总内存和存储用量，共享存储按存储 ID 去重。 [集群总览][app-cluster] |
+| D06 | [检查集群订阅一致性][web5] | 已覆盖 | 汇总节点订阅等级，区分未订阅与等级不一致。 [集群总览][app-cluster] |
 | D07 | [查看和编辑数据中心备注][web6] | 已覆盖 | 数据中心选项可读写 description。 [中心选项][app-dc] |
-| D08 | [查看集群节点 ID、票数及链路][web1] | 部分覆盖 | 展示名称和一个 IP，未列成员 ID、投票数及各 Corosync 链路。 [中心选项][app-dc] |
-| D09 | [创建集群并指定集群网络][web7] | 未覆盖 | 无集群创建向导与链路配置。 [中心选项][app-dc] |
-| D10 | [查看和复制加入信息][web7] | 未覆盖 | 无对端地址、集群指纹及加入信息串的导出操作。 [中心选项][app-dc] |
-| D11 | [辅助或手动加入集群][web7] | 未覆盖 | 无粘贴信息、指定对端、验证指纹和选择集群链路的加入流程。 [中心选项][app-dc] |
-| D12 | [批量启动选定实例][web6] | 部分覆盖 | 可在一个节点全部启动，无法跨节点勾选部分实例。 [节点][app-node] |
-| D13 | [批量关机并配置超时与强制停止][web8] | 部分覆盖 | 可整节点关机，固定不强制停止，未提供实例选择与超时参数。 [节点][app-node] |
-| D14 | [批量挂起实例][web6] | 未覆盖 | 无批量挂起入口。 [节点][app-node] |
-| D15 | [批量迁移实例][web6] | 未覆盖 | 无批量迁移向导。Web 在独立节点隐藏此项。 [节点][app-node] |
-| D16 | [按标签、池、HA 等筛选批量对象并控制并发][web8] | 未覆盖 | 资源搜索结果不能转为批量操作对象，未提供本次操作的并发值。 [节点][app-node] |
-| D17 | [按订阅等级打开支持、论坛、手册和缺陷跟踪][web9] | 未覆盖 | 管理页只有服务器 Web 入口，未提供分类支持页。 [管理菜单][app-manage] |
+| D08 | [查看集群节点 ID、票数及链路][web1] | 已覆盖 | 显示 Corosync 节点编号、投票数与各链路地址。 [集群总览][app-cluster] |
+| D09 | [创建集群并指定集群网络][web7] | 已覆盖 | 指定集群名称、本机链路地址与优先级，提交前确认本机仍为独立节点。 [集群配置][app-setup] |
+| D10 | [查看和复制加入信息][web7] | 已覆盖 | 展示地址与证书指纹，按 Web 的结构编码并复制加入信息。 [集群配置][app-setup] |
+| D11 | [辅助或手动加入集群][web7] | 已覆盖 | 支持解析加入信息或手动输入对端、确认指纹并指定本机链路，提交前复核本机实例与集群状态。 [集群配置][app-setup] |
+| D12 | [批量启动选定实例][web6] | 已覆盖 | 可跨节点选择已停止实例，按 ID 列表批量启动。 [批量操作][app-batch] |
+| D13 | [批量关机并配置超时与强制停止][web8] | 已覆盖 | 可选运行实例，设置关机超时及是否强制停止，确认时列出实例。 [批量操作][app-batch] |
+| D14 | [批量挂起实例][web6] | 已覆盖 | 选择运行中的虚拟机批量挂起。 [批量操作][app-batch] |
+| D15 | [批量迁移实例][web6] | 已覆盖 | 集群可选在线目标、迁移本地磁盘，提交前提示运行中容器将重启。 [批量操作][app-batch] |
+| D16 | [按标签、池、HA 等筛选批量对象并控制并发][web8] | 已覆盖 | 按节点、标签、资源池、类型、状态、HA 筛选，支持选中匹配项并指定并发上限。 [批量操作][app-batch] |
+| D17 | [按订阅等级打开支持、论坛、手册和缺陷跟踪][web9] | 已覆盖 | 可打开论坛、手册及缺陷跟踪，非社区版有效订阅另有支持门户。 [帮助与支持][app-support] |
 | D18 | [按用户能力展示数据中心管理入口][web6] | 已覆盖 | 按 Sys.Audit、存储分配和映射权限筛选管理入口，保留个人账户管理。 [管理菜单][app-manage] |
 
 ## 数据中心选项
@@ -38,20 +38,20 @@
 | D19 | [配置键盘布局与默认控制台][web10] | 已覆盖 | 可填写布局、选择 noVNC、SPICE 或 xterm.js。这里核对的是服务器默认值。 [中心选项][app-dc] |
 | D20 | [配置 HTTP 代理、发信地址与 MAC 前缀][web10] | 已覆盖 | 编辑器提供三项并可清空覆盖值。 [中心选项][app-dc] |
 | D21 | [设置批量操作最大工作进程数][web11] | 已覆盖 | 可设置 max_workers。 [中心选项][app-dc] |
-| D22 | [设置迁移传输方式与网络][web12] | 未覆盖 | 未提供集群迁移网络选项。 [中心选项][app-dc] |
-| D23 | [设置复制传输方式与网络][web13] | 未覆盖 | 单项复制计划仅有目标、时刻和限速等字段。 [中心选项][app-dc] |
-| D24 | [设置 HA 关机策略][web14] | 未覆盖 | 未提供节点关机时 HA 行为选择。 [中心选项][app-dc] |
-| D25 | [设置集群资源调度模式][web15] | 未覆盖 | 无按资源数、静态负载或动态负载调度的选项。 [中心选项][app-dc] |
-| D26 | [设置启动时及自动再平衡][web15] | 未覆盖 | 无自动再平衡开关、阈值、方法、持续时间与最小改善值。 [中心选项][app-dc] |
-| D27 | [配置旧版 U2F AppID 与来源][web16] | 未覆盖 | 无 U2F 集群参数，Web 标明 U2F 已弃用。 [中心选项][app-dc] |
-| D28 | [配置 WebAuthn 依赖方、域 ID 与来源][web17] | 未覆盖 | 无集群级 WebAuthn 设置或自动填充。 [中心选项][app-dc] |
-| D29 | [设置默认、恢复、迁移、克隆及搬盘带宽][web18] | 未覆盖 | 仅有部分单次任务限速，未提供这些全局默认值。 [中心选项][app-dc] |
-| D30 | [设置下一实例 ID 范围、唯一性与强制约束][web19] | 未覆盖 | 创建时能查询可用 ID，无全局分配策略编辑。 [中心选项][app-dc] |
+| D22 | [设置迁移传输方式与网络][web12] | 已覆盖 | 可选加密或明文迁移，并指定迁移网络 CIDR。 [中心选项][app-dc] |
+| D23 | [设置复制传输方式与网络][web13] | 已覆盖 | 按 Web 的加密传输模式配置复制网络。 [中心选项][app-dc] |
+| D24 | [设置 HA 关机策略][web14] | 已覆盖 | 支持条件处理、冻结、故障转移和迁移策略。 [中心选项][app-dc] |
+| D25 | [设置集群资源调度模式][web15] | 已覆盖 | 支持按资源数、静态负载、动态负载进行调度。 [中心选项][app-dc] |
+| D26 | [设置启动时及自动再平衡][web15] | 已覆盖 | 可配置启动选址，静态或动态调度可设自动再平衡、阈值、算法、保持周期和最小改善幅度。 [中心选项][app-dc] |
+| D27 | [配置旧版 U2F AppID 与来源][web16] | 已覆盖 | 可配置已弃用的 U2F AppID 和来源。 [中心选项][app-dc] |
+| D28 | [配置 WebAuthn 依赖方、域 ID 与来源][web17] | 已覆盖 | 支持依赖方名称、域名、来源与子域，按连接主机名预填，提示修改域名影响。 [中心选项][app-dc] |
+| D29 | [设置默认、恢复、迁移、克隆及搬盘带宽][web18] | 已覆盖 | 默认、恢复、迁移、克隆与移动磁盘分别设置 KiB/s 上限。 [中心选项][app-dc] |
+| D30 | [设置下一实例 ID 范围、唯一性与强制约束][web19] | 已覆盖 | 可设置下界、上界、避免重用与强制约束，校验范围顺序。 [中心选项][app-dc] |
 | D31 | [设置令牌过期、延长与权限隔离政策][web20] | 已覆盖 | 在 API 令牌页设置集群最长寿命、默认到期、禁止延长、重新生成例外和权限隔离，需版本支持 token-policy。 [令牌策略][app-token] |
-| D32 | [定制标签形状、顺序、大小写和颜色][web21] | 未覆盖 | 无集群标签样式配置或预览。 [中心选项][app-dc] |
-| D33 | [管理用户可用标签及注册标签][web22] | 未覆盖 | 不能设置标签访问模式、预定义清单和已注册标签。 [中心选项][app-dc] |
-| D34 | [编辑登录同意文本][web23] | 未覆盖 | 数据中心选项中没有 consent-text。 [中心选项][app-dc] |
-| D35 | [编辑数据中心位置][web24] | 未覆盖 | 缺 location 编辑器。 [中心选项][app-dc] |
+| D32 | [定制标签形状、顺序、大小写和颜色][web21] | 已覆盖 | 支持形状、排序、大小写与逐标签前景、背景色预览。 [中心选项][app-dc] |
+| D33 | [管理用户可用标签及注册标签][web22] | 已覆盖 | 支持自由、已有、指定列表或禁用，另可设置预定义及注册标签。 [中心选项][app-dc] |
+| D34 | [编辑登录同意文本][web23] | 已覆盖 | 可编辑登录同意文本或恢复默认。 [中心选项][app-dc] |
+| D35 | [编辑数据中心位置][web24] | 已覆盖 | 支持位置名称、经度和纬度。 [中心选项][app-dc] |
 
 ## 用户、令牌、用户组、角色与授权
 
@@ -101,7 +101,7 @@
 | D72 | [注册 TOTP 并验证一次性密码][web43] | 已覆盖 | 生成密钥与二维码，可设签发者、位数及步长，提交当前验证码验证。 [注册验证][app-factor] |
 | D73 | [注册 WebAuthn 设备][web44] | 部分覆盖 | 接入 Android Credential Manager 注册挑战与回传。要求 RP ID 匹配、服务器关联应用且接受 Android 来源，普通自托管环境可能不满足。 [注册验证][app-factor] |
 | D74 | [添加 Yubico OTP][web45] | 已覆盖 | 提交设备说明与 Yubico OTP 注册。 [注册验证][app-factor] |
-| D75 | [生成、复制或打印恢复码][web46] | 部分覆盖 | 支持一次性生成、显示与复制恢复码，未提供直接打印。 [注册验证][app-factor] |
+| D75 | [生成、复制或打印恢复码][web46] | 已覆盖 | 支持生成、复制并调用 Android 打印服务，关闭前确认已保存。 [验证方式][app-factor] |
 | D76 | [编辑、禁用或删除二次认证方式][web47] | 已覆盖 | 可修改说明、启停和确认删除验证方式，支持操作员密码。 [注册验证][app-factor] |
 
 ## 集群 ACME 账户与验证插件
@@ -109,9 +109,9 @@
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
 | D77 | [列出账户、注册及停用账户][web48] | 已覆盖 | 可选签发机构、提供联系邮箱、确认条款，支持停用。 [ACME][app-acme] |
-| D78 | [查看账户详情][web49] | 部分覆盖 | 有邮箱、状态、签发目录和账户地址，缺创建时间与已接受的条款链接。 [ACME][app-acme] |
+| D78 | [查看账户详情][web49] | 已覆盖 | 账户详情展示创建时间与已接受的服务条款链接。 [ACME][app-acme] |
 | D79 | [添加、修改和删除 DNS 验证插件][web50] | 已覆盖 | 提供服务商选择、验证延迟及凭据更新。 [DNS 插件][app-dns] |
-| D80 | [按 DNS 服务商要求填写凭据][web51] | 部分覆盖 | 可逐行填写环境变量，缺基于服务商定义的字段和帮助。 [DNS 插件][app-dns] |
+| D80 | [按 DNS 服务商要求填写凭据][web51] | 已覆盖 | 按服务商定义生成凭据输入框和帮助。 [DNS 插件][app-dns] |
 
 ## 资源池与成员
 
@@ -156,18 +156,18 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| D110 | [核对仲裁、管理器、节点和服务状态][web63] | 部分覆盖 | 可查标识、节点和状态，缺仲裁、维护排队、管理器及资源模式的专门展示。 [高可用][app-ha] |
-| D111 | [启用 HA 或以冻结、忽略模式解除 HA][web64] | 未覆盖 | 无集群级 Arm 与 Disarm 操作。 [高可用][app-ha] |
+| D110 | [核对仲裁、管理器、节点和服务状态][web63] | 已覆盖 | 分别展示仲裁、主控、节点维护排队、服务状态及隔离模式。 [HA 状态][app-status] |
+| D111 | [启用 HA 或以冻结、忽略模式解除 HA][web64] | 已覆盖 | 支持启用 HA 及按冻结或忽略模式解除保护，解除前提示停用期间风险。 [HA 状态][app-status] |
 | D112 | [让指定节点进入或退出 HA 维护][web64] | 已覆盖 | 可从节点系统页操作。 [节点系统][app-maintenance] |
-| D113 | [由 HA 页面查看和调整集群资源调度策略][web64] | 未覆盖 | 缺 CRS 策略入口。 [高可用][app-ha] |
+| D113 | [由 HA 页面查看和调整集群资源调度策略][web64] | 已覆盖 | HA 状态页可直接进入集群资源调度配置。 [HA 状态][app-status] |
 | D114 | [对比 HA 资源所在节点、请求状态及 CRM 状态][web65] | 已覆盖 | 关联实例名称、节点、请求状态和 CRM 当前状态。 [高可用][app-ha] |
 | D115 | [新增、修改和移除 HA 资源][web66] | 已覆盖 | 可选择实例、变更请求状态、重启次数、重定位次数和备注。 [高可用][app-ha] |
 | D116 | [配置单资源回切和自动再平衡][web66] | 已覆盖 | 支持资源级回切和自动再平衡，需服务端版本支持相应选项。 [高可用][app-ha] |
 | D117 | [设置节点亲和或反亲和、优先级与严格模式][web67] | 已覆盖 | 支持正负亲和、节点优先级字符串及严格限制。 [高可用][app-ha] |
 | D118 | [让指定资源共同部署或分开部署][web68] | 已覆盖 | 可填资源清单并选择亲和方向。 [高可用][app-ha] |
-| D119 | [新建、编辑、启停和删除 HA 规则][web69] | 部分覆盖 | 有对应操作，需手填规则 ID 和资源 ID，缺自动命名及检查实例是否存在。 [高可用][app-ha] |
-| D120 | [查看规则冲突和错误详情][web70] | 未覆盖 | 未提供规则错误状态及冲突详情弹窗。 [高可用][app-ha] |
-| D121 | [查看隔离机制说明][web71] | 未覆盖 | 缺 watchdog 提示。该版 Web 只提供说明和空列表，不计作可编辑隔离命令。 [高可用][app-ha] |
+| D119 | [新建、编辑、启停和删除 HA 规则][web69] | 已覆盖 | 自动生成规则名，可多选实例，校验实例存在与最少数量，支持编辑、启停和移除。 [高可用][app-ha] |
+| D120 | [查看规则冲突和错误详情][web70] | 已覆盖 | 规则列表标示冲突，打开详情后按字段列出服务端错误。 [高可用][app-ha] |
+| D121 | [查看隔离机制说明][web71] | 已覆盖 | HA 状态页可展开 Watchdog 隔离说明。 [HA 状态][app-status] |
 
 ## 集群防火墙与共用规则编辑器
 
@@ -211,7 +211,7 @@
 | D152 | [新建和修改 VNet][web88] | 已覆盖 | 可设名称、区域、别名、标签、VLAN 感知及端口隔离。 [SDN][app-sdn] |
 | D153 | [列出和删除 VNet][web89] | 已覆盖 | 按 VNet 标识进入编辑及删除。 [SDN][app-sdn] |
 | D154 | [为 VNet 创建、编辑和移除子网][web90] | 已覆盖 | 可选 VNet，填写子网、网关、SNAT 与 DHCP DNS。 [SDN][app-sdn] |
-| D155 | [编辑 DHCP 地址范围及 DNS 区域前缀][web90] | 未覆盖 | 无多段起止地址表格及 dnszoneprefix。 [SDN][app-sdn] |
+| D155 | [编辑 DHCP 地址范围及 DNS 区域前缀][web90] | 已覆盖 | 子网可添加、编辑、移除多段 DHCP 起止地址并设置 DNS 区域前缀。 [子网][app-sdn] |
 | D156 | [创建和编辑 BGP 控制器][web91] | 已覆盖 | 按节点生成控制器名，支持 ASN、对端、eBGP、环回、多跳、多路径和进出路由映射。 [控制器][app-sdn-controller] |
 | D157 | [配置 EVPN 控制器][web92] | 已覆盖 | 提供 ASN、对端、Fabric、节点、对等组、BGP 模式、多跳及进出路由映射。 [控制器][app-sdn-controller] |
 | D158 | [创建有效的 IS-IS 控制器][web93] | 已覆盖 | 按节点生成 IS-IS 控制器名，必填域、NET、接口，可设环回接口。 [控制器][app-sdn-controller] |
@@ -219,58 +219,58 @@
 | D160 | [配置 NetBox IPAM][web95] | 已覆盖 | 有 URL、令牌与指纹字段。 [SDN][app-sdn] |
 | D161 | [配置 phpIPAM][web96] | 已覆盖 | 支持 URL、Section、令牌及指纹。 [SDN][app-sdn] |
 | D162 | [配置 PowerDNS 服务][web97] | 已覆盖 | 可增删改 PowerDNS，含 URL、API 密钥、TTL 和指纹，编辑留空保留原密钥。 [DNS 服务][app-sdn-dns] |
-| D163 | [浏览内置 IPAM 的子网、网关与地址分配][web98] | 未覆盖 | 当前 IPAM 页管理提供者，不展示实际地址树。 [SDN][app-sdn] |
-| D164 | [按 VMID、MAC 与 IP 增删改 DHCP 映射][web99] | 未覆盖 | 无静态租约编辑器。 [SDN][app-sdn] |
+| D163 | [浏览内置 IPAM 的子网、网关与地址分配][web98] | 已覆盖 | 按区域、VNet 和子网列出内置 IPAM 地址与网关，可搜索 VMID、IP、MAC。 [地址管理][app-leases] |
+| D164 | [按 VMID、MAC 与 IP 增删改 DHCP 映射][web99] | 已覆盖 | 选择 VNet 与 MAC 新增映射，编辑时关联原 VMID 和 MAC，可删除非网关映射。 [地址管理][app-leases] |
 | D165 | [管理 VNet 防火墙规则和选项][web100] | 已覆盖 | 支持 VNet 转发规则、防火墙开关、默认转发策略和转发日志级别，需对应防火墙后端。 [VNet 防火墙][app-vnet-fw] |
 | D166 | [在区域上下文管理访问控制][web101] | 已覆盖 | 按当前区域路径查看、授予及撤销 ACL。 [区域权限][app-net-acl] |
 | D167 | [按 VNet 或 VLAN 管理权限][web102] | 已覆盖 | 列出 VNet 和 VLAN 的 ACL，可授予整个 VNet 或指定 VLAN 并撤销。 [网络权限][app-net-acl] |
-| D168 | [追踪区域网桥、桥端口和实例网络][web103] | 未覆盖 | 无 VNet、网桥和实例端口关联视图。 [SDN][app-sdn] |
-| D169 | [查看 EVPN 的 IP-VRF 和 MAC-VRF][web101] | 未覆盖 | 无路由、MAC、IP 和下一跳表。 [SDN][app-sdn] |
-| D170 | [列出、新建、编辑或删除 Fabric][web104] | 未覆盖 | 无 Fabric 管理及节点拓扑列表。 [SDN][app-sdn] |
-| D171 | [为 Fabric 添加、编辑、删除节点与接口][web105] | 未覆盖 | 无节点地址及接口分配向导。 [SDN][app-sdn] |
-| D172 | [配置 OpenFabric 参数][web106] | 未覆盖 | 缺 Hello 和 CSNP 间隔及路由过滤。 [SDN][app-sdn] |
-| D173 | [配置 OSPF Fabric][web107] | 未覆盖 | 缺 Area、路由过滤、重分发及接口网络类型。 [SDN][app-sdn] |
-| D174 | [配置 BGP Fabric][web108] | 未覆盖 | 缺 BFD、前缀、进出映射及路由重分发。 [SDN][app-sdn] |
-| D175 | [管理 WireGuard Fabric 节点与外部对端][web109] | 未覆盖 | 无内部或外部角色、公钥、端点和允许地址配置。 [SDN][app-sdn] |
-| D176 | [按节点查看 Fabric 路由、邻居及接口][web110] | 未覆盖 | 缺 Fabric 运行视图，Web 对 WireGuard 不提供路由页。 [SDN][app-sdn] |
-| D177 | [维护前缀列表与条目][web111] | 未覆盖 | 无前缀列表、序号、允许或拒绝动作及长度上下界。 [SDN][app-sdn] |
-| D178 | [维护路由映射][web112] | 未覆盖 | 无顺序、匹配、设置、调用和退出策略编辑器。 [SDN][app-sdn] |
+| D168 | [追踪区域网桥、桥端口和实例网络][web103] | 已覆盖 | 按节点和区域显示网桥、端口、VLAN、实例 ID 及接口编号，可转入实例详情。 [网桥及 VRF][app-bridges] |
+| D169 | [查看 EVPN 的 IP-VRF 和 MAC-VRF][web101] | 已覆盖 | 按节点与 EVPN 区域查询 IP 路由、协议、度量与下一跳，按 VNet 查询 MAC、IP、下一跳。 [网桥及 VRF][app-bridges] |
+| D170 | [列出、新建、编辑或删除 Fabric][web104] | 已覆盖 | 支持创建、修改及删除 Fabric，成员详情显示节点和接口，标注待应用状态。 [Fabric][app-fabric] |
+| D171 | [为 Fabric 添加、编辑、删除节点与接口][web105] | 已覆盖 | 按协议编辑节点与接口，可从节点网卡列表选取，支持移除。 [Fabric][app-fabric] |
+| D172 | [配置 OpenFabric 参数][web106] | 已覆盖 | 可设 IPv4、IPv6 前缀、Hello 与 CSNP 间隔、路由过滤和接口 Hello 倍数。 [Fabric][app-fabric] |
+| D173 | [配置 OSPF Fabric][web107] | 已覆盖 | 支持 OSPF 区域、VRF、过滤与重分发，并按接口选择网络类型。 [Fabric][app-fabric] |
+| D174 | [配置 BGP Fabric][web108] | 已覆盖 | 支持 BFD、前缀、进出路由映射、重分发及节点 ASN，需服务端支持同版 BGP Fabric 字段。 [Fabric][app-fabric] |
+| D175 | [管理 WireGuard Fabric 节点与外部对端][web109] | 已覆盖 | 可选内部节点或外部对端，维护公钥、端点、允许地址、接口及对端关联。 [Fabric][app-fabric] |
+| D176 | [按节点查看 Fabric 路由、邻居及接口][web110] | 已覆盖 | 按节点查看接口、邻居和路由，WireGuard 展示握手与流量，不显示路由页。 [Fabric][app-fabric] |
+| D177 | [维护前缀列表与条目][web111] | 已覆盖 | 可维护前缀列表及条目，支持序号、允许或拒绝及前缀长度边界。 [路由策略][app-route] |
+| D178 | [维护路由映射][web112] | 已覆盖 | 可编辑映射名、顺序、动作、匹配项、设置项、调用及退出跳转策略。 [路由策略][app-route] |
 
 ## 资源映射与自定义 CPU
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
 | D179 | [创建、编辑和删除映射对象][web113] | 已覆盖 | PCI、USB、目录均有对象 ID、映射内容及描述的管理入口。 [映射][app-mapping] |
-| D180 | [按节点添加、更新和移除一条映射][web113] | 部分覆盖 | 可逐行修改完整映射字符串，缺节点树和单行操作。 [映射][app-mapping] |
-| D181 | [选择 PCI 设备并配置介导设备][web114] | 部分覆盖 | 可手填 PCI 路径和设备标识并设置 mdev，缺按主机选择设备及自动填充。 [映射][app-mapping] |
-| D182 | [声明 PCI 映射支持在线迁移][web114] | 未覆盖 | 缺 Web 标为实验性的 live-migration-capable。 [映射][app-mapping] |
-| D183 | [核对 PCI 映射与实际硬件][web115] | 未覆盖 | 无逐节点匹配、子系统 ID 比对及设备变化提示。 [映射][app-mapping] |
-| D184 | [以厂商与产品 ID 或端口映射 USB][web116] | 部分覆盖 | 可录入原始映射，缺 USB 设备与端口选择器。 [映射][app-mapping] |
-| D185 | [验证 USB 映射是否存在][web117] | 未覆盖 | 无逐节点设备匹配状态和缺失提示。 [映射][app-mapping] |
-| D186 | [维护目录对应的节点与路径][web118] | 部分覆盖 | 可输入完整映射，缺独立节点和路径控件。 [映射][app-mapping] |
-| D187 | [列出、添加、编辑和删除集群自定义 CPU 模型][web119] | 未覆盖 | 资源映射只有 PCI、USB 和目录。 [映射][app-mapping] |
-| D188 | [设置自定义 CPU 模型参数][web120] | 未覆盖 | 缺基础模型、Hyper-V 厂商、隐藏虚拟化、物理位宽和标记编辑。 [映射][app-mapping] |
+| D180 | [按节点添加、更新和移除一条映射][web113] | 已覆盖 | 按节点分组显示映射，逐条新增、更换及移除，保存时保留其他节点条目。 [资源映射][app-mapping] |
+| D181 | [选择 PCI 设备并配置介导设备][web114] | 已覆盖 | 从实际 PCI 清单选择并填入标识、路径与 IOMMU 组，可声明 mdev。 [资源映射][app-mapping] |
+| D182 | [声明 PCI 映射支持在线迁移][web114] | 已覆盖 | 提供实验性在线迁移能力声明。 [资源映射][app-mapping] |
+| D183 | [核对 PCI 映射与实际硬件][web115] | 已覆盖 | 展开节点后比对 PCI 路径、设备与子系统 ID、IOMMU 组及 mdev，标出变化。 [资源映射][app-mapping] |
+| D184 | [以厂商与产品 ID 或端口映射 USB][web116] | 已覆盖 | 支持按厂商与产品 ID 或总线端口选取 USB 设备。 [资源映射][app-mapping] |
+| D185 | [验证 USB 映射是否存在][web117] | 已覆盖 | 按节点检查 USB 设备 ID 和端口，提示设备缺失或变更。 [资源映射][app-mapping] |
+| D186 | [维护目录对应的节点与路径][web118] | 已覆盖 | 可分别选择节点、填写目录绝对路径。 [资源映射][app-mapping] |
+| D187 | [列出、添加、编辑和删除集群自定义 CPU 模型][web119] | 已覆盖 | 在资源映射的 CPU 模型页维护自定义模型，包括创建、更新与删除。 [资源映射][app-mapping] |
+| D188 | [设置自定义 CPU 模型参数][web120] | 已覆盖 | 基于节点 CPU 清单提供基础模型建议，支持 Hyper-V 厂商、隐藏标识、地址位宽和扩展标记。 [资源映射][app-mapping] |
 
 ## 通知与指标服务器
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
 | D189 | [管理通知目标并启用或禁用][web121] | 已覆盖 | 四类目标均有列表、新建、修改、删除和禁用字段。 [通知][app-notice] |
-| D190 | [区分内置、已修改和自定义配置并重置][web121] | 未覆盖 | 未辨别来源，内置目标和匹配器缺专门的恢复默认提示。 [通知][app-notice] |
+| D190 | [区分内置、已修改和自定义配置并重置][web121] | 已覆盖 | 显示内置、已修改、自定义来源，已修改的内置配置可确认恢复默认。 [通知][app-notice] |
 | D191 | [向指定目标发送测试通知][web121] | 已覆盖 | 在目标编辑页可确认发送测试。 [通知][app-notice] |
 | D192 | [设置 Sendmail 目标][web122] | 已覆盖 | 可填写邮件地址、收件用户、发件人、作者与备注。 [通知][app-notice] |
 | D193 | [设置 SMTP 目标][web123] | 已覆盖 | 可配置服务器、端口、传输加密、认证信息、收件人和发件人。 [通知][app-notice] |
 | D194 | [设置 Gotify 目标][web124] | 已覆盖 | 支持服务器地址、令牌和备注。 [通知][app-notice] |
-| D195 | [设置 Webhook 方法、地址与请求体][web125] | 部分覆盖 | 支持 GET、POST、PUT，正文需要手动提供 Base64，缺明文编辑与自动转换。 [通知][app-notice] |
-| D196 | [设置 Webhook 请求头和秘密参数][web125] | 未覆盖 | 无键值编辑器或分别保存敏感字段的能力。 [通知][app-notice] |
-| D197 | [维护匹配器和通知目标关联][web126] | 部分覆盖 | 可填写目标并管理启用状态，缺目标复选表及失效目标提示。 [通知][app-notice] |
-| D198 | [按严重级别、字段与日历过滤通知][web126] | 部分覆盖 | 可手填旧式条件，支持全部或任一匹配，缺反向匹配和字段值、时间段选择器。 [通知][app-notice] |
-| D199 | [编辑嵌套匹配表达式][web127] | 未覆盖 | 无新式表达式树、迁移、恰好一项命中、反转及子规则编辑。 [通知][app-notice] |
+| D195 | [设置 Webhook 方法、地址与请求体][web125] | 已覆盖 | 支持选择方法、填写地址与明文正文，读写自动进行 UTF-8 和 Base64 转换。 [通知][app-notice] |
+| D196 | [设置 Webhook 请求头和秘密参数][web125] | 已覆盖 | 分别维护请求头和秘密参数键值，已保存的秘密值留空不变。 [通知][app-notice] |
+| D197 | [维护匹配器和通知目标关联][web126] | 已覆盖 | 可勾选多个目标，提示已禁用和失效目标，保存前检查是否已选目标。 [通知][app-notice] |
+| D198 | [按严重级别、字段与日历过滤通知][web126] | 已覆盖 | 可多选严重级别，按字段候选值或正则匹配，按星期及时段筛选，支持反转。 [条件编辑][app-expression] |
+| D199 | [编辑嵌套匹配表达式][web127] | 已覆盖 | 支持旧规则转为嵌套表达式，可编辑全部、任一、恰好一项、反转及子条件，需服务端支持 expression。 [条件编辑][app-expression] |
 | D200 | [列出、新建、编辑、禁用和移除指标服务器][web128] | 已覆盖 | 可维护 ID、类型、地址、端口和禁用状态。 [指标服务器][app-metrics] |
-| D201 | [配置 Graphite 传输参数][web129] | 部分覆盖 | 支持 UDP 和 TCP，缺路径、MTU 与 TCP 超时。 [指标服务器][app-metrics] |
-| D202 | [配置 InfluxDB 连接与认证][web130] | 部分覆盖 | 支持 UDP、HTTP、HTTPS、组织、桶和令牌，缺 API 前缀、超时、证书验证、批大小及 MTU。 [指标服务器][app-metrics] |
-| D203 | [配置 OpenTelemetry 端点][web131] | 部分覆盖 | 有主机、端口和路径，缺协议、超时、TLS 验证、最大请求体和压缩选项。 [指标服务器][app-metrics] |
-| D204 | [设置 OpenTelemetry 请求头和资源属性][web132] | 未覆盖 | 无 JSON 编辑校验和编码处理。 [指标服务器][app-metrics] |
+| D201 | [配置 Graphite 传输参数][web129] | 已覆盖 | Graphite 支持指标前缀，并按 UDP 或 TCP 配置 MTU 或超时。 [指标服务器][app-metrics] |
+| D202 | [配置 InfluxDB 连接与认证][web130] | 已覆盖 | 支持 UDP、HTTP 和 HTTPS，按协议提供组织、桶、令牌、API 前缀、证书校验、超时、批大小与 MTU。 [指标服务器][app-metrics] |
+| D203 | [配置 OpenTelemetry 端点][web131] | 已覆盖 | 支持 OTLP 协议、路径、超时、TLS 校验、最大请求体、压缩选项。 [指标服务器][app-metrics] |
+| D204 | [设置 OpenTelemetry 请求头和资源属性][web132] | 已覆盖 | 支持以 JSON 对象编辑请求头与资源属性，保存前校验并进行 Base64 编码。 [指标服务器][app-metrics] |
 
 [web1]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Cluster.js
 [web2]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Health.js
@@ -404,42 +404,49 @@
 [web130]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/MetricServerView.js#L200-L396
 [web131]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/MetricServerView.js#L526-L674
 [web132]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/MetricServerView.js#L674-L723
-[app-dc]: ../../src/infra/index.tsx#L38-L71
-[app-node]: ../../src/infra/NodeDetail.tsx#L40-L92
-[app-overview]: ../../src/Overview.tsx#L39-L72
-[app-sub]: ../../src/AccessExtras.tsx#L235-L259
-[app-manage]: ../../src/main.tsx#L59-L97
-[app-access]: ../../src/infra/Access.tsx#L19-L54
-[app-user]: ../../src/infra/Access.tsx#L96-L122
-[app-tfa]: ../../src/infra/TwoFactor.tsx#L14-L54
-[app-token]: ../../src/infra/Access.tsx#L124-L219
-[app-acl]: ../../src/infra/Access.tsx#L55-L94
-[app-domain]: ../../src/AccessExtras.tsx#L16-L90
-[app-acme]: ../../src/AccessExtras.tsx#L153-L207
-[app-dns]: ../../src/AccessExtras.tsx#L208-L234
-[app-pool]: ../../src/infra/index.tsx#L72-L120
-[app-backup]: ../../src/infra/Jobs.tsx#L25-L129
-[app-run]: ../../src/infra/Jobs.tsx#L132-L164
-[app-replica]: ../../src/infra/Jobs.tsx#L166-L213
-[app-ha]: ../../src/infra/Jobs.tsx#L215-L287
-[app-maintenance]: ../../src/infra/NodeDetail.tsx#L93-L129
-[app-fw]: ../../src/infra/Firewall.tsx#L13-L50
-[app-rules]: ../../src/infra/Firewall.tsx#L51-L108
-[app-groups]: ../../src/infra/Firewall.tsx#L109-L145
-[app-sdn]: ../../src/Extensions.tsx#L89-L117
-[app-mapping]: ../../src/Extensions.tsx#L58-L67
-[app-notice]: ../../src/Extensions.tsx#L68-L88
-[app-metrics]: ../../src/Extensions.tsx#L118-L136
-[app-sdn-actions]: ../../src/infra/SDN.tsx#L14-L42
-[app-sdn-status]: ../../src/infra/SDN.tsx#L44-L51
-[app-sdn-pending]: ../../src/infra/SDN.tsx#L53-L82
-[app-sdn-zone]: ../../src/infra/SDN.tsx#L146-L193
-[app-sdn-routes]: ../../src/infra/SDN.tsx#L235-L251
-[app-sdn-controller]: ../../src/infra/SDN.tsx#L194-L223
-[app-sdn-dns]: ../../src/infra/SDN.tsx#L224-L229
-[app-effective]: ../../src/infra/Access.tsx#L10-L18
-[app-factor]: ../../src/infra/TwoFactor.tsx#L56-L131
+[app-dc]: ../../src/infra/DCOptions.tsx
+[app-manage]: ../../src/main.tsx
+[app-access]: ../../src/infra/Access.tsx
+[app-user]: ../../src/infra/Access.tsx
+[app-tfa]: ../../src/infra/TwoFactor.tsx
+[app-token]: ../../src/infra/Access.tsx
+[app-acl]: ../../src/infra/Access.tsx
+[app-domain]: ../../src/AccessExtras.tsx
+[app-acme]: ../../src/AccessExtras.tsx
+[app-dns]: ../../src/AccessExtras.tsx
+[app-pool]: ../../src/infra/index.tsx
+[app-backup]: ../../src/infra/Jobs.tsx
+[app-run]: ../../src/infra/Jobs.tsx
+[app-replica]: ../../src/infra/Jobs.tsx
+[app-ha]: ../../src/infra/Jobs.tsx
+[app-maintenance]: ../../src/infra/NodeSettings.tsx
+[app-fw]: ../../src/infra/Firewall.tsx
+[app-rules]: ../../src/infra/Firewall.tsx
+[app-groups]: ../../src/infra/Firewall.tsx
+[app-sdn]: ../../src/infra/Networks.tsx
+[app-mapping]: ../../src/infra/Mappings.tsx
+[app-notice]: ../../src/infra/Notifications.tsx
+[app-metrics]: ../../src/Extensions.tsx
+[app-sdn-actions]: ../../src/infra/SDN.tsx
+[app-sdn-status]: ../../src/infra/SDN.tsx
+[app-sdn-pending]: ../../src/infra/SDN.tsx
+[app-sdn-zone]: ../../src/infra/SDN.tsx
+[app-sdn-routes]: ../../src/infra/SDN.tsx
+[app-sdn-controller]: ../../src/infra/SDN.tsx
+[app-sdn-dns]: ../../src/infra/SDN.tsx
+[app-effective]: ../../src/infra/Access.tsx
+[app-factor]: ../../src/infra/TwoFactor.tsx
 [app-realm-sync]: ../../src/infra/RealmSync.tsx
-[app-lograte]: ../../src/infra/Firewall.tsx#L146-L164
-[app-vnet-fw]: ../../src/infra/Firewall.tsx#L166-L184
-[app-net-acl]: ../../src/infra/SDN.tsx#L253-L270
+[app-lograte]: ../../src/infra/Firewall.tsx
+[app-vnet-fw]: ../../src/infra/Firewall.tsx
+[app-net-acl]: ../../src/infra/SDN.tsx
+[app-cluster]: ../../src/infra/Cluster.tsx
+[app-support]: ../../src/infra/Cluster.tsx
+[app-setup]: ../../src/infra/Cluster.tsx
+[app-batch]: ../../src/infra/Cluster.tsx
+[app-status]: ../../src/infra/Jobs.tsx
+[app-leases]: ../../src/infra/Networks.tsx
+[app-bridges]: ../../src/infra/Networks.tsx
+[app-fabric]: ../../src/infra/Fabrics.tsx
+[app-route]: ../../src/infra/RoutePolicy.tsx
+[app-expression]: ../../src/infra/MatchExpression.tsx

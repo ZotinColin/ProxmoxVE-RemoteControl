@@ -14,3 +14,12 @@ select.infra-content {min-height:48px;width:auto;padding:8px 12px}
 .infra-editor-section summary {padding:13px 0;cursor:pointer;font-weight:600}
 .infra-many {max-height:220px;overflow:auto}
 .infra-many label {min-height:42px;overflow-wrap:anywhere}
+.infra-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.infra-inline {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.infra-inline>input:not([type=checkbox]):not([type=color]),.infra-inline>select {flex:1 1 120px;min-width:0}
+.infra-inline>input[type=color] {width:52px;padding:5px}
+.infra-level {border-inline-start:3px solid var(--accent);padding-inline-start:10px;min-width:0}
+.infra-preview {font-size:13px;border-radius:6px;padding:4px 9px}
+.infra-preview.circle,.infra-preview.dense {border-radius:50%;display:inline-block;width:20px;height:20px;padding:0;font-size:0}
+.infra-preview.dense {width:10px;height:10px}
+.infra-inline code {overflow-wrap:anywhere;font-size:.85rem}

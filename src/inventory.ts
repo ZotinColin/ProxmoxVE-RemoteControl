@@ -3,8 +3,8 @@ export const tagsOf=(r:Resource)=>String(r.tags??'').split(/[;,\s]+/).filter(Boo
 export function score(r:Resource,query:string){
   const needle=query.trim().toLowerCase()
   if(!needle)return 0
-  if(r.id.toLowerCase()===needle)return 10000
-  const fields=[r.id,r.vmid,label(r),r.node,r.type,r.plugintype,r.pool,r.status,...tagsOf(r)].filter(Boolean).map(v=>String(v).toLowerCase())
+  if(r.uid?.toLowerCase()===needle||r.id.toLowerCase()===needle)return 10000
+  const fields=[r.id,r.uid,r.network,r.sdn,r.vmid,label(r),r.node,r.type,r.plugintype,r.pool,r.status,...tagsOf(r)].filter(Boolean).map(v=>String(v).toLowerCase())
   let total=0
   for(const part of needle.split(/\s+/)){
     const n=Math.max(...fields.map(v=>v===part?6:v.startsWith(part)?3:v.includes(part)?1:0))

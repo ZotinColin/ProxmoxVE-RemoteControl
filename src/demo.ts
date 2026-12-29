@@ -9,11 +9,11 @@ const nodes:Resource[]=hosts.map((node,i)=>({
 }))
 const guests:Resource[]=['OpenWrt','Debian-12','Home-Assistant','Windows-11','Ubuntu-Server','Jellyfin','AdGuard-Home','Alpine-Base'].map((name,i)=>{
   const type=[2,5,6,7].includes(i)?'lxc':'qemu', vmid=100+i, off=[3,7].includes(i)
-  return {name,type,vmid,id:type+'/'+vmid,node:hosts[Math.floor(i/3)],status:off?'stopped':'running',cpu:off?0:[.012,.056,.031,0,.041,.118,.014][i],
+  return {name,type,vmid,uid:'demo-'+vmid,pool:i<4?'home':'home/media',id:type+'/'+vmid,node:hosts[Math.floor(i/3)],status:off?'stopped':'running',cpu:off?0:[.012,.056,.031,0,.041,.118,.014][i],
     maxcpu:4,maxdisk:48*GiB,mem:off?0:(.4+.27*i)*GiB,maxmem:4*GiB,disk:6*GiB,uptime:off?0:1526100-68120*i,template:i===7?1:0,tags:['router','linux','iot','desktop','linux','media','dns','base'][i]}
 })
 const stores=hosts.flatMap((node,i)=>['local','local-lvm'].map((storage,n)=>({
-  node,storage,type:'storage',id:'storage/'+node+'/'+storage,status:'available',shared:0,plugintype:n?'lvmthin':'dir',content:n?'images,rootdir':'backup,iso,vztmpl',
+  node,storage,type:'storage',id:'storage/'+node+'/'+storage,status:'available',shared:0,plugintype:n?'lvmthin':'dir',content:n?'images,rootdir':'backup,iso,vztmpl,import',
   disk:GiB*(n?138+i*88:42+i*6),maxdisk:GiB*(n?450:96)
 })))
 export const sampleResources:Resource[]=[...nodes,...guests,...stores]
@@ -37,6 +37,22 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
   const node=nodes.find(r=>r.node===host)??nodes[0]
   const networks=hosts.map(node=>({node,type:'network',network:'lab','network-type':'simple',id:'network/'+node+'/lab',status:'available'}))
   if(path==='/cluster/resources')return p.type==='network'?networks:p.type?sampleResources:[...sampleResources,...networks]
+  const wwid='3600140507c127dcd72a4140a8b000001'
+  const sampleLun={wwid,name:'home-shared',state:'ok',size:1024*GiB,transport:'fc',multipath:'manual',usage:'unused',
+    'paths-active':2,'paths-total':2,model:'SAN',devpath:'/dev/dm-4','by-id':'/dev/disk/by-id/dm-uuid-mpath-'+wwid,
+    'path-list':[{device:'sdb',state:'active','checker-state':'ready'},{device:'sdc',state:'active','checker-state':'ready'}]}
+  if(kind==='san'&&id==='luns')return [sampleLun]
+  if(path==='/cluster/san/status')return {nodes:Object.fromEntries(hosts.map(n=>[n,{time:now,state:'ok','iscsi-initiator-name':'iqn.2026-01.home:'+n,'nvme-host-nqn':'nqn.2026-01.home:'+n}])),
+    luns:[{...sampleLun,nodes:Object.fromEntries(hosts.map(n=>[n,sampleLun]))}]}
+  if(path==='/cluster/multipath/wwid')return [{wwid,alias:sampleLun.name,'paths-expected':2}]
+  if(path==='/cluster/multipath/wwid/'+wwid)return {wwid,alias:sampleLun.name,'paths-expected':2}
+  if(path==='/cluster/config/join')return {preferred_node:'pve-01',nodelist:hosts.map((name,i)=>({name,nodeid:i+1,quorum_votes:1,pve_addr:'192.168.1.'+(10+i),pve_fp:'DEMO',ring0_addr:'10.0.0.'+(10+i)})),totem:{cluster_name:'HomeLab',interface:{'0':{linknumber:0}}}}
+  if(path==='/cluster/sdn/ipams/pve/status')return [{zone:'lab',vnet:'vnet01',subnet:'10.0.0.0/24',vmid:100,ip:'10.0.0.7',mac:'BC:24:11:33:22:44'}]
+  if(kind==='aplinfo')return [{template:'debian-13-standard_13.0-1_amd64.tar.zst',version:'13.0-1',headline:'Debian 13',architecture:'amd64',size:128*1024**2,description:'Debian 13 Trixie'}]
+  if(kind==='scan'&&id==='lvm')return [{vg:'pve'}]
+  if(kind==='scan'&&id==='lvmthin')return [{lv:'data'}]
+  if(kind==='scan'&&id==='zfs')return [{pool:'tank'}]
+  if(kind==='query-oci-repo-tags')return ['latest','stable','edge']
   if(path==='/cluster/nextid')return 108
   if(path==='/version')return {version:'9.1.0',release:'9.1'}
   if(path==='/cluster/status')return [{type:'cluster',id:'cluster',name:'HomeLab',nodes:3,quorate:1,version:5},...nodes.map((r,i)=>({type:'node',id:r.id,name:r.node,ip:'192.168.1.'+(10+i),online:1,nodeid:i+1}))]
@@ -59,7 +75,7 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
   if(path==='/pools')return [{poolid:'home',comment:'家庭服务'}]
   if(scope!=='nodes')return []
   if(kind==='tasks'){
-    if(!id)return tasks.filter(t=>t.node===host)
+    if(!id)return tasks.filter(t=>t.node===host&&(!p.vmid||+p.vmid===+t.id)&&(!p.typefilter||p.typefilter===t.type)&&(!p.userfilter||t.user.includes(String(p.userfilter)))&&(!p.since||+p.since<=t.starttime)&&(!p.until||+p.until>=t.starttime))
     const task=tasks.find(t=>t.upid===id)!
     if(rest[0]==='status')return {...task,status:task.endtime?'stopped':'running',exitstatus:task.status}
     if(p.start)return []
@@ -81,7 +97,10 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
     const list=stores.filter(s=>s.node===host).map(s=>({...s,active:1,enabled:1,type:s.plugintype,total:s.maxdisk,used:s.disk,avail:s.maxdisk-s.disk}))
     if(!id)return list
     if(rest[0]==='status')return list.find(s=>s.storage===id)
+    if(rest[0]==='prunebackups')return ['protected','keep','remove'].map((mark,i)=>({mark,ctime:now-86400*(i+1),volid:id+':backup/vzdump-qemu-100-'+i+'.vma.zst'}))
+    if(rest[0]==='content'&&rest[1])return {protected:0,notes:'夜间备份'}
     if(rest[0]==='content')return (id==='local'?[
+      {content:'import',volid:'local:import/disk.qcow2',format:'qcow2',size:12*GiB},
       {content:'iso',volid:'local:iso/debian-12-amd64.iso',format:'iso',size:636*1024**2},
       {content:'vztmpl',volid:'local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst',format:'tzst',size:128*1024**2},
       {content:'backup',volid:'local:backup/vzdump-qemu-100-2026_06_11-02_00_00.vma.zst',vmid:100,format:'vma.zst',size:4*GiB,ctime:now-86400}

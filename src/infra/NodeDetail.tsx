@@ -1,4 +1,9 @@
+import {usePageTab} from '../core'
 import {useState} from 'react'
+import {NodeSan} from './San'
+import {Settings} from './NodeSettings'
+import {NodeApt} from './NodeApt'
+import {NodeAccessLog} from './NodeAccessLog'
 import {Services} from './NodeServices'
 import {Journal} from './NodeJournal'
 import {PhysicalDisks} from './NodeDisks'
@@ -8,37 +13,33 @@ import {useCapabilities,bytes,duration,isGuest,label,percent,resourcePath,timest
 import {Button,Facts,Group,Metrics,Row,Section,Sheet,State,Status} from '../ui'
 import {Editor,flag,join,Records,Selector,text,type Input,type Item} from './shared'
 
-export function NodeDetail({resource:r}:{resource:Resource}){
-  const [view,show]=useState('overview')
-  const [repositories,setRepositories]=useState(false)
+export function NodeDetail({resource:r,initial}:{resource:Resource,initial?:string}){
+  const [view,show]=usePageTab(r,initial||'overview')
   const [upgrade,runUpgrade]=useState(false)
   const {can}=useCapabilities()
   const base=resourcePath(r)
   const {run,open}=useApp()
   return <div className="stack">
-    <Selector value={view} onChange={show} labels={{overview:'概况',resources:'资源',network:'网络',services:'服务',disks:'磁盘',hardware:'硬件',updates:'更新',log:'日志',settings:'系统'}}/>
+    <Selector value={view} onChange={show} labels={{overview:'概况',resources:'资源',network:'网络',services:'服务',disks:'磁盘',hardware:'硬件',updates:'更新',log:'日志',access:'访问日志',settings:'系统'}}/>
     {view==='overview'&&<Summary r={r} show={show}/>}
     {view==='resources'&&<Clients r={r}/>}
     {view==='network'&&<NetworkList base={base} node={r.node}/>}
     {view==='services'&&<Services base={base}/>}
-    {view==='disks'&&<PhysicalDisks base={base}/>}
+    {view==='disks'&&<><NodeSan node={r.node}/><PhysicalDisks base={base}/></>}
     {view==='hardware'&&<Hardware base={base}/>}
     {view==='updates'&&<>
       <div className="actions infra-actions">
         <Button icon={Package} onClick={()=>void run({path:base+'/apt/update',title:'更新软件包索引',detail:r.node})}>更新索引</Button>
-        <Button onClick={()=>setRepositories(true)}>软件源</Button>
         {can(base,'Sys.Console')&&can(base,'Sys.Modify')&&<Button icon={SquareTerminal} onClick={()=>runUpgrade(true)}>系统升级</Button>}
         <Button icon={SquareTerminal} disabled={!can(base,'Sys.Console')||r.status==='offline'} onClick={()=>open({kind:'console',resource:r})}>终端</Button>
       </div>
-      <Records title="可更新的软件包" path={base+'/apt/update'} search="搜索软件包"
-        row={(pkg,select)=><Row title={pkg.Package} sub={join(pkg.Title,pkg.OldVersion+' → '+pkg.Version)} onClick={select}/>}
-        details={(p,close)=><Sheet title={p.Package} onClose={close}><Facts data={{当前版本:p.OldVersion,可用版本:p.Version,架构:p.Arch,来源:p.Origin,优先级:p.Priority,描述:p.Description}}/></Sheet>}/>
+      <NodeApt base={base}/>
     </>}
     {upgrade&&<Sheet title="打开系统升级终端" onClose={()=>runUpgrade(false)} footer={<>
       <Button onClick={()=>runUpgrade(false)}>取消</Button>
       <Button variant="primary" onClick={()=>{runUpgrade(false);open({kind:'console',resource:r,cmd:'upgrade'})}}>打开终端</Button>
     </>}><p>{r.node} 将运行交互式升级。请先确认备份和管理连接可用，并在终端内核对软件包变更。</p></Sheet>}
-    {repositories&&<Repositories path={base+'/apt/repositories'} close={()=>setRepositories(false)}/>}
+    {view==='access'&&<NodeAccessLog base={base}/>}
     {view==='log'&&<Journal base={base}/>}
     {view==='settings'&&<Settings r={r}/>}
   </div>
@@ -99,44 +100,6 @@ function Clients({r}:{r:Resource}){
   </>
 }
 
-function Settings({r}:{r:Resource}){
-  const base=resourcePath(r)
-  const {run}=useApp()
-  const [page,select]=useState('')
-  const close=()=>select('')
-  const dns=useQuery(base+'/dns')
-  const time=useQuery(base+'/time')
-  const config=useQuery(base+'/config')
-  const q=useQuery<Item[]>(page==='cert'?base+'/certificates/info':'')
-  const edit=page==='dns'?dns:page==='time'?time:config
-  const options:Record<string,{title:string,fields:Input[]}>={
-    dns:{title:'DNS 服务器',fields:[text('search','搜索域','home.arpa',true),text('dns1','首选 DNS'),text('dns2','备用 DNS'),text('dns3','其他 DNS')].map(f=>({...f,fixed:true}))},
-    time:{title:'时区',fields:[text('timezone','时区','Asia/Shanghai',true)]},
-    config:{title:'节点选项',fields:[{key:'description',label:'备注',kind:'textarea',clear:'delete'},{...text('startall-onboot-delay','开机启动延迟（秒）'),min:0,kind:'number',clear:'delete'},{...text('wakeonlan','网络唤醒 MAC 地址'),clear:'delete'}]}
-  }
-  return <>
-    <Group>
-      <Row icon={Globe} title="DNS 服务器" sub={dns.error||join(dns.data?.search,dns.data?.dns1,dns.data?.dns2)} onClick={()=>select('dns')}/>
-      <Row icon={Clock3} title="时间与时区" sub={time.error||join(time.data?.timezone,timestamp(time.data?.time))} onClick={()=>select('time')}/>
-      <Row icon={PlugZap} title="节点选项" sub={config.error||config.data?.description||'启动延迟、网络唤醒与备注'} onClick={()=>select('config')}/>
-      <Row icon={ShieldCheck} title="证书信息" onClick={()=>select('cert')}/>
-    </Group>
-    <Section title="HA 节点维护"><Group>
-      {['enable','disable'].map(v=>{
-        const title=(v==='enable'?'进入':'退出')+'维护模式'
-        return <Row key={v} title={title} onClick={()=>void run({path:base+'/maintenance',method:'PUT',params:{'maintenance-mode':v},danger:true,title,detail:r.node+' · 可能触发高可用资源迁移。'})}/>
-      })}
-    </Group></Section>
-    {page==='cert'&&<Sheet title="证书信息" onClose={close}><div className="stack">
-      <State {...q} empty={!q.data?.length} retry={q.reload}/>
-      {q.data?.map(c=><Facts key={c.filename} data={{文件:c.filename,主题:c.subject,颁发者:c.issuer,到期时间:timestamp(c.notafter),指纹:c.fingerprint}}/>)}
-    </div></Sheet>}
-    {page&&page!=='cert'&&(edit.data?<Editor title={options[page].title} source={edit.data} onClose={close} after={edit.reload}
-      fields={options[page].fields} request={{path:base+'/'+page,method:'PUT',title:'修改'+options[page].title,detail:r.node,params:{digest:edit.data.digest}}}/>:
-      <Sheet title={options[page].title} onClose={close}><State {...edit} retry={edit.reload}/></Sheet>)}
-  </>
-}
-
 function Hardware({base}:{base:string}){
   const [type,set]=useState('pci')
   const pci=type==='pci'
@@ -153,33 +116,4 @@ function Hardware({base}:{base:string}){
           {设备:d.product,厂商:d.manufacturer,标识:d.vendid+':'+d.prodid,序列号:d.serial,总线:d.busnum,设备号:d.devnum,端口:d.port,速率:d.speed&&d.speed+' Mbps'}}/>
       </Sheet>}/>
   </>
-}
-
-function Repositories({path,close}:{path:string,close:()=>void}){
-  const {run}=useApp()
-  const q=useQuery(path)
-  const digest=q.data?.digest
-  const files:Item[]=q.data?.files??[]
-  const additional:Item[]=q.data?.['standard-repos']?.filter((s:Item)=>s.status==null)??[]
-  return <Sheet title="APT 软件源" onClose={close}>
-    <div className="stack">
-      <State {...q} empty={!files.length&&!additional.length} retry={q.reload}/>
-      {q.data?.errors?.map((e:Item)=><p key={e.path} className="danger-text">{e.path} · {e.error}</p>)}
-      {files.map(f=><Section key={f.path} title={f.path}><Group>
-        {f.repositories.map((r:Item,index:number)=>{
-          const active=flag(r.Enabled)
-          const name=r.URIs.join(', ')
-          return <Row key={index} title={name} sub={join(r.Suites.join(', '),r.Components?.join(', '))}
-            end={<Status value={active?'enabled':'disabled'}/>}
-            onClick={()=>void run({title:(active?'禁用':'启用')+'软件源',detail:join(name,r.Components?.join(', ')),path,
-              params:{digest,path:f.path,index,enabled:!active},danger:true,after:q.reload})}/>
-        })}
-      </Group></Section>)}
-      {q.data?.infos?.map((info:Item,i:number)=><small key={i}>{info.message}</small>)}
-      {!!additional.length&&<Section title="添加标准软件源"><Group>
-        {additional.map(s=><Row key={s.handle} title={s.name} sub={s.handle}
-          onClick={()=>void run({title:'添加软件源',detail:s.name,path,method:'PUT',params:{handle:s.handle,digest},danger:true,after:q.reload})}/>)}
-      </Group></Section>}
-    </div>
-  </Sheet>
 }

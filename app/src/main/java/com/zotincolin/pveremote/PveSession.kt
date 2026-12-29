@@ -165,7 +165,10 @@ internal class PveSession(profile: Profile) : Closeable {
         // Network changes are a sibling of data. Keep the bridge flag out of PVE's query.
         val preview = method == "GET" && params.optInt("__includeChanges") == 1 &&
             path.matches(Regex("/nodes/[^/]+/network"))
+        val withTotal = method == "GET" && params.optInt("_withTotal") == 1 &&
+            path.matches(Regex("/nodes/[^/]+/ceph/log"))
         val query = when {
+            withTotal -> JSONObject(params.toString()).apply { remove("_withTotal") }
             inBody -> null
             preview -> JSONObject(params.toString()).apply { remove("__includeChanges") }
             else -> params
@@ -174,7 +177,7 @@ internal class PveSession(profile: Profile) : Closeable {
         val body = if (inBody) FormBody.Builder().apply {
             form(params) { key, value -> add(key, value) }
         }.build() else null
-        return execute(authenticated(url, method != "GET").method(method, body).build(), preview)
+        return execute(authenticated(url, method != "GET").method(method, body).build(), preview || withTotal)
     }
 
     fun download(path: String, params: JSONObject, target: () -> OutputStream) {

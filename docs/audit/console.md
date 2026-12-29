@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.3][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.4][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -18,7 +18,7 @@
 | C04 | [记住用户名][login] | 已覆盖 | [本地档案][vault]保存完整用户 ID。是否加密保存密码、票据或令牌密钥可单独决定。 |
 | C05 | [登录页选择界面语言][login] | 部分覆盖 | [连接页][alogin]提供中文和英文切换并保留偏好。原生错误提示与登录后的管理页面仍以中文为主。 |
 | C06 | [查看服务器配置的登录声明并确认][login] | 已覆盖 | [原生层][session]从 PVE 首页读取并解码 ConsentText。[登录页][alogin]以纯文本呈现，勾选同意后才能继续。 |
-| C07 | [OpenID Connect 重定向、回调并恢复原页面][login] | 部分覆盖 | [系统浏览器授权][openidapp]核对 state，交由 PVE 校验授权码。身份提供商须允许[指定回调地址][authenv]。尚未恢复登录前的深层页面。 |
+| C07 | [OpenID Connect 重定向、回调并恢复原页面][login] | 部分覆盖 | 身份提供商须允许环回回调。会话过期后可恢复同服务器的资源页，未保留表单或会话连接。 [实现](../../src/main.tsx) |
 | C08 | [按挑战选择可用的第二因素][tfa] | 已覆盖 | [登录流程][loginflow]按挑战列出可用的 TOTP、恢复码、Yubico OTP 和 WebAuthn，支持切换。旧 U2F 分支见 C13。 |
 | C09 | [输入 TOTP 完成第二步][tfa] | 已覆盖 | [原生认证][session]保留挑战票据，以 totp 前缀提交第二步响应。验证失败可重试。 |
 | C10 | [使用 WebAuthn 验证器][tfa] | 部分覆盖 | [登录页][alogin]通过 [Android 凭据管理器][activity]申请公钥凭据。需要[域名关联及 Android 来源支持][authenv]，普通自托管 PVE 的浏览器凭据未必可用。 |
@@ -37,20 +37,20 @@
 | --- | --- | --- | --- |
 | C19 | [查看当前登录身份][workspace] | 已覆盖 | [管理页与连接设置][main]显示用户或令牌 ID、服务器与地址。 |
 | C20 | [显示 PVE 版本][workspace] | 已覆盖 | [管理页][main]读取版本，[节点概况][node]另列节点 PVE 和内核版本。 |
-| C21 | [发现服务器 UI 版本变化并重载前台][workspace] | 未覆盖 | [App][main]运行 APK 内置页面，不检查 `ui-version`，资源刷新只更新数据。 |
-| C22 | [打开当前版本的文档索引][workspace] | 未覆盖 | [管理页][main]能打开 PVE 根地址，缺文档按钮。 |
+| C21 | [发现服务器 UI 版本变化并重载前台][workspace] | 已覆盖 | 监测在线节点 ui-version，变更后可重载内置管理页和授权。 [实现](../../src/Preferences.tsx) |
+| C22 | [打开当前版本的文档索引][workspace] | 已覆盖 | 个人菜单可打开所连接 PVE 的文档索引。 [实现](../../src/Preferences.tsx) |
 | C23 | [全局创建虚拟机][workspace] | 已覆盖 | [概览和资源的加号菜单][main]可进入[创建 QEMU][create]流程。此项只核对入口。 |
 | C24 | [全局创建容器][workspace] | 已覆盖 | [加号菜单][main]可进入[创建 LXC][create]流程。 |
-| C25 | [在个人菜单修改自己的密码][workspace] | 部分覆盖 | [用户列表][access]可选本人、填新密码和操作员密码。缺按当前域能力展示的个人入口及[新密码重复确认][password]。 |
-| C26 | [从个人菜单进入双因素设置][workspace] | 部分覆盖 | [认证与证书][aextra]可查看现有因素和锁定状态，缺个人入口以及[新增、编辑、删除验证器][tfaview]。 |
+| C25 | [在个人菜单修改自己的密码][workspace] | 已覆盖 | 按认证域显示修改密码入口，要求重复新密码并支持操作员验证。 [实现](../../src/Preferences.tsx) |
+| C26 | [从个人菜单进入双因素设置][workspace] | 已覆盖 | 个人菜单可直达本人的验证器管理。 [实现](../../src/Preferences.tsx) |
 | C27 | [浅色、深色或自动主题][themes] | 已覆盖 | [连接与外观][main]提供同类选择，并通知原生层更新系统栏。 |
-| C28 | [登录后切换语言][workspace] | 未覆盖 | [外观设置][main]没有语言菜单。 |
-| C29 | [选择仪表盘汇总哪些存储][settings] | 未覆盖 | [概览][overview]显示存储数量及当前节点根分区，没有汇总范围设置。 |
-| C30 | [单独清除已记住的用户名][settings] | 部分覆盖 | [登录页][alogin]可编辑账户或移除完整档案，不能仅清除用户名并保留其他连接信息。 |
-| C31 | [重置全部布局与列宽][settings] | 未覆盖 | [设置][main]没有可定制列宽和布局重置。 |
-| C32 | [指定摘要使用自动或一至三列][settings] | 未覆盖 | [响应式布局][css]按屏幕宽度切换，不能固定列数。 |
-| C33 | [设置客户机备注默认展开、折叠或空时折叠][settings] | 未覆盖 | [实例详情][guest]只在有描述时展示，缺展开偏好。 |
-| C34 | [设置双击备注开启编辑][settings] | 未覆盖 | [实例详情][guest]没有这项交互偏好。 |
+| C28 | [登录后切换语言][workspace] | 部分覆盖 | 登录后可切换中英文，英文仅覆盖通用控件与常用页面，专业表单及原生错误仍以中文为主。 [实现](../../src/Preferences.tsx) |
+| C29 | [选择仪表盘汇总哪些存储][settings] | 已覆盖 | 指定概览存储范围，共享存储只汇总一次。 [实现](../../src/Preferences.tsx) |
+| C30 | [单独清除已记住的用户名][settings] | 已覆盖 | 登录页可清除账号及关联凭据，保留地址和证书。 [实现](../../src/Login.tsx) |
+| C31 | [重置全部布局与列宽][settings] | 已覆盖 | 可重置布局、资源表首列宽度、图表与会话偏好。 [实现](../../src/Preferences.tsx) |
+| C32 | [指定摘要使用自动或一至三列][settings] | 已覆盖 | 宽屏可设置概览一至三列，窄屏保留单列。 [实现](../../src/Preferences.tsx) |
+| C33 | [设置客户机备注默认展开、折叠或空时折叠][settings] | 已覆盖 | 可设置空时收起、默认展开或默认收起。 [实现](../../src/Preferences.tsx) |
+| C34 | [设置双击备注开启编辑][settings] | 已覆盖 | 可按偏好双击备注进入编辑。 [实现](../../src/Preferences.tsx) |
 | C35 | [保存及重置 noVNC 默认缩放方式][settings] | 已覆盖 | 会话设置可记忆缩放模式并恢复默认。 [实现](../../src/Console.tsx) |
 | C36 | [设置与重置 xterm.js 字体、字号、字距、行高][settings] | 已覆盖 | 终端样式可修改字体、字号、字距和行高，支持恢复默认。 [实现](../../src/Console.tsx) |
 
@@ -63,7 +63,7 @@
 | C39 | [按对象类型展开文件夹视图][views] | 已覆盖 | 按类型组织为可收起的对象组。 [实现](../../src/Overview.tsx) |
 | C40 | [按资源池浏览实例][views] | 已覆盖 | 按资源池展开成员，未分配资源单独成组。 [实现](../../src/Overview.tsx) |
 | C41 | [按标签分组，同一对象出现在多个标签下][views] | 已覆盖 | 按标签展开，多标签实例在各组重复显示。 [实现](../../src/Overview.tsx) |
-| C42 | [从树中进入 SDN 与网络资源][workspace] | 部分覆盖 | 列出集群返回的 SDN 对象，可进入 SDN 管理，未自动定位单个 VNet。 [实现](../../src/Overview.tsx) |
+| C42 | [从树中进入 SDN 与网络资源][workspace] | 已覆盖 | 可从区域和网络资源直达对应 SDN 管理入口。 [实现](../../src/Overview.tsx) |
 | C43 | [按 VMID 或名称排序并记忆设置][treesettings] | 已覆盖 | 可保存 ID、名称或用量排序。 [实现](../../src/Overview.tsx) |
 | C44 | [将模板集中排列][treesettings] | 已覆盖 | 筛选中可将模板统一放在末尾。 [实现](../../src/Overview.tsx) |
 | C45 | [配置 VM 与 CT 是否分组][treesettings] | 已覆盖 | 可切换 VM 和 CT 合并或分别排列。 [实现](../../src/Overview.tsx) |
@@ -72,8 +72,8 @@
 | C48 | [资源更新后同步对象位置和状态][tree] | 已覆盖 | 资源轮询后重新计算各组和排序。 [实现](../../src/Overview.tsx) |
 | C49 | [从资源树或表格打开对象快捷命令][tree] | 已覆盖 | 行尾菜单和长按均可打开对象操作。 [实现](../../src/Overview.tsx) |
 | C50 | [双击非模板客户机直接开默认控制台][viewer] | 已覆盖 | 非模板客户机支持双击打开默认控制台。 [实现](../../src/Overview.tsx) |
-| C51 | [调整导航与日志区域大小、收起日志][workspace] | 未覆盖 | [App][main]采用页面切换，没有可调分栏。 |
-| C52 | [页面后退、前进及通过 URL 恢复对象和标签页][history] | 部分覆盖 | [页面栈][main]和[系统返回键][activity]支持回退及恢复滚动位置。没有前进操作和 URL 深链接。 |
+| C51 | [调整导航与日志区域大小、收起日志][workspace] | 已覆盖 | 平板可调整侧栏宽度，底部任务与日志可调高度及收起。 [实现](../../src/Preferences.tsx) |
+| C52 | [页面后退、前进及通过 URL 恢复对象和标签页][history] | 部分覆盖 | 详情页提供后退和前进，URL 片段可恢复节点、实例、存储和主标签。尚未覆盖全部子页，也未注册系统级外部深链。 [实现](../../src/routes.ts) |
 | C53 | [切换视图后记住上次资源树模式][views] | 已覆盖 | 记住资源分组模式、表格模式及筛选偏好。 [实现](../../src/Overview.tsx) |
 | C54 | [用名称、VMID、类型、节点、池名或标签搜索实例][search] | 已覆盖 | [资源搜索][overview]对这些字段做不区分大小写的子串匹配。 |
 | C55 | [全局检索节点、存储和资源池对象并跳转][search] | 已覆盖 | 可搜索节点、存储和资源池并访问对应详情。 [实现](../../src/Overview.tsx) |
@@ -118,7 +118,7 @@
 | C84 | [从节点 Shell 页打开 xterm.js][wnode] | 已覆盖 | [节点概况与更新页][node]都提供[节点终端][console]。 |
 | C85 | [通过分裂按钮切换可用的控制台类型][split] | 已覆盖 | 会话顶部下拉切换当前可用的连接方式。 [实现](../../src/Console.tsx) |
 | C86 | [按数据中心默认值、实例 SPICE 和串口能力回退选择][viewer] | 已覆盖 | 依据集群偏好、串口与 SPICE 能力选择，缺失时回退。 [实现](../../src/Console.tsx) |
-| C87 | [将 noVNC 或 xterm.js 弹出为独立窗口][viewer] | 未覆盖 | [控制台页][main]占用当前导航栈，不能在独立窗口保留会话并继续管理。 |
+| C87 | [将 noVNC 或 xterm.js 弹出为独立窗口][viewer] | 部分覆盖 | 可将会话切到应用内独立浮窗并继续管理其他对象，支持移动与收起。无法作为独立 Android 任务窗口。 [实现](../../src/Floating.tsx) |
 | C88 | [按 VM.Console 和 Sys.Console 权限隐藏或禁用入口][vm] | 已覆盖 | 按 VM.Console 或 Sys.Console 控制入口和连接方式。 [实现](../../src/Console.tsx) |
 | C89 | [有串口能力时打开 QEMU 的 xterm.js 串口终端][vm] | 已覆盖 | 有串口时可使用 QEMU 的 termproxy。 [实现](../../src/Console.tsx) |
 | C90 | [为支持 SPICE 的 QEMU 生成 virt-viewer 连接文件][viewer] | 已覆盖 | 可为配置 SPICE 的 QEMU 保存 .vv 文件。 [实现](../../src/Console.tsx) |
@@ -128,7 +128,7 @@
 | C94 | [选择 noVNC 打开节点 Shell][vbase] | 已覆盖 | 节点可通过 noVNC 打开 Shell。 [实现](../../src/Console.tsx) |
 | C95 | [为特定应用容器显示控制台兼容性提醒][embedded] | 已覆盖 | 自定义入口的应用容器显示兼容性提示。 [实现](../../src/Console.tsx) |
 | C96 | [从更新页启动系统升级控制台][wnode] | 已覆盖 | 更新页核对后启动 upgrade 交互终端。 [实现](../../src/Console.tsx) |
-| C97 | [在 Ceph 安装向导中运行带参数的安装终端][ceph] | 未覆盖 | [Ceph 面板][disks]有初始化等管理操作，[终端][console]没有 `ceph_install` 命令及参数传递。 |
+| C97 | [在 Ceph 安装向导中运行带参数的安装终端][ceph] | 已覆盖 | 安装向导可按版本和软件仓库启动 ceph_install 终端。 [实现](../../src/ceph/Setup.tsx) |
 | C98 | [进入 QEMU Monitor、执行命令与回看历史][monitor] | 已覆盖 | 独立 Monitor 支持执行命令和回看本次历史。 [实现](../../src/Console.tsx) |
 
 ## noVNC 的画面、输入与会话
@@ -141,7 +141,7 @@
 | C102 | [用本地缩放适应窗口或恢复原尺寸][vbase] | 已覆盖 | [缩放按钮][console]切换适应屏幕和原始大小。 |
 | C103 | [裁剪到窗口并单独控制拖动画面][deb] | 已覆盖 | 裁剪模式下独立切换画面拖动。 [实现](../../src/Console.tsx) |
 | C104 | [请求远端桌面跟随窗口调整分辨率][settings] | 已覆盖 | 远程缩放模式请求调整桌面，取决于服务端支持。 [实现](../../src/Console.tsx) |
-| C105 | [按远端帧缓冲变化自动调整弹窗尺寸][vbase] | 未覆盖 | [App][console]没有独立弹窗和自动改变窗口尺寸的选项。Web 还受缩放、裁剪、全屏及浏览器权限约束。 |
+| C105 | [按远端帧缓冲变化自动调整弹窗尺寸][vbase] | 已覆盖 | 应用内浮窗可跟随远端帧缓冲尺寸变化，限制在设备可用范围。 [实现](../../src/Floating.tsx) |
 | C106 | [全屏切换并调整缩放][fullscreen] | 已覆盖 | 支持应用内全屏切换与缩放。 [实现](../../src/Console.tsx) |
 | C107 | [切换本地光标][cursor] | 已覆盖 | 可切换本地指针显示。 [实现](../../src/Console.tsx) |
 | C108 | [只读查看并禁用输入][deb] | 已覆盖 | 仅查看模式禁用远端输入。 [实现](../../src/Console.tsx) |
@@ -230,7 +230,7 @@
 [tasks]: ../../src/Tasks.tsx
 [console]: ../../src/Console.tsx
 [model]: ../../src/model.ts
-[disks]: ../../src/Disks.tsx#L157
+[disks]: ../../src/Disks.tsx
 [build]: ../../app/build.gradle.kts
 [session]: ../../app/src/main/java/com/zotincolin/pveremote/PveSession.kt
 [vault]: ../../app/src/main/java/com/zotincolin/pveremote/Vault.kt

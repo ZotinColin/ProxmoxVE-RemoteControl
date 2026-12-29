@@ -56,3 +56,7 @@ npm run build
 - **上传**　原生层按 [PVE 桌面端](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js)顺序发送内容类型、可选的校验算法与校验值、文件名及数据。文件须有已知大小，云端文档未显示大小时请先保存到设备。对于 `.img`，选择格式只确定上传文件的扩展名，文件内容按原样传输。上传进度到达 100% 后仍需查看 PVE 任务结果。
 
 OpenID 与 WebAuthn 的兼容性还需在采用相应认证配置的真实节点和 Android 设备上验证。
+
+## 云端界面验收
+
+GitHub Actions 在 Android 模拟器上从上一版覆盖安装，使用只读演示集群检查登录、概览、实例配置、控制台悬浮与收起、返回原页、存储和 SAN 入口。每步保留截图供排查。测试定义见 [smoke.sh](../.github/scripts/smoke.sh)。资源受限的工作机可直接交由 Actions 运行界面构建与验收。

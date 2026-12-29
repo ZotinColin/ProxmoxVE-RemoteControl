@@ -1,3 +1,5 @@
+import {usePreference,usePageTab} from '../core'
+import {Editor} from '../infra/shared'
 import {useState} from 'react'
 import {
   ArrowRightLeft, Box, ChevronDown, Copy, Cpu, HardDrive, LayoutTemplate, MemoryStick, Monitor, Moon,
@@ -16,7 +18,6 @@ import {PathACL} from '../infra/Access'
 import {Replication,HighAvailability} from '../infra/Jobs'
 import './guest.css'
 
-export {CreateGuest, Restore} from './create'
 
 const tabs=[
   {value:'overview',label:'概览'}, {value:'hardware',label:'配置'}, {value:'snapshot',label:'快照'}, {value:'backup',label:'备份'}
@@ -29,11 +30,13 @@ const powerLabels:Record<string,[string,LucideIcon,string?]>={
 
 export function Guest({resource,initial}: {resource:Resource,initial?:string}) {
   const {open,run,resources}=useApp()
-  const [requested,select]=useState(initial||'overview')
+  const [requested,select]=usePageTab(resource,initial||'overview')
   const {can}=useCapabilities()
   const allowed=(priv:string)=>can('/vms/'+resource.vmid,'VM.'+priv)
   const [sheet,show]=useState('')
   const close=()=>show('')
+  const [noteMode]=usePreference('note.mode','auto')
+  const [doubleClick]=usePreference('note.dbl',true)
   const base=resourcePath(resource)
   const current=useQuery(base+'/status/current',undefined,10000)
   const config=useQuery<Config>(base+'/config')
@@ -90,6 +93,13 @@ export function Guest({resource,initial}: {resource:Resource,initial?:string}) {
         </div>
         <Metrics resource={r}/>
       </>}
+      {config.data&&<details className="panel pad guest-note" open={noteMode==='open'||noteMode==='auto'&&!!config.data.description}>
+        <summary>备注</summary>
+        <p onDoubleClick={()=>{if(doubleClick&&allowed('Config.Options'))show('note')}}>{config.data.description||'暂无备注'}</p>
+        {allowed('Config.Options')&&<Button onClick={()=>show('note')}>编辑备注</Button>}
+      </details>}
+      {sheet==='note'&&<Editor title="编辑备注" fields={[{key:'description',label:'备注',kind:'textarea',clear:'empty'}]}
+        source={config.data} onClose={close} after={reload} request={{title:'更新备注',path:base+'/config',method:'PUT',params:{digest:config.data?.digest}}}/>}
       <Facts data={{
         ...(vm?{'宿主内存':bytes(r.memhost)}:{'交换空间':bytes(r.swap)+' / '+bytes(r.maxswap),'无特权':!!Number(config.data?.unprivileged),'系统':config.data?.ostype}),
         '架构':config.data?.arch||(vm?host?.['host-arch']||'x86_64':'amd64'),
@@ -99,7 +109,7 @@ export function Guest({resource,initial}: {resource:Resource,initial?:string}) {
         '网络收 / 发':bytes(r.netin)+' / '+bytes(r.netout),
         '随节点启动':config.data ? !!+config.data.onboot : undefined,
         ...(r.pool?{'资源池':r.pool}:{}),...(r.tags?{'标签':r.tags.split(';').join(' · ')}:{}),
-        ...(config.data?.description?{'备注':config.data.description}:{})
+
       }}/>
       <Group>
         <Row title="实例身份" icon={Copy} sub={r.uid||meta.uid||'尚未注册'} onClick={()=>show('identity')}/>

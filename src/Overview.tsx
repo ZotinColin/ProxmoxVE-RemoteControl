@@ -1,3 +1,5 @@
+import {DashboardStorage} from './Preferences'
+import {t} from './locale'
 import {score,groupNames,tagsOf} from './inventory'
 import {useState,useRef} from 'react'
 import {Ellipsis,Folder,Network,Table2,List, Box, Check, ChevronDown, ChevronRight, HardDrive, Monitor, MonitorDot, Pin, Search, Server, SlidersHorizontal, X, type LucideIcon} from 'lucide-react'
@@ -5,8 +7,8 @@ import {bytes, duration, isGuest, isOn, label, percent, resourcePath, useApp, us
 import {Button, Field, Group, Row, Section, Sheet, State, Status, Tabs, Trend} from './ui'
 import {TaskList} from './Tasks'
 
-export const resourceKinds:Record<string,string>={node:'节点',qemu:'虚拟机',lxc:'容器',storage:'存储',pool:'资源池',sdn:'网络'}
-const icons:Record<string,LucideIcon>={node:Server,qemu:Monitor,lxc:Box,storage:HardDrive,pool:Folder,sdn:Network}
+export const resourceKinds:Record<string,string>={node:'节点',qemu:'虚拟机',lxc:'容器',storage:'存储',pool:'资源池',sdn:'SDN',network:'网络'}
+const icons:Record<string,LucideIcon>={node:Server,qemu:Monitor,lxc:Box,storage:HardDrive,pool:Folder,sdn:Network,network:Network}
 export const resourceKind=(r:Resource)=>isGuest(r)?'guest':r.type as 'node'|'storage'
 function Summary({node,choose}:{node:Resource,choose:()=>void}){
   const {open}=useApp()
@@ -50,13 +52,16 @@ export function Overview({browse,pins}:{browse:(kind:string)=>void,pins:string[]
       {node&&<Summary node={node} choose={()=>show(true)}/>}
       <div className="totals panel">{['qemu','lxc','storage'].map(k=>{
         const Icon=icons[k], all=resources.filter(r=>r.type===k&&!r.template)
-        return <button key={k} aria-label={resourceKinds[k]+'，'+(k==='storage'?'可用':'运行中')+' '+all.filter(isOn).length+'，共 '+all.length} onClick={()=>browse(k)}><span><Icon size={17}/>{resourceKinds[k]}</span>
+        return <button key={k} aria-label={resourceKinds[k]+'，'+(k==='storage'?'可用':'运行中')+' '+all.filter(isOn).length+'，共 '+all.length} onClick={()=>browse(k)}><span><Icon size={17}/>{t(resourceKinds[k])}</span>
         <b>{all.filter(isOn).length}<small> / {all.length}</small></b></button>
       })}</div>
     </div>
     <div className="stack">
       {!!items.length&&<Section title={pinned.length?'已置顶':'实例'} action={<Button variant="plain" onClick={()=>browse('all')}>全部资源 <ChevronRight size={15}/></Button>}>
         <ResourceList items={items} pins={pins}/></Section>}
+    </div>
+    <div className="stack">
+      <DashboardStorage/>
       <Section title="最近任务"><TaskList short/></Section>
     </div>
     {pick&&<Sheet title="切换节点" onClose={()=>show(false)}><Group>
@@ -90,7 +95,11 @@ export function Inventory({kind,change,pins,focus}:{kind:string,change:(k:string
     groups.get(name)!.push(r)
   }
   function visit(r:Resource,initial?:string){
-    if(r.type==='sdn')open({kind:'more',category:'sdn'})
+    if(r.type==='sdn'||r.type==='network'){
+      const network=(r.network||r.id).split('/')
+      const index=network.indexOf('vnet')
+      open({kind:'more',category:'sdn',initial:r.sdn?'zone/'+r.sdn:'vnet/'+(index>=0?network[index+2]:network.at(-1))})
+    }
     else if(r.type==='pool')open({kind:'datacenter',initial:'pools/'+r.pool})
     else open({kind:resourceKind(r),resource:r,initial})
   }

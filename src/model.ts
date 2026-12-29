@@ -8,7 +8,7 @@ export type Page =
   | {kind:'guest'|'node'|'storage'|'firewall',resource:Resource,initial?:string}
   | {kind:'console',resource:Resource,cmd?:'upgrade'|'ceph_install',opts?:string}
   | {kind:'create',type:'qemu'|'lxc',node?:string}
-  | {kind:'datacenter',initial?:string} | {kind:'more',category:string}
+  | {kind:'datacenter',initial?:string} | {kind:'more',category:string,initial?:string}
   | {kind:'tasks',node:string,vmid?:number}
   | {kind:'task',node:string,upid:string}
   | {kind:'restore',node:string,volume:string,type:'qemu'|'lxc'}
@@ -20,7 +20,7 @@ export function resourcePath(r:Resource) {
   if (r.type === 'storage') return base+'/storage/'+enc(r.storage!)
   return base+'/'+r.type+'/'+enc(r.vmid!)
 }
-export const label = (r:Resource) => r.name || r.storage || (r.vmid ? r.type.toUpperCase()+' '+r.vmid : r.node)
+export const label = (r:Resource) => r.name || r.storage || r.network || r.sdn || (r.type==='pool'&&r.pool) || (r.vmid ? r.type.toUpperCase()+' '+r.vmid : r.node)
 export const isGuest = (r:Resource) => r.type==='qemu'||r.type==='lxc'
 export const isOn = (r:Resource) => ['running','online','available','active'].includes(r.status || '')
 export function bytes(n?:number) {

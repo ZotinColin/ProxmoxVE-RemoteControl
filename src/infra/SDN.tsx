@@ -58,7 +58,7 @@ export function SDNObjects({kind}:{kind:Kind}){
     details={(item,close,reload)=><SDNObject kind={kind} item={item} close={close} reload={reload}/>}/>
 }
 
-function Pending({item}:{item:Item}){
+export function Pending({item}:{item:Item}){
   if(!item.state)return null
   const changes=Object.entries(item.pending||{}).filter(([key,value])=>stringValue(value)!==stringValue(item[key]))
   return <Section title={stages[item.state]}>
@@ -68,7 +68,7 @@ function Pending({item}:{item:Item}){
 }
 
 type EditProps={kind:Kind,item:Item,close:()=>void,reload:()=>void}
-function SDNObject(props:EditProps){
+export function SDNObject(props:EditProps){
   const {kind,item,close}=props
   const id=item[idKey[kind]]
   const [type,select]=useState(item.type||Object.keys(kinds[kind])[0])
@@ -78,7 +78,7 @@ function SDNObject(props:EditProps){
     {deleted?<Pending item={item}/>:<State {...q} retry={q.reload}/>}
   </Sheet>
   const source=id?(q.data?.type?q.data:item):{}
-  return <SDNForm {...props} type={type} select={select} key={type} source={source}/>
+  return <SDNForm {...props} type={id?source.type||type:type} select={select} key={type} source={source}/>
 }
 
 function SDNForm({kind,item,source,type,select,close,reload}:EditProps&{type:string,select:(s:string)=>void,source:Item}){

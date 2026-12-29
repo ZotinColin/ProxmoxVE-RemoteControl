@@ -72,8 +72,9 @@ export function useQuery<T=any>(path:string,params?:Params,intervalMs=0) {
   return {data,loading,error,updated,reload}
 }
 
-export type Operation = {title:string,stay?:boolean,preflight?:()=>Promise<void>,verify?:string,delay?:number,detail?:string,danger?:boolean,path:string,method?:string,params?:Params,after?:()=>void}
+export type Operation = {title:string,result?:(data:any)=>void,stay?:boolean,preflight?:()=>Promise<void>,verify?:string,delay?:number,detail?:string,danger?:boolean,path:string,method?:string,params?:Params,after?:()=>void}
 export type App = {
+  updateView:(id:string,section:string)=>void,
   permissions:ReturnType<typeof access>,
   profile:Profile, resources:Resource[], open:(page:Page)=>void, back:()=>void, refresh:()=>void,
   toast:(text:string)=>void,demo:boolean,run:(options:Operation)=>Promise<boolean>
@@ -84,4 +85,10 @@ export const useCapabilities=()=>useApp().permissions
 export function usePreference<T>(key:string,initial:T):[T,(v:T)=>void] {
   const [value,set] = useState<T>(()=>JSON.parse(localStorage.getItem(key)??'null')??initial)
   return [value,(v:T)=>{localStorage.setItem(key,JSON.stringify(v));set(v)}]
+}
+
+export function usePageTab(resource:Resource,initial:string){
+  const {updateView}=useApp()
+  const [section,set]=useState(initial)
+  return [section,(next:string)=>{set(next);updateView(resource.id,next)}] as const
 }

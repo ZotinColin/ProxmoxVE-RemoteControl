@@ -1,0 +1,5 @@
+.ceph-tree summary {padding:14px 16px;cursor:pointer;color:var(--accent);font-weight:550;border-block-end:1px solid var(--line)}
+.ceph-tree .ceph-tree {margin-inline-start:10px;border-inline-start:1px solid var(--line)}
+.ceph-tree .row {padding-inline:12px}
+.ceph-log {max-height:min(55vh,640px);white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;user-select:text}
+.ceph-progress {width:100%;accent-color:var(--accent)}

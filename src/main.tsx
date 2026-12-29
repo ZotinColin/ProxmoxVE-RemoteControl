@@ -1,7 +1,11 @@
+import {t} from './locale'
+import {Preferences,ServerVersion} from './Preferences'
+import {Floating} from './Floating'
+import {locationFor,pageFor} from './routes'
 import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {
-  ArrowLeft, Archive, Box, Boxes, ChevronDown, ClipboardList, Database, ExternalLink, FileClock,
+  ArrowLeft, ArrowRight, ChevronDown as Collapse, Archive, Box, Boxes, ChevronDown, ClipboardList, Database, ExternalLink, FileClock,
   HardDrive, HeartPulse, LayoutDashboard, LogOut, Monitor, Pin, PinOff, Plus, RefreshCw,
   Repeat2, Search, Server, Settings2, ShieldCheck, Users, type LucideIcon
 } from 'lucide-react'
@@ -10,14 +14,21 @@ import {Button, Field, Group, Row, Section, Sheet, State, Tabs} from './ui'
 import {closeSheet, Login, Logo} from './Login'
 import {Inventory, Overview} from './Overview'
 import {Activity, TaskDetail, TaskList} from './Tasks'
-import {Guest, CreateGuest, Restore} from './guest'
-import {Datacenter, NodeDetail, StorageDetail, Firewall} from './infra'
-import {Extensions, categories} from './Extensions'
+import {categories} from './categories'
+import './infra/infra.css'
 import './theme.css'
 import './app.css'
 import './glass.css'
 import {access,type Permissions} from './permissions'
 import {glint,useLens} from './glass'
+const Guest=lazy(()=>import('./guest').then(m=>({default:m.Guest})))
+const CreateGuest=lazy(()=>import('./guest/create').then(m=>({default:m.CreateGuest})))
+const Restore=lazy(()=>import('./guest/create').then(m=>({default:m.Restore})))
+const Datacenter=lazy(()=>import('./infra').then(m=>({default:m.Datacenter})))
+const NodeDetail=lazy(()=>import('./infra/NodeDetail').then(m=>({default:m.NodeDetail})))
+const StorageDetail=lazy(()=>import('./infra/Storage').then(m=>({default:m.StorageDetail})))
+const Firewall=lazy(()=>import('./infra/Firewall').then(m=>({default:m.Firewall})))
+const Extensions=lazy(()=>import('./Extensions').then(m=>({default:m.Extensions})))
 const Console=lazy(()=>import('./Console'))
 
 const destinations=[
@@ -45,15 +56,15 @@ function Details({page:p}:{page:Page}){
   switch(p.kind){
     case 'guest':return <Guest resource={p.resource} initial={p.initial}/>
     case 'firewall':return <Firewall resource={p.resource}/>
-    case 'storage':return <StorageDetail resource={p.resource}/>
-    case 'node':return <NodeDetail resource={p.resource}/>
+    case 'storage':return <StorageDetail resource={p.resource} initial={p.initial}/>
+    case 'node':return <NodeDetail resource={p.resource} initial={p.initial}/>
     case 'create':return <CreateGuest type={p.type} node={p.node}/>
     case 'restore':return <Restore type={p.type} node={p.node} volume={p.volume}/>
     case 'tasks':return <TaskList host={p.node} vmid={p.vmid}/>
     case 'task':return <TaskDetail node={p.node} upid={p.upid}/>
     case 'console':return <Suspense fallback={<State loading/>}><Console resource={p.resource} cmd={p.cmd} opts={p.opts}/></Suspense>
     case 'datacenter':return <Datacenter initial={p.initial}/>
-    case 'more':return <Extensions category={p.category}/>
+    case 'more':return <Extensions category={p.category} initial={p.initial}/>
   }
 }
 function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void}){
@@ -66,7 +77,7 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
     sdn:'SDN VNet IPAM 子网 控制器 区域',mapping:'PCI USB 目录',auth:'ACME 订阅 双因素 LDAP 认证域',
     notifications:'SMTP Webhook Gotify Sendmail',metrics:'Graphite InfluxDB OpenTelemetry',node:'节点 系统 网络 服务 磁盘 硬件 终端 DNS 日志 更新 硬件'
   }
-  const matches=([key,[name]]:[string,[string,LucideIcon]])=>[name,key,keywords[key]].join(' ').toLowerCase().includes(term.trim().toLowerCase())
+  const matches=([key,[name]]:[string,[string,LucideIcon]])=>[name,t(name),key,keywords[key]].join(' ').toLowerCase().includes(term.trim().toLowerCase())
   const audit=can('/','Sys.Audit')
   const allowed=([key]:[string,unknown])=>{
     if(['backup','pools','replication','ha','firewall','sdn','notifications','metrics','ceph'].includes(key))return audit
@@ -81,10 +92,10 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
     <input aria-label="搜索管理功能" type="search" placeholder="搜索管理功能" value={term} onChange={e=>search(e.target.value)}/>
     {(node||!!groups.length)&&<Section title="集群"><Group>
       {node&&<Row title="节点与系统" icon={HardDrive} onClick={()=>browse('node')}/>}
-      {groups.map(([initial,[text,icon]])=><Row key={initial} icon={icon} title={text} onClick={()=>open({kind:'datacenter',initial})}/>)}
+      {groups.map(([initial,[text,icon]])=><Row key={initial} icon={icon} title={t(text)} onClick={()=>open({kind:'datacenter',initial})}/>)}
     </Group></Section>}
     {!!advanced.length&&<Section title="高级管理"><Group>
-      {advanced.map(([category,[text,icon]])=><Row key={category} icon={icon} title={text} onClick={()=>open({kind:'more',category})}/>)}
+      {advanced.map(([category,[text,icon]])=><Row key={category} icon={icon} title={t(text)} onClick={()=>open({kind:'more',category})}/>)}
     </Group></Section>}
     {!node&&!groups.length&&!advanced.length&&<div className="state">未找到管理功能</div>}
     <Group>
@@ -97,6 +108,14 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
 
 type Pending={op:Operation,resolve:(ok:boolean)=>void}
 function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boolean,logout:()=>void,theme:string,onTheme:(s:string)=>void}){
+  const [language,setLanguage]=usePreference('login-language','zh')
+  const [remote,connect]=useState<Extract<Page,{kind:'console'}>>()
+  const [floating,setFloat]=useState(false)
+  const [future,forward]=useState<Page[]>([])
+  const [generation,remount]=useState(0)
+  const [dockHidden,hideDock]=useState(false)
+  const pref=(key:string,fallback:number)=>Number(localStorage.getItem(key)??fallback)
+  const dock=dockHidden||remote&&!floating?0:pref('log.height',0)
   const [interval,auto]=usePreference('poll',15)
   const rights=useQuery<Permissions>(demo?'':'/access/permissions',undefined,60000)
   const permissions=access(rights.data)
@@ -114,13 +133,20 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const lens=useLens(page?'':tab)
   const [solid,reduce]=usePreference('solid',false)
   useLayoutEffect(()=>{document.documentElement.classList.toggle('solid',solid)},[solid])
+  useLayoutEffect(()=>{
+    const root=document.documentElement
+    root.dataset.columns=JSON.parse(localStorage.getItem('overview.cols')||'"auto"')
+    root.style.setProperty('--rail',pref('nav.width',84)+'px')
+    root.style.setProperty('--object-width',pref('inventory.width',150)+'px')
+    root.lang=language==='en'?'en':'zh-CN'
+  },[tick,language])
   const pinned=target&&pins.includes(target.id)
   function toast(text:string){notify(text);clearTimeout(timer.current);timer.current=window.setTimeout(()=>notify(''),3000)}
-  function go(t:Tab){find(false);choose(t);pages([]);restore.current=null;window.scrollTo(0,0)}
+  function go(t:Tab){forward([]);find(false);choose(t);pages([]);restore.current=null;window.scrollTo(0,0)}
   function browse(k:string,search=false){go('inventory');filter(k);find(search)}
   useEffect(()=>{
     const shortcut=(e:KeyboardEvent)=>{
-      if(modal||pending||page?.kind==='console'||document.querySelector('[role=dialog]')||
+      if(modal||pending||remote||document.querySelector('dialog[open]')||
         (e.target instanceof HTMLElement&&e.target.matches('input,textarea,select,[contenteditable]')))return
       if(e.key==='/'||e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='f'){
         e.preventDefault();browse('all',true)
@@ -130,18 +156,59 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     window.addEventListener('keydown',shortcut)
     return ()=>window.removeEventListener('keydown',shortcut)
   })
-  function open(p:Page){
+  function open(p:Page,redo=false){
+    if(p.kind==='console'){
+      if(remote){
+        if(remote.resource.id!==p.resource.id||p.cmd!==remote.cmd)toast('请先断开当前会话')
+        setFloat(false);return
+      }
+      sheet('');setFloat(false);connect(p);return
+    }
+    if(!redo)forward([])
     const previousY=restore.current??window.scrollY
     restore.current=null
     pages(s=>[...s,{page:p,previousY}]);sheet('')
   }
-  function back(){if(page?.kind==='console'&&!demo){leave(true);return}popPage()}
+  function back(){if(page)forward(v=>[page,...v]);popPage()}
+  function closeRemote(){leave(false);connect(undefined);setFloat(false)}
+  function requestClose(){if(demo)closeRemote();else leave(true)}
+  function updateView(id:string,section:string){
+    pages(list=>list.map((entry,i)=>{
+      const p=entry.page
+      if(i===list.length-1&&'resource' in p&&p.resource.id===id&&p.kind!=='console')return {...entry,page:{...p,initial:section}}
+      return entry
+    }))
+  }
+  const routed=useRef(false)
+  useEffect(()=>{
+    if(!resources.data)return
+    function read(){
+      const state=pageFor(location.hash,resources.data!,Object.keys(sections),Object.keys(categories))
+      go(state.tab)
+      if(state.page)open(state.page)
+    }
+    if(!routed.current){
+      routed.current=true
+      if(location.hash.startsWith('#tab='))read()
+    }
+    window.addEventListener('hashchange',read)
+    return ()=>window.removeEventListener('hashchange',read)
+  },[resources.data])
+  useEffect(()=>{
+    if(!routed.current)return
+    const route=locationFor(tab,page)
+    history.replaceState(null,'',route)
+  },[tab,page])
+  function redo(){
+    if(!future.length)return
+    forward(future.slice(1));open(future[0],true)
+  }
   function popPage(){leave(false);restore.current=stack.at(-1)?.previousY??0;pages(s=>s.slice(0,-1))}
   useLayoutEffect(()=>{
     window.scrollTo(0,restore.current??0);restore.current=null
-  },[page])
+  },[stack.length])
   useEffect(()=>{
-    window.appBack=()=>{if(closeSheet())return true;if(page)back();else if(tab!=='home')go('home');else return false;return true}
+    window.appBack=()=>{if(closeSheet())return true;if(remote&&!floating)requestClose();else if(page)back();else if(tab!=='home')go('home');else return false;return true}
   })
   const [check,verify]=useState(''),[remaining,countdown]=useState(0)
   useEffect(()=>{
@@ -158,25 +225,26 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     try{
       await op.preflight?.()
       const result=await api(op.path,op.method??'POST',op.params)
-      confirm(undefined);resolve(true);resources.reload();op.after?.()
+      confirm(undefined);resolve(true);resources.reload();op.result?.(result);op.after?.()
       if(!op.stay&&typeof result==='string'&&result.startsWith('UPID:'))open({kind:'task',node:taskNode(result),upid:result})
       else toast('操作已提交')
     }catch(err){fail((err as Error).message)}
     finally{working(false)}
   }
   const {data=[],loading,updated}=resources
-  const ctx={profile,demo,permissions,open,back,toast,resources:data,refresh:resources.reload,run}
+  const ctx={profile,demo,permissions,updateView,open,back,toast,resources:data,refresh:resources.reload,run}
   const rootTitle=destinations.find(([k])=>k===tab)![1]
   return <Context.Provider value={ctx}>
-    <div className={'app'+(page?.kind==='console'?' full':'')}>
+    <div key={generation} className="app" style={dock?{paddingBottom:'calc(min(45dvh, '+dock+'px) + 110px)'}:undefined}>
       <header className="app-bar">
-        {page?<><Button variant="plain" aria-label="返回" icon={ArrowLeft} onClick={back}/><h1>{title(page)}</h1>
+        {future.length>0&&!page&&<Button variant="plain" aria-label="前进" icon={ArrowRight} onClick={redo}/>}
+        {page?<><Button variant="plain" aria-label="返回" icon={ArrowLeft} onClick={back}/>{!!future.length&&<Button variant="plain" aria-label="前进" icon={ArrowRight} onClick={redo}/>}<h1>{t(title(page))}</h1>
           {page.kind!=='console'&&<Button variant="plain" icon={ClipboardList} aria-label="任务与日志" onClick={()=>sheet('activity')}/>}
           {target&&<Button variant="plain" aria-label={pinned?'取消置顶':'置顶'} icon={pinned?PinOff:Pin} onClick={()=>{pin(pinned?pins.filter(k=>k!==target.id):[...pins,target.id]);toast(pinned?'已取消置顶':'已置顶到概览')}}/>}</>:<>
           {tab==='home'?<button className="server-switch" onClick={()=>sheet('settings')}><Logo/><span>
             <strong>{profile.name} <ChevronDown size={16}/></strong>
-            <small><i className={'dot'+(resources.error?' bad':'')}/>{demo?'演示集群':resources.error?'更新失败':updated?'已连接':'连接中'}{updated?' · '+clock(updated,true):''}</small>
-          </span></button>:<h1>{rootTitle}</h1>}
+            <small><i className={'dot'+(resources.error?' bad':'')}/>{demo?t('演示集群'):resources.error?'更新失败':updated?'已连接':'连接中'}{updated?' · '+clock(updated,true):''}</small>
+          </span></button>:<h1>{t(rootTitle)}</h1>}
           {tab==='home'&&<Button variant="plain" icon={Search} aria-label="搜索" onClick={()=>browse('all',true)}/>}
           {tab!=='tasks'&&<Button variant="plain" className={loading?'spin':''} icon={RefreshCw} aria-label="刷新" onClick={()=>{resources.reload();redraw(t=>t+1)}}/>}
           {(tab==='home'||tab==='inventory')&&<Button className="add" icon={Plus} aria-label="创建" onClick={()=>sheet('create')}/>}
@@ -186,14 +254,20 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
         <State loading={loading&&!resources.data} error={resources.error} retry={resources.reload}/>
         {resources.error&&<Button icon={Server} onClick={()=>sheet('settings')}>连接设置</Button>}
         {tab==='home'&&resources.data&&<Overview key={tick} browse={browse} pins={pins}/>}
-        {tab==='inventory'&&<Inventory kind={kind} change={filter} pins={pins} focus={focus}/>}
+        {tab==='inventory'&&<Inventory key={tick} kind={kind} change={filter} pins={pins} focus={focus}/>}
         {tab==='tasks'&&<Activity/>}
         {tab==='manage'&&<Management key={tick} settings={()=>sheet('settings')} browse={browse}/>}
       </main>
-      {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Details page={p}/></main>)}
-      {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{name}</button>)}</nav>}
+      {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Suspense fallback={<State loading/>}><Details page={p}/></Suspense></main>)}
+      {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{t(name)}</button>)}</nav>}
     </div>
-    {leaving&&<Sheet title="断开控制台连接？" onClose={()=>leave(false)} footer={<><Button onClick={()=>leave(false)}>继续使用</Button><Button variant="danger" onClick={popPage}>断开连接</Button></>}>
+    {remote&&<Floating floating={floating} setFloat={setFloat} close={requestClose} name={title(remote)}><Details page={remote}/></Floating>}
+    {dock>0&&(tab!=='tasks'||!!page)&&<aside className="panel activity-dock" style={{height:dock}}>
+      <div className="between"><strong>{t('任务与日志')}</strong><Button variant="plain" icon={Collapse} aria-label="收起日志" onClick={()=>hideDock(true)}/></div>
+      <Activity/>
+    </aside>}
+    {!remote&&<ServerVersion reload={()=>{remount(v=>v+1);resources.reload();rights.reload()}}/>}
+    {leaving&&<Sheet title="断开控制台连接？" onClose={()=>leave(false)} footer={<><Button onClick={()=>leave(false)}>继续使用</Button><Button variant="danger" onClick={closeRemote}>断开连接</Button></>}>
       <p>退出后将关闭当前通道。终端中的前台进程可能随会话结束。</p>
     </Sheet>}
     {modal==='activity'&&<Sheet title="任务与日志" onClose={()=>sheet('')}><Activity/></Sheet>}
@@ -204,9 +278,10 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     {modal==='settings'&&<Sheet title="连接与外观" onClose={()=>sheet('')}><div className="stack">
       <div><strong>{profile.name}</strong><p className="muted">{profile.user} · {demo?'演示集群':profile.url}</p></div>
       <Field label="主题"><Tabs value={theme} onChange={onTheme} items={[{value:'auto',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]}/></Field>
-      <label className="actions"><input type="checkbox" checked={solid} onChange={e=>reduce(e.target.checked)}/>降低透明度</label>
+      <label className="actions"><input type="checkbox" checked={solid} onChange={e=>reduce(e.target.checked)}/>{t('降低透明度')}</label>
       <Field label="资源自动刷新"><select value={interval} onChange={e=>auto(+e.target.value)}>{[0,5,15,30,60].map(n=><option key={n} value={n}>{n?n+' 秒':'手动'}</option>)}</select></Field>
-      <Button icon={LogOut} onClick={logout}>{demo?'退出演示':'断开并切换服务器'}</Button>
+      <Preferences language={language} setLanguage={setLanguage} refresh={()=>{redraw(v=>v+1);hideDock(false)}} close={()=>sheet('')}/>
+      <Button icon={LogOut} onClick={logout}>{t(demo?'退出演示':'断开并切换服务器')}</Button>
     </div></Sheet>}
     {pending&&<Sheet title={pending.op.title} onClose={cancel} footer={<>
       <Button disabled={busy} onClick={cancel}>取消</Button><Button variant={pending.op.danger?'danger':'primary'} disabled={busy||demo||remaining>0||!!pending.op.verify&&check!==pending.op.verify} onClick={execute}>{busy?'提交中…':remaining?'请核对 · '+remaining+' 秒':'确认执行'}</Button>
@@ -221,6 +296,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   </Context.Provider>
 }
 function App(){
+  const interrupted=useRef<{id:string,user:string,route:string}|null>(null)
   const [active,connect]=useState<{profile:Profile,demo:boolean}>()
   const [theme,onTheme]=usePreference('theme','auto')
   useLayoutEffect(()=>{
@@ -233,15 +309,23 @@ function App(){
     sync();system.addEventListener('change',sync)
     return ()=>system.removeEventListener('change',sync)
   },[theme])
-  function logout(){
+  function logout(expired=false){
+    interrupted.current=expired&&active?{id:active.profile.id,user:active.profile.user,route:location.hash}:null
+    history.replaceState(null,'',location.pathname+location.search)
     if(!active?.demo)void native('logout')
     connect(undefined);setDemo(false);window.scrollTo(0,0)
   }
   useEffect(()=>{
     if(!active||active.demo)return
-    window.addEventListener('pve-expired',logout)
-    return ()=>window.removeEventListener('pve-expired',logout)
+    const expire=()=>logout(true)
+    window.addEventListener('pve-expired',expire)
+    return ()=>window.removeEventListener('pve-expired',expire)
   },[active])
-  return active?<Session {...active} logout={logout} theme={theme} onTheme={onTheme}/>:<Login connected={(profile,demo)=>{setDemo(demo);connect({profile,demo});window.scrollTo(0,0)}}/>
+  return active?<Session {...active} logout={()=>logout()} theme={theme} onTheme={onTheme}/>:<Login connected={(profile,demo)=>{
+    const previous=interrupted.current
+    if(previous&&previous.id===profile.id&&previous.user===profile.user&&previous.route)history.replaceState(null,'',previous.route)
+    interrupted.current=null
+    setDemo(demo);connect({profile,demo});window.scrollTo(0,0)
+  }}/>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

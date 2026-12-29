@@ -1,7 +1,8 @@
 import {useState} from 'react'
+import {DCOptions} from './DCOptions'
 import {CalendarClock,FileText,Layers,Play,RefreshCw,Server} from 'lucide-react'
 import {api,duration,enc,isGuest,label,timestamp,useApp,useQuery,type Resource} from '../core'
-import {Button,Facts,Field,Group,Row,Sheet,State,Status} from '../ui'
+import {Button,Facts,Field,Group,Row,Section,Sheet,State,Status} from '../ui'
 import {stringValue,backupNowParams} from './params'
 import {choice,Editor,flag,join,Log,names,note,Records,Selector,text,yesNo,type Input,type Item} from './shared'
 
@@ -224,14 +225,14 @@ export function HighAvailability({guest}:{guest?:Resource}={}){
   const key=haKeys[current]
   return <>
     {!guest&&<Selector labels={haSections} value={tab} onChange={show}/>}
-    {tab==='status'?<Records title="HA 状态" path="/cluster/ha/status/current"
-      row={r=><Row title={r.id} sub={join(r.node,r.state)} end={<Status value={r.status}/>}/>}/>:
+    {tab==='status'?<HAStatus/>:
       <Records key={tab} title={'HA '+haSections[current]} path={'/cluster/ha/'+tab}
         create={sid&&live.data?.some(x=>x.sid===sid)?undefined:'添加'} filter={r=>!sid||r.sid===sid}
         row={(r,select)=>{
           const status=live.data?.find(t=>t.sid===r.sid)
           const guestInfo=resources.find(g=>g.vmid===Number(r.sid?.split(':')[1]))
-          return <Row icon={tab==='resources'?Server:Layers} title={join(r[key],guestInfo?.name)}
+          const conflict=Object.keys(r.errors||{}).length>0
+          return <Row danger={conflict} icon={tab==='resources'?Server:Layers} title={join(r[key],guestInfo?.name,conflict?'规则冲突':'')}
             sub={join(status?.node||guestInfo?.node,status?.request_state&&'请求 '+status.request_state,status?.crm_state&&'CRM '+status.crm_state,r.comment)}
             end={(status?.state||r.state)&&<Status value={status?.state||r.state}/>} onClick={select}/>
         }}
@@ -242,6 +243,7 @@ function HAEditor({item,close,reload,tab,sid}:EditProps&{tab:HASection,sid?:stri
   const {nodes,guests}=useTargets()
   const {run}=useApp()
   const [target,setTarget]=useState('')
+  const [rule]=useState(()=>tab==='rules'&&!item.rule?'ha-rule-'+crypto.randomUUID().slice(0,13):'')
   const id=item[haKeys[tab]]
   const path='/cluster/ha/'+tab+(id?'/'+enc(id):'')
   const q=useQuery(id?path:'')
@@ -256,9 +258,9 @@ function HAEditor({item,close,reload,tab,sid}:EditProps&{tab:HASection,sid?:stri
     choice('failback','恢复后自动回切',yesNo),choice('auto-rebalance','自动再平衡',yesNo),
     {...text('group','旧版 HA 组'),clear:'delete'},note
   ]:tab==='rules'?[
-    {...text('rule','规则 ID',undefined,true),when:()=>!id},
+    {...text('rule','规则 ID',undefined,true),initial:rule,when:()=>!id},
     {...choice('type','规则类型',{'node-affinity':'节点亲和','resource-affinity':'资源亲和'},'node-affinity'),when:()=>!id,required:true},
-    text('resources','HA 资源','vm:100,ct:101',true),
+    {key:'resources',label:'HA 资源',multi:true,choices:guests,required:true},
     {...nodeList,when:v=>v.type==='node-affinity'},
     {...choice('strict','严格限制',yesNo,'0'),when:v=>v.type==='node-affinity'},
     {...choice('affinity','亲和方向',{positive:'亲和',negative:'反亲和'},'positive'),required:true},
@@ -271,9 +273,21 @@ function HAEditor({item,close,reload,tab,sid}:EditProps&{tab:HASection,sid?:stri
     void run({title:action==='migrate'?'请求在线迁移':'停机并迁移',detail:id+' → '+target,path:path+'/'+action,
       params:{node:target},danger:true,after:()=>{close();reload()}})
   }
+  const errors:Item=item.errors||r.errors||{}
   return <Editor title={id||'添加 HA '+haSections[tab]} onClose={close} after={reload} fields={fields} source={r}
+    validate={v=>{
+      if(tab!=='rules')return
+      const ids=v.resources.split(/[,;\s]+/).filter(Boolean)
+      if(ids.length<(v.type==='resource-affinity'?2:1))return '资源数量不足'
+      const unknown=ids.filter(k=>!guests[k])
+      if(unknown.length)return '实例不存在或不可见 · '+unknown.join('、')
+    }}
+    transform={(p,v)=>tab==='rules'?{...p,type:v.type,resources:v.resources.split(/[,;\s]+/).join(',')}:p}
     request={{path,method:id?'PUT':'POST',params:{digest:r.digest},title:'保存 HA '+haSections[tab],detail:'变更可能触发资源启停或迁移。',danger:true}}
     remove={id?{path,method:'DELETE',title:'移除 '+id}:undefined}>
+    {Object.keys(errors).length>0&&<Section title="规则冲突">
+      <Group>{Object.entries(errors).map(([key,list])=><Row key={key} danger title={key} sub={[list].flat().join(' · ')}/>)}</Group>
+    </Section>}
     {id&&tab==='resources'&&<>
       <Field label="迁移目标"><select value={target} onChange={e=>setTarget(e.target.value)}>
         <option value="">选择节点</option>{Object.keys(nodes).map(n=><option key={n}>{n}</option>)}
@@ -284,4 +298,36 @@ function HAEditor({item,close,reload,tab,sid}:EditProps&{tab:HASection,sid?:stri
       </div>
     </>}
   </Editor>
+}
+
+function HAStatus(){
+  const {run,permissions:{can}}=useApp()
+  const path='/cluster/ha/status'
+  const status=useQuery<Item[]>(path+'/current',undefined,8000)
+  const fencing=status.data?.find(t=>t.type==='fencing')
+  const state=fencing?.['armed-state']
+  const arm=state==='disarmed'
+  const [mode,set]=useState('freeze')
+  const labels:Item={master:'管理器',quorum:'仲裁',service:'服务',lrm:'节点',fencing:'隔离'}
+  const toggle=()=>void run({path:path+(arm?'/arm-ha':'/disarm-ha'),title:arm?'启用 HA':'解除 HA 保护',
+    detail:arm?'资源可能重新分配到首选节点。':'解除期间资源故障不会自动恢复。'+(mode==='freeze'?'现有资源将被冻结。':'HA 将忽略受管资源。'),
+    params:arm?undefined:{'resource-mode':mode},danger:true,verify:arm?undefined:'HA',after:status.reload})
+  return <>
+    <Section title="高可用状态">
+      <State {...status} empty={!status.data?.length} retry={status.reload}/>
+      <Group>{status.data?.map(r=><Row key={r.id} title={join(labels[r.type],r.sid||r.node)}
+        sub={join(r.status,r.timestamp&&timestamp(r.timestamp),r.resource_mode,r['armed-state'],
+          flag(r['maintenance-request-queued'])?'维护请求排队中':flag(r['maintenance-requested'])?'已请求维护':'')}
+        end={r.type==='quorum'?(flag(r.quorate)?'正常':'不足'):r.state}/>)}</Group>
+    </Section>
+    {state&&can('/','Sys.Console')&&<div className="stack panel pad">
+      {!arm&&<Field label="解除后的资源模式"><select value={mode} onChange={e=>set(e.target.value)}>
+        <option value="freeze">冻结</option><option value="ignore">忽略</option></select></Field>}
+      <Button variant={arm?'primary':'danger'} disabled={state==='disarming'} onClick={toggle}>{arm?'启用 HA':state==='disarming'?'正在解除保护':'解除 HA 保护'}</Button>
+    </div>}
+    <DCOptions only="crs"/>
+    <details className="infra-editor-section"><summary>Watchdog 隔离机制</summary>
+      <small>HA 节点失去仲裁且无法继续刷新看门狗时，会自动重启。隔离完成后，其他节点才可接管其资源，避免同一磁盘被多处同时写入。</small>
+    </details>
+  </>
 }

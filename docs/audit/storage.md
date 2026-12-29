@@ -1,6 +1,6 @@
 # 存储与 SAN 功能对照
 
-基于 [pve-manager 9.3.1 存储类型表](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/Utils.js#L846) 和 [PVE Remote 0.1.3](../../src/infra/Storage.tsx) 的界面及请求。每行可打开 Web 源码和客户端对应或最接近的实现。仅作静态核对，存储类型、后端能力和账号权限会改变可见项。
+基于 [pve-manager 9.3.1 存储类型表](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/Utils.js#L846) 和 [PVE Remote 0.1.4](../../src/infra/Storage.tsx) 的界面及请求。每行可打开 Web 源码和客户端对应或最接近的实现。仅作静态核对，存储类型、后端能力和账号权限会改变可见项。
 
 整机导入映射、磁盘导入、备份属性、单文件和整机恢复已在[实例表](guests.md) G38–G40、G128、G221–G246 核对。物理盘及本地池维护见[节点表](node.md)，Ceph 集群管理见 [Ceph 表](ceph.md)。
 
@@ -27,171 +27,171 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| S15 | [从设备选择 ISO 或 CT 模板并上传][web15] | 已覆盖 | 调起系统选取器，对可提供长度的文件流式上传。 [上传][app12] |
-| S16 | [上传到 import 内容区][web16] | 未覆盖 | 原生层只允许 ISO 和 CT 模板两类。 [上传][app12] |
-| S17 | [上传前修改目标文件名并按类型检查扩展名][web17] | 未覆盖 | 沿用系统返回的名称，仅检查空名和非法字符。 [上传][app12] |
-| S18 | [为需指定格式的导入镜像选择格式][web18] | 未覆盖 | 没有导入文件上传表单。 [上传][app12] |
-| S19 | [上传前核对文件大小和 MIME 类型][web19] | 未覆盖 | 原生层读长度用于发送，未提供预览。 [上传][app12] |
-| S20 | [上传时指定哈希算法和校验值][web20] | 未覆盖 | 上传请求只含内容类型和文件。 [上传][app12] |
-| S21 | [查看上传进度][web21] | 部分覆盖 | 仅有忙碌状态、错误和最终结果，没有字节进度条。 [传输][app3] |
-| S22 | [中止正在进行的文件上传][web22] | 未覆盖 | 选取文件后没有取消传输按钮。 [传输][app3] |
-| S23 | [让节点从 URL 下载 ISO 或 CT 模板][web23] | 已覆盖 | 可以填写网址和保存文件名，选定目标内容类型。 [下载][app4] |
-| S24 | [从 URL 下载导入文件并指定格式][web24] | 未覆盖 | 可选内容不含 import。 [下载][app4] |
-| S25 | [查询 URL 并预填文件名、大小与媒体类型][web25] | 未覆盖 | 需手填下载地址和文件名。 [下载][app4] |
-| S26 | [选择下载校验算法并提交校验值][web26] | 部分覆盖 | 仅接受 SHA-256。 [下载][app4] |
-| S27 | [设置节点下载时是否验证目标站点证书][web27] | 未覆盖 | 沿用服务端默认行为，下载界面无切换项。 [下载][app4] |
-| S28 | [指定 ISO 下载后的解压算法][web28] | 未覆盖 | 缺 compression 字段。 [下载][app4] |
+| S15 | [从设备选择 ISO 或 CT 模板并上传][web15] | 已覆盖 | 系统文件选择器提供原生流式上传，文件需有已知长度。 [实现](../../src/infra/Media.tsx) |
+| S16 | [上传到 import 内容区][web16] | 已覆盖 | 目标存储支持 import 时显示导入选项。 [实现](../../src/infra/Media.tsx) |
+| S17 | [上传前修改目标文件名并按类型检查扩展名][web17] | 已覆盖 | 可改名并按目标内容检查扩展名。 [实现](../../src/infra/Media.tsx) |
+| S18 | [为需指定格式的导入镜像选择格式][web18] | 已覆盖 | IMG 镜像需指定 RAW、QCOW2 或 VMDK，选择只影响文件名。 [实现](../../src/infra/Media.tsx) |
+| S19 | [上传前核对文件大小和 MIME 类型][web19] | 已覆盖 | 提交前展示文件大小和 MIME 类型。 [实现](../../src/infra/Media.tsx) |
+| S20 | [上传时指定哈希算法和校验值][web20] | 已覆盖 | 支持 MD5、SHA-1 和 SHA-2 系列校验值。 [实现](../../src/infra/Media.tsx) |
+| S21 | [查看上传进度][web21] | 已覆盖 | 按原生写入字节数展示进度，等待服务器返回任务。 [实现](../../src/infra/Media.tsx) |
+| S22 | [中止正在进行的文件上传][web22] | 已覆盖 | 中止按钮取消当前上传请求。 [实现](../../src/infra/Media.tsx) |
+| S23 | [让节点从 URL 下载 ISO 或 CT 模板][web23] | 已覆盖 | 可设置网址、文件名、目标类型。 [实现](../../src/infra/Media.tsx) |
+| S24 | [从 URL 下载导入文件并指定格式][web24] | 已覆盖 | URL 下载支持 import 及 IMG 格式选择。 [实现](../../src/infra/Media.tsx) |
+| S25 | [查询 URL 并预填文件名、大小与媒体类型][web25] | 已覆盖 | 向节点请求元数据并按结果填写名称、大小和类型。 [实现](../../src/infra/Media.tsx) |
+| S26 | [选择下载校验算法并提交校验值][web26] | 已覆盖 | 选择校验方式并检查摘要长度和字符。 [实现](../../src/infra/Media.tsx) |
+| S27 | [设置节点下载时是否验证目标站点证书][web27] | 已覆盖 | 可设置是否验证站点证书，关闭时二次提示。 [实现](../../src/infra/Media.tsx) |
+| S28 | [指定 ISO 下载后的解压算法][web28] | 已覆盖 | 识别和选择 gz、lzo、zst、bz2 解压方式。 [实现](../../src/infra/Media.tsx) |
 
 ## 模板和导入
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| S29 | [在容器模板目录搜索][web29] | 已覆盖 | 可对返回的模板记录搜索，包括文件名和描述。 [搜索][app10] |
-| S30 | [按节点架构筛选并切换显示所有架构][web30] | 未覆盖 | 没有架构开关。 [模板][app5] |
-| S31 | [查看模板版本、架构和介绍][web31] | 部分覆盖 | 列表展示文件名、分区与大小，缺独立版本、架构和描述字段。 [模板][app5] |
-| S32 | [下载官方目录中的模板][web32] | 已覆盖 | 向节点 aplinfo 提交所选模板和目标存储。 [模板][app5] |
-| S33 | [校验 OCI 仓库镜像引用][web33] | 未覆盖 | 没有 OCI Registry 输入入口。 [模板][app5] |
-| S34 | [向仓库查询可用标签并选择版本][web34] | 未覆盖 | 缺标签查询、下拉和手动输入。 [模板][app5] |
-| S35 | [指定文件名并拉取 OCI 容器模板][web35] | 未覆盖 | URL 下载表单没有仓库拉取动作。 [模板][app5] |
-| S36 | [添加 ESXi 导入源并配置凭据、证书校验][web36] | 未覆盖 | 存储类型列表没有 ESXi。 [配置][app7] |
-| S37 | [显示导入风险与不兼容设备警告][web37] | 未覆盖 | 不会解析导入元数据，缺运行中实例、NVMe 和固件等警告。 [卷][app2] |
-| S38 | [为导入系统准备 VirtIO-SCSI 并选择控制器][web38] | 未覆盖 | 没有对应导入流程。 [卷][app2] |
-| S39 | [导入时重新生成 MAC 地址][web39] | 未覆盖 | 恢复备份时的唯一化选项不作用于导入。 [卷][app2] |
-| S40 | [在执行前查看最终配置键值][web40] | 未覆盖 | 只能检查导入区卷信息。 [卷][app2] |
+| S29 | [在容器模板目录搜索][web29] | 已覆盖 | 按模板名、标题或发行版筛选。 [实现](../../src/infra/Media.tsx) |
+| S30 | [按节点架构筛选并切换显示所有架构][web30] | 已覆盖 | 依据节点架构过滤并允许展示其他架构。 [实现](../../src/infra/Media.tsx) |
+| S31 | [查看模板版本、架构和介绍][web31] | 已覆盖 | 列出版本、架构、大小和介绍。 [实现](../../src/infra/Media.tsx) |
+| S32 | [下载官方目录中的模板][web32] | 已覆盖 | 提交节点 aplinfo 任务并跟踪结果。 [实现](../../src/infra/Media.tsx) |
+| S33 | [校验 OCI 仓库镜像引用][web33] | 已覆盖 | 按仓库、端口、镜像路径及标签校验引用。 [实现](../../src/infra/Media.tsx) |
+| S34 | [向仓库查询可用标签并选择版本][web34] | 已覆盖 | 查询标签，提供搜索候选及手动指定。 [实现](../../src/infra/Media.tsx) |
+| S35 | [指定文件名并拉取 OCI 容器模板][web35] | 已覆盖 | 可指定模板文件名并拉取镜像。 [实现](../../src/infra/Media.tsx) |
+| S36 | [添加 ESXi 导入源并配置凭据、证书校验][web36] | 已覆盖 | ESXi 连接支持主机、端口、账号密码及证书验证选项。 [实现](../../src/infra/StorageEditor.tsx) |
+| S37 | [显示导入风险与不兼容设备警告][web37] | 已覆盖 | 汇总运行状态、固件和不兼容设备告警。 [实现](../../src/guest/Import.tsx) |
+| S38 | [为导入系统准备 VirtIO-SCSI 并选择控制器][web38] | 已覆盖 | 导入时可准备 VirtIO-SCSI 并选择磁盘控制器。 [实现](../../src/guest/Import.tsx) |
+| S39 | [导入时重新生成 MAC 地址][web39] | 已覆盖 | 可重新生成网卡 MAC 地址。 [实现](../../src/guest/Import.tsx) |
+| S40 | [在执行前查看最终配置键值][web40] | 已覆盖 | 提交前可按键值复核最终参数。 [实现](../../src/guest/Import.tsx) |
 
 ## 集群存储通用配置
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| S41 | [列出集群存储、后端、内容、目标、共享及启用状态][web41] | 部分覆盖 | 列表给出 ID、类型、部分目标和启用状态，内容及共享需进详情。 [集群][app6] |
-| S42 | [查看存储带宽限制][web42] | 未覆盖 | 列表及配置未展示 bwlimit。 [集群][app6] |
-| S43 | [按类别和关键字查找存储类型并查看不可用原因][web43] | 部分覆盖 | 使用固定类型下拉框，缺分类、搜索、说明和权限提示。 [配置][app7] |
-| S44 | [设置存储 ID][web44] | 部分覆盖 | 有必填项，缺 StorageId 格式检查。 [配置][app7] |
-| S45 | [选择限制节点或恢复所有节点][web45] | 部分覆盖 | 可填节点清单或清空，缺节点多选，也没限制 local 存储不可改。 [策略][app8] |
-| S46 | [启用或禁用集群存储][web46] | 已覆盖 | 通过 disable 参数控制。 [策略][app8] |
-| S47 | [按插件选择允许的内容类型][web47] | 部分覆盖 | 手写逗号分隔值，未按后端限制组合。 [策略][app8] |
-| S48 | [调整预分配策略][web48] | 未覆盖 | 目录、Btrfs、NFS、CIFS 均未提供 preallocation。 [策略][app8] |
-| S49 | [允许以卷链实现快照][web49] | 未覆盖 | 目录、NFS、CIFS、LVM 均无该项或阶段限制提示。 [策略][app8] |
-| S50 | [设置存储级备份保留策略][web50] | 部分覆盖 | 支持输入 prune-backups 属性串，缺按周期分栏和互斥校验。 [策略][app8] |
-| S51 | [编辑已注册存储的通用配置][web51] | 已覆盖 | 读取单项后提交变更和已有 digest，插件字段差异见下表。 [配置][app7] |
-| S52 | [移除存储配置][web52] | 已覆盖 | 删除前提示依赖实例可能无法启动。 [策略][app8] |
-| S53 | [发现并添加自定义存储插件][web53] | 未覆盖 | 客户端不读取插件元数据。 [配置][app7] |
-| S54 | [按插件属性定义渲染编辑器][web54] | 未覆盖 | 未处理插件的敏感、必填、只读和特殊属性。 [配置][app7] |
+| S41 | [列出集群存储、后端、内容、目标、共享及启用状态][web41] | 已覆盖 | 集群列表显示类型、目标、内容、共享与启用状态。 [实现](../../src/infra/StorageEditor.tsx) |
+| S42 | [查看存储带宽限制][web42] | 已覆盖 | 显示存储的 bwlimit 配置。 [实现](../../src/infra/StorageEditor.tsx) |
+| S43 | [按类别和关键字查找存储类型并查看不可用原因][web43] | 已覆盖 | 类型选择器支持分类和搜索，显示授权或节点不可用原因。 [实现](../../src/infra/StorageEditor.tsx) |
+| S44 | [设置存储 ID][web44] | 已覆盖 | 新建时设置并检查存储 ID。 [实现](../../src/infra/StorageEditor.tsx) |
+| S45 | [选择限制节点或恢复所有节点][web45] | 已覆盖 | 可多选节点，也可清空限制。 [实现](../../src/infra/StorageEditor.tsx) |
+| S46 | [启用或禁用集群存储][web46] | 已覆盖 | 可修改 disable 开关。 [实现](../../src/infra/StorageEditor.tsx) |
+| S47 | [按插件选择允许的内容类型][web47] | 已覆盖 | 按内置后端或插件能力提供内容选项。 [实现](../../src/infra/StorageEditor.tsx) |
+| S48 | [调整预分配策略][web48] | 已覆盖 | 支持 off、metadata、falloc、full 四种预分配选项。 [实现](../../src/infra/StorageEditor.tsx) |
+| S49 | [允许以卷链实现快照][web49] | 已覆盖 | 适用的目录、共享和 LVM 可设置卷链快照。 [实现](../../src/infra/StorageEditor.tsx) |
+| S50 | [设置存储级备份保留策略][web50] | 已覆盖 | 按六个时间周期管理保留策略。 [实现](../../src/infra/StorageEditor.tsx) |
+| S51 | [编辑已注册存储的通用配置][web51] | 已覆盖 | 读取单项配置后带 digest 提交已修改的字段。 [实现](../../src/infra/StorageEditor.tsx) |
+| S52 | [移除存储配置][web52] | 已覆盖 | 删除时提示依赖影响，核对存储 ID。 [实现](../../src/infra/StorageEditor.tsx) |
+| S53 | [发现并添加自定义存储插件][web53] | 已覆盖 | 通过 plugins/storage/plugin 读取自定义后端和显示名。 [实现](../../src/infra/StorageEditor.tsx) |
+| S54 | [按插件属性定义渲染编辑器][web54] | 已覆盖 | 按插件 schema 生成布尔、数值、枚举和敏感输入，保留创建后固定项。 [实现](../../src/infra/StorageEditor.tsx) |
 
 ## 本地、网络与备份后端
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| S55 | [用本地目录添加存储，设置共享标志][web55] | 已覆盖 | 支持路径和共享设置。 [配置][app7] |
-| S56 | [用 Btrfs 路径和内容类型添加存储][web56] | 已覆盖 | 可填路径与内容类型。 [配置][app7] |
-| S57 | [从现有卷组建 LVM 存储并设置共享][web57] | 已覆盖 | 支持手填卷组名和共享选项。 [配置][app7] |
-| S58 | [指定扫描节点并发现可用卷组][web58] | 未覆盖 | 通用表单无扫描功能。 [配置][app7] |
-| S59 | [选择 iSCSI 或 NVMe 基础存储和基础卷创建卷组][web59] | 未覆盖 | 只允许填已有卷组名。 [配置][app7] |
-| S60 | [擦除被删除的 LVM 卷][web60] | 未覆盖 | 无 saferemove 选项。 [策略][app8] |
-| S61 | [移除 LVM 卷时发出 discard][web61] | 未覆盖 | 无 on-remove-discard 设置。 [策略][app8] |
-| S62 | [选择卷组与精简池创建 LVM-Thin 存储][web62] | 部分覆盖 | 可填两个名称，缺发现和联动选择。 [配置][app7] |
-| S63 | [选择 ZFS 存储池或数据集][web63] | 部分覆盖 | 可手填池名，缺可用池或数据集扫描。 [配置][app7] |
-| S64 | [设置 ZFS 精简分配][web64] | 未覆盖 | 无 sparse 开关。 [策略][app8] |
-| S65 | [设置 ZFS 块大小][web65] | 未覆盖 | 无 blocksize。 [策略][app8] |
-| S66 | [用服务器和导出路径挂载 NFS][web66] | 已覆盖 | 支持两个必填字段。 [配置][app7] |
-| S67 | [扫描服务器提供的 NFS 导出][web67] | 未覆盖 | 只能手填导出路径。 [配置][app7] |
-| S68 | [指定 NFS 版本][web68] | 未覆盖 | 没有版本选择。 [配置][app7] |
-| S69 | [用服务器、共享名和账户连接 SMB/CIFS][web69] | 已覆盖 | 支持服务器、共享、用户名与密码。 [配置][app7] |
-| S70 | [按服务器和凭据探测 CIFS 共享][web70] | 未覆盖 | 缺可选共享列表。 [配置][app7] |
-| S71 | [指定 SMB 域][web71] | 未覆盖 | 缺 domain。 [配置][app7] |
-| S72 | [指定共享内的子目录][web72] | 未覆盖 | 缺 subdir。 [配置][app7] |
-| S73 | [配置 PBS 地址与非默认端口][web73] | 部分覆盖 | 只有 server 输入，未拆分 hostport 或提交 port。 [配置][app7] |
-| S74 | [添加 PBS 用户、密码与数据存储][web74] | 部分覆盖 | 可填写三项，未在表单强制要求用户名和密码。 [配置][app7] |
-| S75 | [选择 PBS 命名空间][web75] | 未覆盖 | 无 namespace 参数。 [配置][app7] |
-| S76 | [配置 PBS 服务器指纹][web76] | 已覆盖 | 可填 fingerprint。 [配置][app7] |
-| S77 | [查看客户端加密密钥指纹并控制替换][web77] | 未覆盖 | 未显示加密状态或危险编辑开关。 [配置][app7] |
-| S78 | [自动生成备份客户端加密密钥][web78] | 未覆盖 | 未提供 PBS 客户端加密配置。 [配置][app7] |
-| S79 | [导入已有客户端密钥][web79] | 未覆盖 | 缺密钥粘贴和文件导入。 [配置][app7] |
-| S80 | [复制、下载或打印备份密钥][web80] | 未覆盖 | 缺密钥备份窗口。 [配置][app7] |
-| S81 | [挂载本集群托管的 RBD 池][web81] | 部分覆盖 | 可填池名，缺池发现及托管模式联动。 [配置][app7] |
-| S82 | [连接外部 RBD 集群][web82] | 未覆盖 | 有用户名，缺 MON 地址、密钥环和模式选择。 [配置][app7] |
-| S83 | [使用内核 RBD 客户端][web83] | 未覆盖 | 无 KRBD 开关。 [配置][app7] |
-| S84 | [限定 RBD 命名空间][web84] | 未覆盖 | 无 namespace 输入。 [配置][app7] |
-| S85 | [将受管 CephFS 注册为存储][web85] | 部分覆盖 | 创建文件系统时可勾选同时添加。不能独立选择已有文件系统注册。 [文件系统][app13] |
-| S86 | [添加外部 CephFS 存储][web86] | 未覆盖 | 缺 MON、用户名、文件系统、密钥与内容选项组合。 [配置][app7] |
+| S55 | [用本地目录添加存储，设置共享标志][web55] | 已覆盖 | 目录支持路径和共享设置。 [实现](../../src/infra/StorageEditor.tsx) |
+| S56 | [用 Btrfs 路径和内容类型添加存储][web56] | 已覆盖 | Btrfs 可设路径和内容。 [实现](../../src/infra/StorageEditor.tsx) |
+| S57 | [从现有卷组建 LVM 存储并设置共享][web57] | 已覆盖 | 现有卷组可设为共享存储。 [实现](../../src/infra/StorageEditor.tsx) |
+| S58 | [指定扫描节点并发现可用卷组][web58] | 已覆盖 | 选择节点并扫描可用卷组。 [实现](../../src/infra/StorageEditor.tsx) |
+| S59 | [选择 iSCSI 或 NVMe 基础存储和基础卷创建卷组][web59] | 已覆盖 | 可选节点可见的 iSCSI 或 NVMe 存储及基础卷。 [实现](../../src/infra/StorageEditor.tsx) |
+| S60 | [擦除被删除的 LVM 卷][web60] | 已覆盖 | LVM 支持 saferemove 开关。 [实现](../../src/infra/StorageEditor.tsx) |
+| S61 | [移除 LVM 卷时发出 discard][web61] | 已覆盖 | 支持设置 on-volume-remove 的 discard 标志。 [实现](../../src/infra/StorageEditor.tsx) |
+| S62 | [选择卷组与精简池创建 LVM-Thin 存储][web62] | 已覆盖 | 可按卷组扫描精简池。 [实现](../../src/infra/StorageEditor.tsx) |
+| S63 | [选择 ZFS 存储池或数据集][web63] | 已覆盖 | 在节点上扫描并选择 ZFS 数据集。 [实现](../../src/infra/StorageEditor.tsx) |
+| S64 | [设置 ZFS 精简分配][web64] | 已覆盖 | 支持 sparse 精简分配。 [实现](../../src/infra/StorageEditor.tsx) |
+| S65 | [设置 ZFS 块大小][web65] | 已覆盖 | 允许设置块大小。 [实现](../../src/infra/StorageEditor.tsx) |
+| S66 | [用服务器和导出路径挂载 NFS][web66] | 已覆盖 | 输入服务器和导出路径挂载。 [实现](../../src/infra/StorageEditor.tsx) |
+| S67 | [扫描服务器提供的 NFS 导出][web67] | 已覆盖 | 可按服务器发现 NFS 导出路径。 [实现](../../src/infra/StorageEditor.tsx) |
+| S68 | [指定 NFS 版本][web68] | 已覆盖 | 支持自动、3、4、4.1 和 4.2。 [实现](../../src/infra/StorageEditor.tsx) |
+| S69 | [用服务器、共享名和账户连接 SMB/CIFS][web69] | 已覆盖 | 允许设置服务器、共享和账户。 [实现](../../src/infra/StorageEditor.tsx) |
+| S70 | [按服务器和凭据探测 CIFS 共享][web70] | 已覆盖 | 提交域和账户扫描远端共享。 [实现](../../src/infra/StorageEditor.tsx) |
+| S71 | [指定 SMB 域][web71] | 已覆盖 | 支持 SMB 域名。 [实现](../../src/infra/StorageEditor.tsx) |
+| S72 | [指定共享内的子目录][web72] | 已覆盖 | 可限制共享子目录。 [实现](../../src/infra/StorageEditor.tsx) |
+| S73 | [配置 PBS 地址与非默认端口][web73] | 已覆盖 | PBS 支持服务器与自定义端口。 [实现](../../src/infra/StorageEditor.tsx) |
+| S74 | [添加 PBS 用户、密码与数据存储][web74] | 已覆盖 | 输入凭据并扫描可访问的数据存储。 [实现](../../src/infra/StorageEditor.tsx) |
+| S75 | [选择 PBS 命名空间][web75] | 已覆盖 | 可指定命名空间。 [实现](../../src/infra/StorageEditor.tsx) |
+| S76 | [配置 PBS 服务器指纹][web76] | 已覆盖 | 可配置 TLS 证书指纹。 [实现](../../src/infra/StorageEditor.tsx) |
+| S77 | [查看客户端加密密钥指纹并控制替换][web77] | 已覆盖 | 显示密钥指纹，修改已启用的密钥前须解锁并核对。 [实现](../../src/infra/StorageEditor.tsx) |
+| S78 | [自动生成备份客户端加密密钥][web78] | 已覆盖 | 选择生成新密钥后提交 autogen 并处理服务器返回的密钥。 [实现](../../src/infra/StorageEditor.tsx) |
+| S79 | [导入已有客户端密钥][web79] | 已覆盖 | 系统文档选择器导入密钥，提交前检查格式。 [实现](../../src/infra/StorageEditor.tsx) |
+| S80 | [复制、下载或打印备份密钥][web80] | 已覆盖 | 服务器返回新密钥后可保存、打印或复制，要求确认已保管。 [实现](../../src/infra/StorageEditor.tsx) |
+| S81 | [挂载本集群托管的 RBD 池][web81] | 已覆盖 | 可使用本集群 RBD 池，支持扫描。 [实现](../../src/infra/StorageEditor.tsx) |
+| S82 | [连接外部 RBD 集群][web82] | 已覆盖 | 外部 RBD 可配置监视器、用户及密钥环。 [实现](../../src/infra/StorageEditor.tsx) |
+| S83 | [使用内核 RBD 客户端][web83] | 已覆盖 | 可开关内核 RBD 客户端。 [实现](../../src/infra/StorageEditor.tsx) |
+| S84 | [限定 RBD 命名空间][web84] | 已覆盖 | RBD 可指定命名空间。 [实现](../../src/infra/StorageEditor.tsx) |
+| S85 | [将受管 CephFS 注册为存储][web85] | 已覆盖 | 支持选择当前集群的 CephFS。 [实现](../../src/infra/StorageEditor.tsx) |
+| S86 | [添加外部 CephFS 存储][web86] | 已覆盖 | 外部 CephFS 支持监视器、用户和密钥环。 [实现](../../src/infra/StorageEditor.tsx) |
 
 ## SAN 存储和共享卷组
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| S87 | [用 Portal 发现 iSCSI Target 并创建存储][web87] | 未覆盖 | 无 iSCSI 存储向导。 [配置][app7] |
-| S88 | [选择直接使用 LUN 或作为 LVM 基础][web88] | 未覆盖 | 无 LUN 使用模式选项。 [配置][app7] |
-| S89 | [设置 iSCSI 托管多路径并查看约束][web89] | 未覆盖 | 未提供 managed-multipath。 [配置][app7] |
-| S90 | [通过发现地址查询 NVMe/TCP 子系统][web90] | 未覆盖 | 无 NVMe-oF 后端。 [配置][app7] |
-| S91 | [设置直接使用命名空间][web91] | 未覆盖 | 缺 namespaces。 [配置][app7] |
-| S92 | [配置多个 NVMe 连接地址][web92] | 未覆盖 | 缺 portals。 [配置][app7] |
-| S93 | [调整新建连接的 I/O 失败超时][web93] | 未覆盖 | 缺 fast-io-fail-tmo。 [配置][app7] |
-| S94 | [配置 ZFS over iSCSI 的 Portal、池、目标和提供方][web94] | 未覆盖 | 客户端 ZFS 类型仅对应本地 zfspool。 [配置][app7] |
-| S95 | [配置 LIO 目标端口组或 COMSTAR 主机与目标组][web95] | 未覆盖 | 没有按提供方切换的设置。 [配置][app7] |
-| S96 | [为远端 ZFS 调整精简分配、写缓存及块大小][web96] | 未覆盖 | 无对应参数。 [配置][app7] |
-| S97 | [引导创建 iSCSI 共享 LVM][web97] | 未覆盖 | 无跨步骤目标发现、连接、选卷和创建流程。 [配置][app7] |
-| S98 | [引导创建光纤通道共享 LVM][web98] | 未覆盖 | 无 FC LUN 选择与多路径设置。 [配置][app7] |
-| S99 | [引导创建 NVMe/TCP 共享 LVM][web99] | 未覆盖 | 无命名空间与共享卷组联动。 [配置][app7] |
-| S100 | [选卷时核对型号、使用者、大小和多路径状态][web100] | 未覆盖 | 本地磁盘选择不提供 SAN 视图。 [磁盘][app14] |
-| S101 | [在提交前复核卷组、节点、路径和快照方式][web101] | 未覆盖 | 通用编辑器没有 SAN 分步确认。 [配置][app7] |
+| S87 | [用 Portal 发现 iSCSI Target 并创建存储][web87] | 已覆盖 | 发现并选择 iSCSI 目标。 [实现](../../src/infra/StorageEditor.tsx) |
+| S88 | [选择直接使用 LUN 或作为 LVM 基础][web88] | 已覆盖 | 可直接连接 LUN 或仅用作基础卷。 [实现](../../src/infra/StorageEditor.tsx) |
+| S89 | [设置 iSCSI 托管多路径并查看约束][web89] | 已覆盖 | 支持托管多路径，并提示已有设备的路径切换约束。 [实现](../../src/infra/StorageEditor.tsx) |
+| S90 | [通过发现地址查询 NVMe/TCP 子系统][web90] | 已覆盖 | 按发现地址查询子系统和可用连接。 [实现](../../src/infra/StorageEditor.tsx) |
+| S91 | [设置直接使用命名空间][web91] | 已覆盖 | 可选择直用命名空间或作基础卷。 [实现](../../src/infra/StorageEditor.tsx) |
+| S92 | [配置多个 NVMe 连接地址][web92] | 已覆盖 | 可按发现结果或手动维护多个连接地址。 [实现](../../src/infra/StorageEditor.tsx) |
+| S93 | [调整新建连接的 I/O 失败超时][web93] | 已覆盖 | 可配置路径失败超时，提示持续排队风险。 [实现](../../src/infra/StorageEditor.tsx) |
+| S94 | [配置 ZFS over iSCSI 的 Portal、池、目标和提供方][web94] | 已覆盖 | 支持 Portal、池、IQN 和四种目标实现。 [实现](../../src/infra/StorageEditor.tsx) |
+| S95 | [配置 LIO 目标端口组或 COMSTAR 主机与目标组][web95] | 已覆盖 | 按目标实现显示 LIO 或 COMSTAR 专属选项。 [实现](../../src/infra/StorageEditor.tsx) |
+| S96 | [为远端 ZFS 调整精简分配、写缓存及块大小][web96] | 已覆盖 | 配置稀疏卷、写缓存和块大小。 [实现](../../src/infra/StorageEditor.tsx) |
+| S97 | [引导创建 iSCSI 共享 LVM][web97] | 已覆盖 | 通过现有或新建的 iSCSI 基础连接发现多路径卷，核对后创建共享 LVM。若退出向导，已创建的连接会保留。 [实现](../../src/infra/San.tsx) |
+| S98 | [引导创建光纤通道共享 LVM][web98] | 已覆盖 | 选择 FC 设备与映射，初始化卷组，任务成功后注册共享 LVM。 [实现](../../src/infra/San.tsx) |
+| S99 | [引导创建 NVMe/TCP 共享 LVM][web99] | 已覆盖 | 通过现有或新建的 NVMe/TCP 连接定位命名空间并创建共享 LVM。 [实现](../../src/infra/San.tsx) |
+| S100 | [选卷时核对型号、使用者、大小和多路径状态][web100] | 已覆盖 | 按型号、容量、路径和使用者选卷，拒绝占用中的设备。 [实现](../../src/infra/San.tsx) |
+| S101 | [在提交前复核卷组、节点、路径和快照方式][web101] | 已覆盖 | 提交前复核节点范围、设备路径、卷组与快照方法。 [实现](../../src/infra/San.tsx) |
 
 ## 数据中心与节点 SAN 维护
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| S102 | [查看各节点多路径配置、消息、其他映射和报告时间][web102] | 未覆盖 | 无数据中心 SAN 面板。 [集群][app6] |
-| S103 | [批量复制 iSCSI Initiator 名称或 NVMe Host NQN][web103] | 未覆盖 | 无跨节点身份汇总。 [集群][app6] |
-| S104 | [汇总 LUN 状态、容量、使用者并按 WWID 搜索][web104] | 未覆盖 | 存储清单按配置列出，缺集群 LUN 视图。 [集群][app6] |
-| S105 | [逐节点查看同一 LUN 的路径][web105] | 未覆盖 | 无节点间路径矩阵。 [集群][app6] |
-| S106 | [添加多路径条目][web106] | 未覆盖 | 无 WWID 录入入口。 [集群][app6] |
-| S107 | [修改别名和节点范围][web107] | 未覆盖 | 缺多路径映射编辑器。 [集群][app6] |
-| S108 | [配置全路径失败时的排队或失败策略及风险提示][web108] | 未覆盖 | 无 no-path-retry。 [集群][app6] |
-| S109 | [设置预期路径数以检测降级][web109] | 未覆盖 | 无 paths-expected。 [集群][app6] |
-| S110 | [删除多路径条目][web110] | 未覆盖 | 无独立的 WWID 条目删除操作。 [集群][app6] |
-| S111 | [编辑集群多路径覆盖配置][web111] | 未覆盖 | 没有 Overrides 编辑器。 [集群][app6] |
-| S112 | [核对节点 LUN、NSID、传输协议、设备和型号][web112] | 未覆盖 | 本地物理盘列表没有独立 SAN 识别与关联。 [磁盘][app14] |
-| S113 | [展开单个 LUN 核查底层路径][web113] | 未覆盖 | 没有 LUN 展开项。 [磁盘][app14] |
-| S114 | [为节点 LUN 启用多路径][web114] | 未覆盖 | 无启用动作。 [磁盘][app14] |
-| S115 | [核对使用者和容量、输入标识并擦除 SAN LUN][web115] | 未覆盖 | 无 SAN 专用擦除流程。 [磁盘][app14] |
-| S116 | [查看与搜索目标、Portal、会话、设备和所属存储][web116] | 未覆盖 | 无 iSCSI 目标树。 [磁盘][app14] |
-| S117 | [查看并复制本机 iSCSI Initiator 名称][web117] | 未覆盖 | 没有 Initiator 读数。 [磁盘][app14] |
-| S118 | [查看 NVMe 控制器、子系统、传输、状态与命名空间][web118] | 未覆盖 | 无控制器视图。 [磁盘][app14] |
-| S119 | [确认并断开指定 NVMe 控制器][web119] | 未覆盖 | 无该连接维护操作。 [磁盘][app14] |
-| S120 | [查看并复制本机 Host NQN][web120] | 未覆盖 | 无该主机身份信息。 [磁盘][app14] |
+| S102 | [查看各节点多路径配置、消息、其他映射和报告时间][web102] | 已覆盖 | 节点页展示多路径状态、应用错误、报告时间与其他映射。 [实现](../../src/infra/San.tsx) |
+| S103 | [批量复制 iSCSI Initiator 名称或 NVMe Host NQN][web103] | 已覆盖 | 支持批量复制节点名及 iSCSI、NVMe 标识。 [实现](../../src/infra/San.tsx) |
+| S104 | [汇总 LUN 状态、容量、使用者并按 WWID 搜索][web104] | 已覆盖 | 集群设备按 WWID 或状态搜索，显示容量与使用者。 [实现](../../src/infra/San.tsx) |
+| S105 | [逐节点查看同一 LUN 的路径][web105] | 已覆盖 | 展开同一 WWID 后按节点读取成员路径。 [实现](../../src/infra/San.tsx) |
+| S106 | [添加多路径条目][web106] | 已覆盖 | 按 WWID 新增条目。 [实现](../../src/infra/San.tsx) |
+| S107 | [修改别名和节点范围][web107] | 已覆盖 | 支持编辑别名和适用节点。 [实现](../../src/infra/San.tsx) |
+| S108 | [配置全路径失败时的排队或失败策略及风险提示][web108] | 已覆盖 | 中断策略提供立即失败或排队及风险提示。 [实现](../../src/infra/San.tsx) |
+| S109 | [设置预期路径数以检测降级][web109] | 已覆盖 | 可设预期路径数，结合集群状态核对降级。 [实现](../../src/infra/San.tsx) |
+| S110 | [删除多路径条目][web110] | 已覆盖 | 删除条目前核对标识。 [实现](../../src/infra/San.tsx) |
+| S111 | [编辑集群多路径覆盖配置][web111] | 已覆盖 | 带 digest 修改集群多路径覆盖配置。 [实现](../../src/infra/San.tsx) |
+| S112 | [核对节点 LUN、NSID、传输协议、设备和型号][web112] | 已覆盖 | 设备详情列出 LUN、NSID、协议、设备路径及型号。 [实现](../../src/infra/San.tsx) |
+| S113 | [展开单个 LUN 核查底层路径][web113] | 已覆盖 | 可核对设备底层路径、状态和端口标识。 [实现](../../src/infra/San.tsx) |
+| S114 | [为节点 LUN 启用多路径][web114] | 已覆盖 | 可为节点设备创建多路径条目。 [实现](../../src/infra/San.tsx) |
+| S115 | [核对使用者和容量、输入标识并擦除 SAN LUN][web115] | 已覆盖 | 擦除前核对稳定路径、容量、使用者及标识，提交前重新读取 LUN。 [实现](../../src/infra/San.tsx) |
+| S116 | [查看与搜索目标、Portal、会话、设备和所属存储][web116] | 已覆盖 | 目标列表和详情支持按 Portal、会话、设备和存储搜索。 [实现](../../src/infra/San.tsx) |
+| S117 | [查看并复制本机 iSCSI Initiator 名称][web117] | 已覆盖 | 提供本机 Initiator 和复制按钮。 [实现](../../src/infra/San.tsx) |
+| S118 | [查看 NVMe 控制器、子系统、传输、状态与命名空间][web118] | 已覆盖 | 显示控制器、NQN、传输协议、状态和命名空间计数。 [实现](../../src/infra/San.tsx) |
+| S119 | [确认并断开指定 NVMe 控制器][web119] | 已覆盖 | 按控制器标识二次确认并带地址、子系统核对断开。 [实现](../../src/infra/San.tsx) |
+| S120 | [查看并复制本机 Host NQN][web120] | 已覆盖 | 显示并复制 Host NQN。 [实现](../../src/infra/San.tsx) |
 
 [web1]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/StatusView.js#L23
-[app0]: ../../src/infra/Storage.tsx#L13
+[app0]: ../../src/infra/Storage.tsx
 [web2]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/StatusView.js#L57
 [web3]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/Summary.js#L38
-[app9]: ../../src/ui.tsx#L103
+[app9]: ../../src/ui.tsx
 [web4]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/Browser.js#L70
-[app1]: ../../src/infra/Storage.tsx#L44
+[app1]: ../../src/infra/Storage.tsx
 [web5]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/ContentView.js#L109
-[app10]: ../../src/infra/shared.tsx#L17
+[app10]: ../../src/infra/shared.tsx
 [web6]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/ContentView.js#L119
 [web7]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/ContentView.js#L96
-[app2]: ../../src/infra/Storage.tsx#L59
+[app2]: ../../src/infra/Storage.tsx
 [web8]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/ImageView.js#L78
 [web9]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/ImageView.js#L33
 [web10]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/ImageView.js#L63
 [web11]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/Browser.js#L196
-[app11]: ../../src/infra/Access.tsx#L36
+[app11]: ../../src/infra/Access.tsx
 [web12]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/BackupView.js#L28
 [web13]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Prune.js#L51
 [web14]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Prune.js#L125
-[app8]: ../../src/infra/Storage.tsx#L150
+[app8]: ../../src/infra/StorageEditor.tsx
 [web15]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js#L208
-[app12]: ../../app/src/main/java/com/zotincolin/pveremote/Upload.kt#L14
+[app12]: ../../app/src/main/java/com/zotincolin/pveremote/Upload.kt
 [web16]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/Browser.js#L163
 [web17]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js#L222
 [web18]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js#L234
 [web19]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js#L249
 [web20]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js#L263
 [web21]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js#L291
-[app3]: ../../src/infra/Storage.tsx#L91
+[app3]: ../../src/infra/Storage.tsx
 [web22]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js#L312
 [web23]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/DownloadUrlToStorage.js#L146
-[app4]: ../../src/infra/Storage.tsx#L104
+[app4]: ../../src/infra/Media.tsx
 [web24]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/Browser.js#L167
 [web25]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/DownloadUrlToStorage.js#L161
 [web26]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/DownloadUrlToStorage.js#L223
@@ -199,20 +199,20 @@
 [web28]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/DownloadUrlToStorage.js#L255
 [web29]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/TemplateView.js#L59
 [web30]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/TemplateView.js#L70
-[app5]: ../../src/infra/Storage.tsx#L115
+[app5]: ../../src/infra/Media.tsx
 [web31]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/TemplateView.js#L86
 [web32]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/TemplateView.js#L185
 [web33]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/TemplateView.js#L322
 [web34]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/TemplateView.js#L345
 [web35]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/TemplateView.js#L369
 [web36]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/ESXIEdit.js#L55
-[app7]: ../../src/infra/Storage.tsx#L129
+[app7]: ../../src/infra/StorageEditor.tsx
 [web37]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/GuestImport.js#L646
 [web38]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/GuestImport.js#L764
 [web39]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/GuestImport.js#L956
 [web40]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/GuestImport.js#L963
 [web41]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/StorageView.js#L412
-[app6]: ../../src/infra/Storage.tsx#L124
+[app6]: ../../src/infra/StorageEditor.tsx
 [web42]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/StorageView.js#L454
 [web43]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/AddWizard.js#L15
 [web44]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/Base.js#L10
@@ -257,7 +257,7 @@
 [web83]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/RBDEdit.js#L205
 [web84]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/RBDEdit.js#L243
 [web85]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/CephFSEdit.js#L72
-[app13]: ../../src/Disks.tsx#L241
+[app13]: ../../src/Ceph.tsx
 [web86]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/CephFSEdit.js#L33
 [web87]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/IScsiEdit.js#L136
 [web88]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/storage/IScsiEdit.js#L191

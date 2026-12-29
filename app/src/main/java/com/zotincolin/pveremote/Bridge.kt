@@ -2,6 +2,7 @@ package com.zotincolin.pveremote
 
 import android.content.Context
 import android.net.Uri
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
@@ -18,6 +19,7 @@ internal class Bridge(
     context: Context,
     private val evaluate: (String) -> Unit,
     private val openWeb: (String) -> Unit,
+    private val print: (String, String) -> Unit,
     private val setTheme: (Boolean) -> Unit,
     private val pickFile: ((Uri?) -> Unit) -> Unit,
     private val createFile: (String, String, (Uri?) -> Unit) -> Unit,
@@ -194,10 +196,11 @@ internal class Bridge(
                         }
                     }
                 }
-                "profiles", "discover", "login", "logout", "delete" -> auth.execute {
+                "profiles", "discover", "login", "logout", "clearUser", "delete" -> auth.execute {
                     respond(id) {
                         when (op) {
                             "profiles" -> vault.profiles()
+                            "clearUser" -> vault.clearUser(message.getString("profileId"))
                             "discover" -> PveSession(Profile.parse(message.getJSONObject("profile"))).use { it.discovery() }
                             "login" -> login(message)
                             "logout" -> logout()
@@ -231,7 +234,21 @@ internal class Bridge(
                 "cancelUpload" -> respond(id) { uploads.remove(message.getString("uploadId"))?.cancel(); true }
                 "wsOpen", "wsSend", "wsClose" -> respond(id) { sockets.handle(session(), message) }
                 "theme" -> respond(id) { setTheme(message.getBoolean("dark")) }
+                "docs" -> respond(id) { openWeb(session().profile.url.newBuilder().encodedPath("/pve-docs/index.html").build().toString()) }
                 "openWeb" -> respond(id) { openWeb(session().profile.url.toString()) }
+                "openExternal" -> respond(id) {
+                    val url = message.getString("url").toHttpUrl()
+                    require(url.isHttps && url.username.isEmpty() && url.password.isEmpty() && url.port == 443 &&
+                        listOf("proxmox.com", "proxmox.org").any { url.host == it || url.host.endsWith(".$it") }
+                    ) { "仅支持 Proxmox 官方 HTTPS 链接" }
+                    openWeb(url.toString())
+                }
+                "printRecovery", "printKey" -> respond(id) {
+                    session()
+                    val text = message.getString("text")
+                    require(text.isNotBlank() && text.length <= 65536) { "打印内容无效" }
+                    print(if (op == "printKey") "PBS Key" else "PVE Recovery Codes", text)
+                }
                 else -> error("不支持的操作")
             }
         } catch (error: Exception) {
