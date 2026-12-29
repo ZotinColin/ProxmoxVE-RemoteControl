@@ -1,5 +1,6 @@
 """Run python3 docs/audit/build.py to generate a self-contained comparison page."""
 
+import os
 import re
 from html import escape
 from pathlib import Path
@@ -9,8 +10,9 @@ from urllib.parse import urljoin
 
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE.parents[1] / "dist" / "web-comparison.html"
-BASE = ("https://github.com/ZotinColin/ProxmoxVE-RemoteControl/blob/"
-        "9ba9778e47f1d2255a9770313f13102c88e9736d/")
+VERSION = re.search(r'PVE Remote v([\d.]+)', (HERE / 'README.md').read_text())[1]
+REF = os.environ.get("GITHUB_SHA", "v" + VERSION)
+BASE = "https://github.com/ZotinColin/ProxmoxVE-RemoteControl/blob/" + REF + "/"
 AREAS = {
     "C": ("console.md", "控制台与全局交互"),
     "D": ("datacenter.md", "数据中心"),
@@ -89,7 +91,7 @@ def build():
         table.append("</tbody>")
         options.append(f'<option value="{prefix}">{area} · {count}</option>')
         total += count
-    page = PAGE.substitute(options="".join(options), rows="\n".join(table), total=total, base=BASE)
+    page = PAGE.substitute(options="".join(options), rows="\n".join(table), total=total, base=BASE, version=VERSION)
     OUTPUT.parent.mkdir(exist_ok=True)
     OUTPUT.write_text(page, encoding="utf-8")
     print(f"{total} entries → {OUTPUT}")
@@ -191,7 +193,7 @@ code {background:var(--shade);border-radius:4px;padding:1px 4px;font-size:.88em}
     <path d="M26 61 35 56.3 51 64.6Q54 66.2 57 64.6L73 56.3 82 61Q85.5 63 82 65L57 78Q54 79.6 51 78L26 65Q22.5 63 26 61Z"/>
   </svg>PVE Remote</p>
   <h1>Web 功能对照</h1>
-  <p>pve-manager 9.3.1 桌面版 · App <a href="${base}package.json" target="_blank" rel="noopener">0.1.1 · 9ba9778</a> · 共 $total 项</p>
+  <p>pve-manager 9.3.1 桌面版 · App <a href="${base}package.json" target="_blank" rel="noopener">$version</a> · 共 $total 项</p>
   <p>按源码核对，未做实机验证。缺口包含未覆盖和部分覆盖的操作。</p>
 </header>
 <main>

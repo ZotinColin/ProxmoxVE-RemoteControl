@@ -37,6 +37,12 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
           npm run build
+          python3 docs/audit/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparison
+          path: dist/web-comparison.html
+          retention-days: 7
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -158,6 +164,10 @@ jobs:
         with:
           name: PVE-Remote-Android
           path: output
+      - uses: actions/download-artifact@v4
+        with:
+          name: comparison
+          path: output
       - name: 发布 APK 和 SHA-256 校验清单
         env:
           GH_TOKEN: ${{ github.token }}
@@ -172,8 +182,10 @@ jobs:
           下载 **PVE-Remote.apk** 安装。正式版可直接覆盖升级。
           如已安装使用临时签名的早期预览版，请先记录连接信息，卸载预览版会清除本地数据。
 
+          同版本 Web 功能对照表见下方 web-comparison.html，可离线筛选。
+
           SHA-256 \`$(cut -d' ' -f1 SHA256SUMS)\`
           END
-          gh release create "v$VERSION" PVE-Remote.apk SHA256SUMS \
+          gh release create "v$VERSION" PVE-Remote.apk SHA256SUMS web-comparison.html \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "PVE Remote $VERSION" --notes-file notes.md --generate-notes

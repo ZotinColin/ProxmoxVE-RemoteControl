@@ -1,6 +1,6 @@
 # 虚拟机与容器功能对照
 
-以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog#L1) 的 [QEMU](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js) 和 [LXC](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Config.js) 桌面前台为基准，对照 [PVE Remote 0.1.1](../../package.json#L3) 的页面、表单与请求。共核对 **246 项**，已覆盖 71 项、部分覆盖 103 项、未覆盖 72 项。VM 指 QEMU 虚拟机，CT 指 LXC 容器。
+以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog#L1) 的 [QEMU](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js) 和 [LXC](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Config.js) 桌面前台为基准，对照 [PVE Remote 0.1.2](../../package.json#L3) 的页面、表单与请求。共核对 **246 项**，已覆盖 89 项、部分覆盖 97 项、未覆盖 60 项。VM 指 QEMU 虚拟机，CT 指 LXC 容器。
 
 - Web 操作链接到固定提交，末列链接到 App 对应实现或最接近的入口。常用入口包括[创建](../../src/main.tsx#L157)、[实例详情](../../src/guest/index.tsx#L15)、[实例配置](../../src/guest/hardware.tsx#L51)和[存储内容](../../src/infra/Storage.tsx#L44)。控制台和 QEMU Monitor 见[控制台与全局交互](console.md)，集群级菜单见[数据中心](datacenter.md)。
 - 创建向导和实例建好后的编辑分开核对。能在 App 完成所列操作记为“已覆盖”。字段、对象或流程受限，或需通过[其他配置 → 设置参数](../../src/guest/hardware.tsx#L114)手填原始配置，记为“部分覆盖”。缺少操作入口，或通用参数无法完成独立动作，记为“未覆盖”。演示模式、外部浏览器和终端命令均不计入。
@@ -106,15 +106,15 @@
 | G79 | [启动实例][web102] [Config][web99] | 已覆盖 | 已停止实例显示启动按钮。 [实例详情][app44] |
 | G80 | [正常关机][web103] [Config][web104] | 已覆盖 | 电源菜单及运行中主按钮均可发起。 [实例详情][app44] |
 | G81 | [重启实例][web105] [Config][web106] | 已覆盖 | 更多电源选项提交 reboot。 [实例详情][app44] |
-| G82 | [强制停止][web107] [Config][web108] | 已覆盖 | 提交 stop 前提示未保存数据会丢失。 [实例详情][app44] |
-| G83 | [强制停止时覆盖进行中的关机任务][web109] | 未覆盖 | 无 overrule-shutdown 选项，Web 受权限、任务归属及 HA 状态限制。 [实例详情][app44] |
+| G82 | [强制停止][web107] [Config][web108] | 已覆盖 | 强制停止前提示断电和数据丢失风险，确认后提交 stop。 [强制停止][g-stop] |
+| G83 | [强制停止时覆盖进行中的关机任务][web109] | 已覆盖 | 根据活跃关机任务、归属及 Sys.Modify 权限提供中止选项，HA 实例不开放覆盖。 [强制停止][g-stop] |
 | G84 | [强制重置 VM][web110] | 已覆盖 | 更多电源选项含重置和风险确认。 [实例详情][app44] |
 | G85 | [暂停 VM][web111] | 已覆盖 | 提交 suspend。 [实例详情][app44] |
-| G86 | [恢复 VM][web112] | 部分覆盖 | 处理暂停、挂起及 suspended 锁，未识别 Web 的 prelaunch 恢复状态。 [实例详情][app45] |
-| G87 | [休眠 VM 到磁盘][web113] | 未覆盖 | 未提供携带 todisk 的暂停操作。 [实例详情][app44] |
-| G88 | [移除休眠保存状态][web114] | 部分覆盖 | 已返回的 vmstate 可走通用移除，缺保存状态永久丢失的专门提示。 [配置][app46] |
-| G89 | [删除已停止实例并可清理关联任务][web115] | 已覆盖 | 要求输入 ID，再确认删除，可选 purge。 [实例详情][app47] |
-| G90 | [删除实例时查找并销毁无引用磁盘][web116] | 未覆盖 | 未提供跨存储删除孤立磁盘选项。 [实例详情][app47] |
+| G86 | [恢复 VM][web112] | 已覆盖 | 识别 prelaunch、暂停、挂起及休眠锁，电源主按钮切换为恢复运行。 [实例详情][app45] |
+| G87 | [休眠 VM 到磁盘][web113] | 已覆盖 | 运行中的 VM 可在电源菜单选择休眠到磁盘，确认后提交 suspend 和 todisk。 [电源][g-hibernate] |
+| G88 | [移除休眠保存状态][web114] | 已覆盖 | 配置页标识休眠保存状态，移除 vmstate 前提示状态将永久丢失。 [配置][app46] |
+| G89 | [删除已停止实例并可清理关联任务][web115] | 已覆盖 | 核对磁盘、可选清理关联作业，输入 ID 并确认。执行前复查运行状态、锁、删除保护和配置摘要。 [删除实例][app47] |
+| G90 | [删除实例时查找并销毁无引用磁盘][web116] | 已覆盖 | 可勾选扫描已启用存储并删除归属该实例的无引用磁盘，默认关闭。 [删除实例][app47] |
 
 ## 已有实例的配置、CPU 与内存
 
@@ -255,7 +255,7 @@
 | --- | --- | --- | --- |
 | G189 | [将停止的实例转换为模板][web211] [Config][web212] | 已覆盖 | 含不可逆提示，成功提交后刷新状态。 [实例详情][app84] |
 | G190 | [查看模板摘要][web213] | 部分覆盖 | 可识别模板、节点及磁盘，CPU 和内存需到配置查看，缺 HA 和身份信息。 [实例详情][app85] |
-| G191 | [按模板状态调整菜单][web214] [Config][web215] | 部分覆盖 | 模板隐藏电源并突出克隆，但仍保留 Web 隐藏的快照页。 [实例详情][app86] |
+| G191 | [按模板状态调整菜单][web214] [Config][web215] | 已覆盖 | 模板隐藏电源、控制台和快照，突出克隆入口。 [实例详情][app86] |
 | G192 | [模板使用完整克隆或链接克隆][web216] | 已覆盖 | 提供两种模式，App 默认完整，Web 默认链接。 [克隆与迁移][app87] |
 | G193 | [选择克隆 ID 和名称][web217] | 部分覆盖 | 自动建议 ID，但 App 强制提供新名称或主机名。 [克隆与迁移][app88] |
 | G194 | [指定克隆目标节点][web218] | 已覆盖 | 有节点选择和跨节点共享存储提示。 [克隆与迁移][app88] |
@@ -273,28 +273,28 @@
 | G201 | [对关闭的 VM 或 CT 发起离线迁移][web225] | 已覆盖 | 实例停止时提交不带在线或重启标记的迁移任务。 [克隆与迁移][app94] |
 | G202 | [对运行中的 VM 发起在线迁移][web226] | 已覆盖 | 自动提交 online。 [克隆与迁移][app95] |
 | G203 | [对运行中的 CT 执行重启迁移][web227] | 已覆盖 | 明示停机并在目标重启。 [克隆与迁移][app94] |
-| G204 | [迁移 VM 本地磁盘][web228] | 部分覆盖 | App 需手动勾选，缺 Web 自动检查本地卷、容量和耗时提示。 [克隆与迁移][app96] |
-| G205 | [为在线本地盘选择目标存储][web229] [Migrate][web230] | 部分覆盖 | 可沿用或指定存储，但未按卷类型筛选。App 在离线迁移时也开放此项，Web 刻意限制该情形。 [克隆与迁移][app97] |
-| G206 | [预检目标可用性、共享存储与映射资源][web231] [Migrate][web232] | 未覆盖 | 未预取迁移前提，缺少存储不可用、本地介质、直通设备的逐条提示。 [克隆与迁移][app93] |
-| G207 | [检查 HA 约束和关联迁移资源][web233] | 未覆盖 | 不展示阻塞目标节点的 HA 规则或其他受影响实例。 [克隆与迁移][app93] |
-| G208 | [检查目标节点的实例身份支持][web234] | 未覆盖 | 未显示混合版本节点间的身份兼容性结果。 [克隆与迁移][app93] |
-| G209 | [选择是否执行配置兼容检查][web235] | 未覆盖 | 保留服务端默认行为，无开关。 [克隆与迁移][app94] |
-| G210 | [在许可场景覆盖本地资源检查][web236] | 未覆盖 | 无 force 开关。 [克隆与迁移][app94] |
-| G211 | [迁移连接跟踪状态][web237] [Migrate][web238] | 未覆盖 | 未查询两端能力，也没有 with-conntrack-state 选项及断连提醒。 [克隆与迁移][app94] |
+| G204 | [迁移 VM 本地磁盘][web228] | 已覆盖 | 逐卷显示容量及耗时提示，自动携带本地磁盘迁移选项。 [迁移预检][app96] |
+| G205 | [为在线本地盘选择目标存储][web229] [Migrate][web230] | 已覆盖 | 只在 VM 在线迁移本地盘时选择存储，按普通卷和状态卷筛选目标，也可沿用布局。 [选择存储][app97] [类型筛选][g-volume] |
+| G206 | [预检目标可用性、共享存储与映射资源][web231] [Migrate][web232] | 已覆盖 | 选择目标后核对服务器许可节点、存储、本地介质和映射设备，阻止不兼容的迁移，提交前再次检查。 [预检][g-destination] [提交][g-review] |
+| G207 | [检查 HA 约束和关联迁移资源][web233] | 已覆盖 | 显示 HA 节点约束、反亲和冲突及随迁资源，存在阻塞时不可提交。 [HA 检查][g-ha] |
+| G208 | [检查目标节点的实例身份支持][web234] | 已覆盖 | 目标节点不能保留实例身份时显示当前和所需 PVE 版本并阻止提交。 [版本检查][g-identity] |
+| G209 | [选择是否执行配置兼容检查][web235] | 已覆盖 | 配置兼容检查默认启用，用户关闭时提示旧节点可能丢弃配置。 [迁移检查][g-check] |
+| G210 | [在许可场景覆盖本地资源检查][web236] | 已覆盖 | 只在 root@pam 账号离线迁移带本地设备的 VM 时显示覆盖选项，保留其他阻塞条件。 [设备检查][g-force] [迁移选项][g-check] |
+| G211 | [迁移连接跟踪状态][web237] [Migrate][web238] | 已覆盖 | 检查两端能力后默认启用连接跟踪迁移，节点不支持或手动关闭时提示断连风险。 [能力检查][g-track] [迁移选项][g-check] |
 
 ## 快照
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| G212 | [查看快照树和当前位置][web239] | 部分覆盖 | 按时间倒序列出并标记当前基点，详情显示上级，缺树形关系、NOW 节点和状态更新。 [快照与备份][app98] |
-| G213 | [在创建前检查当前配置能否快照][web240] | 未覆盖 | 未读取 feature，不能预先禁用不支持的配置。 [快照与备份][app98] |
+| G212 | [查看快照树和当前位置][web239] | 已覆盖 | 按父子关系缩进显示快照树和当前位置，定期刷新运行及快照状态。 [快照树][app98] |
+| G213 | [在创建前检查当前配置能否快照][web240] | 已覆盖 | 检查 snapshot 能力，不支持时禁用创建并提示，提交前再次核对。 [能力检查][g-snapshot] [创建快照][app99] |
 | G214 | [命名并创建快照][web241] | 已覆盖 | 支持名称、备注和二次确认。 [快照与备份][app99] |
-| G215 | [为运行中的 VM 保存内存][web242] | 已覆盖 | 可勾选包含内存，App 默认不勾选。 [快照与备份][app100] |
-| G216 | [无 Agent 且不包含内存时提示一致性风险][web243] | 未覆盖 | 没有按运行状态和 Agent 配置提示。 [快照与备份][app100] |
+| G215 | [为运行中的 VM 保存内存][web242] | 已覆盖 | 运行中的 VM 默认勾选包含内存，允许取消。 [创建快照][app100] |
+| G216 | [无 Agent 且不包含内存时提示一致性风险][web243] | 已覆盖 | 读取当前生效的 Agent 配置，运行中的 VM 未确认启用 Agent 且不含内存时提示文件系统风险。 [一致性检查][g-agent] |
 | G217 | [修改快照描述][web244] | 已覆盖 | 可编辑备注并写回快照配置。 [快照与备份][app99] |
-| G218 | [查看快照时的完整配置][web245] | 未覆盖 | 仅显示元数据和备注，没有历史配置键值表。 [快照与备份][app101] |
-| G219 | [回滚快照][web246] | 已覆盖 | 确认时告知状态丢失和内存恢复行为。 [快照与备份][app102] |
-| G220 | [删除快照][web247] | 已覆盖 | 选中快照后确认删除。 [快照与备份][app103] |
+| G218 | [查看快照时的完整配置][web245] | 已覆盖 | 从快照操作打开历史配置，按键名排序显示返回值。 [快照配置][app101] |
+| G219 | [回滚快照][web246] | 已覆盖 | 提示状态丢失和内存恢复行为，延时确认后核对快照是否仍存在、时间是否变化。 [回滚][app102] |
+| G220 | [删除快照][web247] | 已覆盖 | 确认永久删除还原点后复查快照存在性、创建时间及执行状态。 [删除快照][app103] |
 
 ## 单实例备份与恢复
 
@@ -425,16 +425,16 @@
 [web71]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/GuestStatusView.js#L61
 [app26]: ../../src/guest/index.tsx#L28
 [web72]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/GuestStatusView.js#L108
-[app27]: ../../src/guest/index.tsx#L68
+[app27]: ../../src/guest/index.tsx#L76
 [web73]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/GuestStatusView.js#L128
-[app28]: ../../src/guest/index.tsx#L72
+[app28]: ../../src/guest/index.tsx#L80
 [web74]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/GuestStatusView.js#L142
 [web75]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/GuestStatusView.js#L78
 [app29]: ../../src/infra/Jobs.tsx#L142
 [web76]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/GuestIdentity.js#L49
-[app30]: ../../src/guest/index.tsx#L74
+[app30]: ../../src/guest/index.tsx#L81
 [web77]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/IPView.js#L12
-[app31]: ../../src/guest/index.tsx#L131
+[app31]: ../../src/guest/index.tsx#L132
 [web78]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/GuestSummary.js#L64
 [app32]: ../../src/guest/hardware.tsx#L90
 [web79]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L256
@@ -467,12 +467,12 @@
 [app41]: ../../src/infra/Firewall.tsx#L42
 [web98]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L153
 [web99]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Config.js#L49
-[app42]: ../../src/guest/index.tsx#L49
+[app42]: ../../src/guest/index.tsx#L55
 [web100]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/CmdMenu.js#L61
 [web101]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/CmdMenu.js#L56
 [app43]: ../../src/Overview.tsx#L24
 [web102]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L58
-[app44]: ../../src/guest/index.tsx#L42
+[app44]: ../../src/guest/index.tsx#L45
 [web103]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L154
 [web104]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Config.js#L59
 [web105]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L164
@@ -483,12 +483,12 @@
 [web110]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L217
 [web111]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L181
 [web112]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L487
-[app45]: ../../src/guest/index.tsx#L37
+[app45]: ../../src/guest/index.tsx#L39
 [web113]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L190
 [web114]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/HardwareView.js#L239
 [app46]: ../../src/guest/hardware.tsx#L129
 [web115]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/SafeDestroyGuest.js#L10
-[app47]: ../../src/guest/index.tsx#L107
+[app47]: ../../src/guest/Destructive.tsx#L18
 [web116]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/SafeDestroyGuest.js#L21
 [web117]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/HardwareView.js#L839
 [web118]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Resources.js#L361
@@ -622,19 +622,19 @@
 [app83]: ../../src/guest/hardware.tsx#L99
 [web211]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L96
 [web212]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Config.js#L129
-[app84]: ../../src/guest/index.tsx#L93
+[app84]: ../../src/guest/index.tsx#L98
 [web213]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/panel/TemplateStatusView.js#L20
-[app85]: ../../src/guest/index.tsx#L56
+[app85]: ../../src/guest/index.tsx#L59
 [web214]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js#L374
 [web215]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Config.js#L321
-[app86]: ../../src/guest/index.tsx#L63
+[app86]: ../../src/guest/index.tsx#L65
 [web216]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Clone.js#L182
 [app87]: ../../src/guest/transfer.tsx#L23
 [web217]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Clone.js#L190
 [app88]: ../../src/guest/transfer.tsx#L19
 [web218]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Clone.js#L169
 [web219]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Clone.js#L231
-[app89]: ../../src/guest/protection.tsx#L33
+[app89]: ../../src/guest/protection.tsx#L53
 [web220]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Clone.js#L250
 [app90]: ../../src/guest/transfer.tsx#L26
 [web221]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Clone.js#L78
@@ -643,17 +643,17 @@
 [web223]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Clone.js#L111
 [app92]: ../../src/guest/transfer.tsx#L9
 [web224]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L712
-[app93]: ../../src/guest/transfer.tsx#L37
+[app93]: ../../src/guest/transfer.tsx#L36
 [web225]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L46
-[app94]: ../../src/guest/transfer.tsx#L45
+[app94]: ../../src/guest/preflight.ts#L39
 [web226]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L273
-[app95]: ../../src/guest/transfer.tsx#L48
+[app95]: ../../src/guest/preflight.ts#L40
 [web227]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L551
 [web228]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L429
-[app96]: ../../src/guest/transfer.tsx#L54
+[app96]: ../../src/guest/preflight.ts#L51
 [web229]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L140
 [web230]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L724
-[app97]: ../../src/guest/transfer.tsx#L53
+[app97]: ../../src/guest/transfer.tsx#L97
 [web231]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L278
 [web232]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L556
 [web233]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L484
@@ -663,33 +663,33 @@
 [web237]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L451
 [web238]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Migrate.js#L760
 [web239]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/tree/SnapshotTree.js#L137
-[app98]: ../../src/guest/protection.tsx#L10
+[app98]: ../../src/guest/protection.tsx#L41
 [web240]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/tree/SnapshotTree.js#L180
 [web241]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Snapshot.js#L65
-[app99]: ../../src/guest/protection.tsx#L48
+[app99]: ../../src/guest/protection.tsx#L72
 [web242]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Snapshot.js#L83
-[app100]: ../../src/guest/protection.tsx#L58
+[app100]: ../../src/guest/protection.tsx#L84
 [web243]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Snapshot.js#L11
 [web244]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Snapshot.js#L94
 [web245]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Snapshot.js#L110
-[app101]: ../../src/guest/protection.tsx#L29
+[app101]: ../../src/guest/protection.tsx#L65
 [web246]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/tree/SnapshotTree.js#L263
-[app102]: ../../src/guest/protection.tsx#L34
+[app102]: ../../src/guest/protection.tsx#L54
 [web247]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/tree/SnapshotTree.js#L294
-[app103]: ../../src/guest/protection.tsx#L40
+[app103]: ../../src/guest/protection.tsx#L58
 [web248]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/grid/BackupView.js#L100
-[app104]: ../../src/guest/protection.tsx#L65
+[app104]: ../../src/guest/protection.tsx#L94
 [web249]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/grid/BackupView.js#L128
 [web250]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/grid/BackupView.js#L330
 [app105]: ../../src/infra/Storage.tsx#L72
 [web251]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Backup.js#L22
-[app106]: ../../src/guest/protection.tsx#L86
+[app106]: ../../src/guest/protection.tsx#L115
 [web252]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Backup.js#L257
 [web253]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/Utils.js#L2150
-[app107]: ../../src/guest/protection.tsx#L94
+[app107]: ../../src/guest/protection.tsx#L123
 [web254]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Backup.js#L165
 [web255]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Backup.js#L109
-[app108]: ../../src/guest/protection.tsx#L88
+[app108]: ../../src/guest/protection.tsx#L117
 [web256]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Backup.js#L34
 [web257]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Backup.js#L73
 [web258]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Backup.js#L240
@@ -719,3 +719,16 @@
 [web274]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Restore.js#L332
 [web275]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Restore.js#L375
 [web276]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/Restore.js#L397
+
+[g-stop]: ../../src/guest/Destructive.tsx#L49
+[g-hibernate]: ../../src/guest/index.tsx#L47
+[g-volume]: ../../src/guest/preflight.ts#L26
+[g-destination]: ../../src/guest/preflight.ts#L36
+[g-review]: ../../src/guest/transfer.tsx#L75
+[g-ha]: ../../src/guest/preflight.ts#L45
+[g-identity]: ../../src/guest/preflight.ts#L43
+[g-check]: ../../src/guest/transfer.tsx#L101
+[g-force]: ../../src/guest/preflight.ts#L70
+[g-track]: ../../src/guest/preflight.ts#L81
+[g-snapshot]: ../../src/guest/protection.tsx#L14
+[g-agent]: ../../src/guest/protection.tsx#L28

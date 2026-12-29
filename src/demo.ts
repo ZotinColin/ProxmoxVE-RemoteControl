@@ -13,7 +13,7 @@ const guests:Resource[]=['OpenWrt','Debian-12','Home-Assistant','Windows-11','Ub
     maxcpu:4,maxdisk:48*GiB,mem:off?0:(.4+.27*i)*GiB,maxmem:4*GiB,disk:6*GiB,uptime:off?0:1526100-68120*i,template:i===7?1:0,tags:['router','linux','iot','desktop','linux','media','dns','base'][i]}
 })
 const stores=hosts.flatMap((node,i)=>['local','local-lvm'].map((storage,n)=>({
-  node,storage,type:'storage',id:'storage/'+node+'/'+storage,status:'available',plugintype:n?'lvmthin':'dir',content:n?'images,rootdir':'backup,iso,vztmpl',
+  node,storage,type:'storage',id:'storage/'+node+'/'+storage,status:'available',shared:0,plugintype:n?'lvmthin':'dir',content:n?'images,rootdir':'backup,iso,vztmpl',
   disk:GiB*(n?138+i*88:42+i*6),maxdisk:GiB*(n?450:96)
 })))
 export const sampleResources:Resource[]=[...nodes,...guests,...stores]
@@ -35,7 +35,8 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
   if (method!=='GET')throw Error('演示集群仅供查看，未提交任何更改')
   const [,scope,host,kind,id,...rest]=path.split('/').map(decodeURIComponent)
   const node=nodes.find(r=>r.node===host)??nodes[0]
-  if(path==='/cluster/resources')return sampleResources
+  const networks=hosts.map(node=>({node,type:'network',network:'lab','network-type':'simple',id:'network/'+node+'/lab',status:'available'}))
+  if(path==='/cluster/resources')return p.type==='network'?networks:p.type?sampleResources:[...sampleResources,...networks]
   if(path==='/cluster/nextid')return 108
   if(path==='/version')return {version:'9.1.0',release:'9.1'}
   if(path==='/cluster/status')return [{type:'cluster',id:'cluster',name:'HomeLab',nodes:3,quorate:1,version:5},...nodes.map((r,i)=>({type:'node',id:r.id,name:r.node,ip:'192.168.1.'+(10+i),online:1,nodeid:i+1}))]
@@ -50,6 +51,7 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
   if(path.endsWith('/firewall/rules'))return [{pos:0,type:'in',action:'ACCEPT',enable:1,proto:'tcp',dport:'8006',source:'192.168.1.0/24',comment:'Web UI'}]
   if(path==='/access/domains/pam'||path==='/access/domains/pve')return {type:path.split('/').pop()}
   if(path==='/access/domains')return [{type:'pam',realm:'pam',comment:'Linux PAM'},{type:'pve',realm:'pve',comment:'Proxmox VE'}]
+  if(path==='/cluster/sdn/dry-run')return {'interfaces-diff':'@@ vmbr0 @@\n- mtu 1500\n+ mtu 1450','frr-diff':''}
   if(path==='/cluster/sdn/zones')return [{zone:'lab',type:'simple',nodes:'pve-01'}]
   if(path==='/cluster/sdn/vnets')return [{zone:'lab',vnet:'vnet01',alias:'HomeLab'}]
   if(path==='/cluster/replication')return [{id:'101-0',type:'local',target:'pve-02',guest:101,schedule:'*/15'}]
@@ -63,6 +65,7 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
     return ['Starting '+task.type+' · '+task.id,task.status?'TASK '+task.status:'Transferred 1.4 GiB / 4.0 GiB'].map((t,n)=>({t,n:n+1}))
   }
   if(kind==='status')return {...node,memory:{used:node.mem,total:node.maxmem},swap:{total:2*GiB,used:0},rootfs:{used:node.disk,total:node.maxdisk},cpuinfo:{model:'AMD Ryzen 7 7735U',cpus:16,cores:8,sockets:1},loadavg:[.62,.73,.58],kversion:'Linux 6.14.11-4-pve',pveversion:'pve-manager/9.1.0'}
+  if(kind==='network'&&p.__includeChanges)return {data:network,changes:'@@ vmbr1 @@\n- bridge-ports none\n+ bridge-ports enp2s0'}
   if(kind==='network')return network
   if(kind==='hardware'&&id==='pci')return [{id:'0000:02:00.0',device_name:'Ethernet Controller',vendor_name:'Intel',iommugroup:12,vendor:'0x8086',device:'0x125c',class:'0x020000'}]
   if(kind==='hardware'&&id==='usb')return [{busnum:1,usbpath:'3',vendid:'0781',prodid:'5583',product:'USB Drive',class:0}]
@@ -70,7 +73,7 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
   if(kind==='disks'&&id==='zfs')return [{name:'tank',size:1000*GiB,free:600*GiB,alloc:400*GiB,health:'ONLINE'}]
   if(kind==='disks'&&id==='lvm')return {children:[{name:'pve',free:12*GiB,size:512*GiB}]}
   if(kind==='ceph'&&id==='status')return {health:{status:'HEALTH_OK'},pgmap:{num_pgs:32,bytes_used:100*GiB,bytes_total:512*GiB},osdmap:{num_osds:3,num_up_osds:3,num_in_osds:3}}
-  if(kind==='disks'&&id==='list')return [{devpath:'/dev/nvme0n1',type:'nvme',size:512*GiB,model:'NVMe SSD',health:'PASSED',wearout:3,used:'LVM'}]
+  if(kind==='disks'&&id==='list')return [{devpath:'/dev/nvme0n1',type:'nvme',size:512*GiB,model:'NVMe SSD',health:'PASSED',wearout:97,used:'LVM'}]
   if(kind==='syslog')return [{n:1,t:'pveproxy[2381]: starting server'},{n:2,t:'pvestatd[1065]: status update time (0.312 seconds)'}]
   if(kind==='dns')return {search:'lan',dns1:'192.168.1.1'}
   if(kind==='storage'){
@@ -87,6 +90,9 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
   if(path.endsWith('/rrddata'))return series(kind==='rrddata'?node:r,String(p.timeframe))
   if(rest[0]==='status')return {...r,cpus:r.maxcpu,netin:1.3*GiB,netout:.6*GiB}
   if(rest[0]==='config')return {cores:4,memory:4096,onboot:1,description:'HomeLab · '+r.name,tags:r.tags,...(kind==='qemu'?{name:r.name,sockets:1,cpu:'host',ostype:'l26',scsi0:'local-lvm:vm-'+id+'-disk-0,size=48G',net0:'virtio=BC:24:11:33:22:44,bridge=vmbr0',agent:1,boot:'order=scsi0;net0'}:{hostname:r.name,swap:512,ostype:'debian',unprivileged:1,rootfs:'local-lvm:vm-'+id+'-disk-0,size=48G',net0:'name=eth0,bridge=vmbr0,ip=dhcp,type=veth'})}
+  if(rest[0]==='feature')return {hasFeature:1}
+  if(rest[0]==='migrate')return {running:r.status==='running',local_disks:[],local_resources:[]}
+  if(rest[0]==='snapshot'&&rest[2]==='config')return {cores:4,memory:4096}
   if(rest[0]==='snapshot')return [{name:'stable',snaptime:now-120000,description:'更新前'},{name:'current',parent:'stable'}]
   if(rest[0]==='agent')return {result:[{name:'eth0','ip-addresses':[{'ip-address':'192.168.1.'+id,prefix:24,'ip-address-type':'ipv4'}]}]}
   if(rest[0]==='interfaces')return [{name:'eth0',inet:'192.168.1.'+id+'/24'}]

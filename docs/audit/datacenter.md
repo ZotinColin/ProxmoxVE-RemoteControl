@@ -1,6 +1,6 @@
 # 数据中心管理功能对照
 
-以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog) 的[桌面数据中心菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Config.js)和 [proxmox-widget-toolkit 5.2.24](https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/debian/changelog) 为基准，对比 [PVE Remote 0.1.1](../../package.json) 的页面、表单与请求。表中 Web 操作链接到固定提交，末列链接到对应的 App 实现或最接近的现有入口。共核对 **204 项**，已覆盖 67 项、部分覆盖 45 项、未覆盖 92 项。
+以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog) 的[桌面数据中心菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Config.js)和 [proxmox-widget-toolkit 5.2.24](https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/debian/changelog) 为基准，对比 [PVE Remote 0.1.2](../../package.json) 的页面、表单与请求。表中 Web 操作链接到固定提交，末列链接到对应的 App 实现或最接近的现有入口。共核对 **204 项**，已覆盖 80 项、部分覆盖 40 项、未覆盖 84 项。
 
 “已覆盖”表示 App 有完成所列操作的入口及提交逻辑。“部分覆盖”表示仅能完成部分流程、字段或对象范围。“未覆盖”也包括能选择类型但填不齐必需字段的情形。仅核对源码，未在实际集群执行这些操作。浏览器跳转、终端手工命令和演示数据均不计入。
 
@@ -196,29 +196,29 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| D140 | [查看各节点的网络、类型及运行状态][web78] | 未覆盖 | 只有配置清单，缺逐节点 SDN 状态表。 [SDN][app-sdn] |
-| D141 | [查看待应用区域配置][web79] | 部分覆盖 | 列表请求 pending 并显示状态，未逐字段对照当前值与待应用值。 [SDN][app-sdn] |
-| D142 | [应用待生效配置][web78] | 已覆盖 | 提供集群应用确认，Web 还明确提醒将同时应用节点待处理网络变更。 [SDN][app-sdn] |
-| D143 | [执行预演并按节点检查差异][web80] | 未覆盖 | 无 FRR 配置和接口配置差异预览。 [SDN][app-sdn] |
-| D144 | [建立 Simple 区域并设置 DHCP][web81] | 已覆盖 | 可选 Simple、IPAM、节点、MTU 与 dnsmasq。 [SDN][app-sdn] |
-| D145 | [为 Simple 区域启用独立 VRF 并维护静态路由][web82] | 未覆盖 | 缺 dedicated-vrf、目的前缀、网关、接口和距离。 [SDN][app-sdn] |
-| D146 | [配置 VLAN 区域][web83] | 已覆盖 | 可维护区域、网桥、MTU 与限定节点。 [SDN][app-sdn] |
-| D147 | [配置 QinQ 区域][web84] | 部分覆盖 | 可填网桥和服务 VLAN，缺服务 VLAN 协议。 [SDN][app-sdn] |
-| D148 | [配置 VXLAN 区域][web85] | 部分覆盖 | 支持对端列表，未提供 Fabric 底层网络选择。 [SDN][app-sdn] |
-| D149 | [创建有效的 EVPN 区域][web86] | 未覆盖 | 虽有类型和控制器选项，表单缺 Web 必填的 vrf-vxlan。 [SDN][app-sdn] |
-| D150 | [维护 EVPN 出口、路由发布及多控制器][web86] | 未覆盖 | 缺主出口、本地路由、子网通告、ARP/ND 抑制、导入路由目标和次控制器字段。 [SDN][app-sdn] |
-| D151 | [给区域设置 DNS、反向 DNS 及 DNS 区][web87] | 未覆盖 | 无三项区域 DNS 配置。 [SDN][app-sdn] |
+| D140 | [查看各节点的网络、类型及运行状态][web78] | 已覆盖 | 从集群资源列出各节点的网络、网络类型和运行状态。 [运行状态][app-sdn-status] |
+| D141 | [查看待应用区域配置][web79] | 已覆盖 | 显示待创建、更新和删除状态，在详情中对照当前值和待生效值。 [变更对照][app-sdn-pending] |
+| D142 | [应用待生效配置][web78] | 已覆盖 | 应用前明确提示会同时提交各节点待生效的本地网络变更。 [应用与预演][app-sdn-actions] |
+| D143 | [执行预演并按节点检查差异][web80] | 已覆盖 | 选择节点执行 dry-run，分别显示 FRR 和接口配置差异。 [应用与预演][app-sdn-actions] |
+| D144 | [建立 Simple 区域并设置 DHCP][web81] | 已覆盖 | 可设置 Simple 区域的 dnsmasq、IPAM、节点与 MTU。 [区域配置][app-sdn-zone] |
+| D145 | [为 Simple 区域启用独立 VRF 并维护静态路由][web82] | 已覆盖 | 独立 VRF 支持增删改静态路由，含目的前缀、网关、接口和距离。 [静态路由][app-sdn-routes] |
+| D146 | [配置 VLAN 区域][web83] | 已覆盖 | 可指定网桥、MTU 和适用节点。 [区域配置][app-sdn-zone] |
+| D147 | [配置 QinQ 区域][web84] | 已覆盖 | 支持网桥、服务 VLAN 和 802.1Q 或 802.1ad 外层协议。 [区域配置][app-sdn-zone] |
+| D148 | [配置 VXLAN 区域][web85] | 已覆盖 | 提供对端列表与底层 Fabric 选择。 [区域配置][app-sdn-zone] |
+| D149 | [创建有效的 EVPN 区域][web86] | 已覆盖 | 创建时要求主控制器与 VRF-VXLAN 标记，校验标记范围和区域 ID。 [区域配置][app-sdn-zone] |
+| D150 | [维护 EVPN 出口、路由发布及多控制器][web86] | 已覆盖 | 可设主出口、出口节点、本地路由、子网通告、ARP/ND 抑制、路由目标及附加控制器。 [区域配置][app-sdn-zone] |
+| D151 | [给区域设置 DNS、反向 DNS 及 DNS 区][web87] | 已覆盖 | 可选 DNS 与反向 DNS 服务，并填写 DNS 区。 [区域配置][app-sdn-zone] |
 | D152 | [新建和修改 VNet][web88] | 已覆盖 | 可设名称、区域、别名、标签、VLAN 感知及端口隔离。 [SDN][app-sdn] |
 | D153 | [列出和删除 VNet][web89] | 已覆盖 | 按 VNet 标识进入编辑及删除。 [SDN][app-sdn] |
 | D154 | [为 VNet 创建、编辑和移除子网][web90] | 已覆盖 | 可选 VNet，填写子网、网关、SNAT 与 DHCP DNS。 [SDN][app-sdn] |
 | D155 | [编辑 DHCP 地址范围及 DNS 区域前缀][web90] | 未覆盖 | 无多段起止地址表格及 dnszoneprefix。 [SDN][app-sdn] |
-| D156 | [创建和编辑 BGP 控制器][web91] | 部分覆盖 | 有 ASN、节点、对端及环回接口，缺按节点生成控制器名、eBGP、多跳、多路径和进出路由映射。 [SDN][app-sdn] |
-| D157 | [配置 EVPN 控制器][web92] | 部分覆盖 | 有 ASN 与对端，缺 Fabric、节点集合、对等组、BGP 模式、多跳和路由映射。 [SDN][app-sdn] |
-| D158 | [创建有效的 IS-IS 控制器][web93] | 未覆盖 | 虽列出类型，缺 Web 必填的域、NET 及接口字段。 [SDN][app-sdn] |
-| D159 | [查看与删除已有控制器][web94] | 已覆盖 | 可按控制器 ID 访问，删除有二次确认。 [SDN][app-sdn] |
+| D156 | [创建和编辑 BGP 控制器][web91] | 已覆盖 | 按节点生成控制器名，支持 ASN、对端、eBGP、环回、多跳、多路径和进出路由映射。 [控制器][app-sdn-controller] |
+| D157 | [配置 EVPN 控制器][web92] | 已覆盖 | 提供 ASN、对端、Fabric、节点、对等组、BGP 模式、多跳及进出路由映射。 [控制器][app-sdn-controller] |
+| D158 | [创建有效的 IS-IS 控制器][web93] | 已覆盖 | 按节点生成 IS-IS 控制器名，必填域、NET、接口，可设环回接口。 [控制器][app-sdn-controller] |
+| D159 | [查看与删除已有控制器][web94] | 已覆盖 | 按控制器 ID 查看配置，删除需确认。 [控制器][app-sdn-controller] |
 | D160 | [配置 NetBox IPAM][web95] | 已覆盖 | 有 URL、令牌与指纹字段。 [SDN][app-sdn] |
 | D161 | [配置 phpIPAM][web96] | 已覆盖 | 支持 URL、Section、令牌及指纹。 [SDN][app-sdn] |
-| D162 | [配置 PowerDNS 服务][web97] | 未覆盖 | 无 DNS 服务列表、API 密钥、TTL 或指纹编辑。 [SDN][app-sdn] |
+| D162 | [配置 PowerDNS 服务][web97] | 已覆盖 | 可增删改 PowerDNS，含 URL、API 密钥、TTL 和指纹，编辑留空保留原密钥。 [DNS 服务][app-sdn-dns] |
 | D163 | [浏览内置 IPAM 的子网、网关与地址分配][web98] | 未覆盖 | 当前 IPAM 页管理提供者，不展示实际地址树。 [SDN][app-sdn] |
 | D164 | [按 VMID、MAC 与 IP 增删改 DHCP 映射][web99] | 未覆盖 | 无静态租约编辑器。 [SDN][app-sdn] |
 | D165 | [管理 VNet 防火墙规则和选项][web100] | 未覆盖 | 未提供 VNet 规则、开关、默认转发策略及转发日志级别。 [SDN][app-sdn] |
@@ -422,11 +422,18 @@
 [app-run]: ../../src/infra/Jobs.tsx#L72-L105
 [app-replica]: ../../src/infra/Jobs.tsx#L106-L141
 [app-ha]: ../../src/infra/Jobs.tsx#L142-L200
-[app-maintenance]: ../../src/infra/NodeDetail.tsx#L169-L205
+[app-maintenance]: ../../src/infra/NodeDetail.tsx#L93-L129
 [app-fw]: ../../src/infra/Firewall.tsx#L12-L43
 [app-rules]: ../../src/infra/Firewall.tsx#L44-L76
 [app-groups]: ../../src/infra/Firewall.tsx#L77-L109
-[app-sdn]: ../../src/Extensions.tsx#L88-L115
-[app-mapping]: ../../src/Extensions.tsx#L57-L66
-[app-notice]: ../../src/Extensions.tsx#L67-L87
-[app-metrics]: ../../src/Extensions.tsx#L116-L134
+[app-sdn]: ../../src/Extensions.tsx#L89-L117
+[app-mapping]: ../../src/Extensions.tsx#L58-L67
+[app-notice]: ../../src/Extensions.tsx#L68-L88
+[app-metrics]: ../../src/Extensions.tsx#L118-L136
+[app-sdn-actions]: ../../src/infra/SDN.tsx#L13-L41
+[app-sdn-status]: ../../src/infra/SDN.tsx#L43-L50
+[app-sdn-pending]: ../../src/infra/SDN.tsx#L52-L81
+[app-sdn-zone]: ../../src/infra/SDN.tsx#L144-L192
+[app-sdn-routes]: ../../src/infra/SDN.tsx#L234-L250
+[app-sdn-controller]: ../../src/infra/SDN.tsx#L193-L222
+[app-sdn-dns]: ../../src/infra/SDN.tsx#L223-L228

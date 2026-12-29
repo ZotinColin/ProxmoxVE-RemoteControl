@@ -15,6 +15,8 @@ import {Datacenter, NodeDetail, StorageDetail, Firewall} from './infra'
 import {Extensions, categories} from './Extensions'
 import './theme.css'
 import './app.css'
+import './glass.css'
+import {glint,useLens} from './glass'
 const Console=lazy(()=>import('./Console'))
 
 const destinations=[
@@ -96,6 +98,9 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const timer=useRef<number>(0),restore=useRef<number|null>(null)
   const page=stack.at(-1)?.page
   const target=page&&'resource' in page&&['guest','node','storage'].includes(page.kind)?page.resource:undefined
+  const lens=useLens(page?'':tab)
+  const [solid,reduce]=usePreference('solid',false)
+  useLayoutEffect(()=>{document.documentElement.classList.toggle('solid',solid)},[solid])
   const pinned=target&&pins.includes(target.id)
   function toast(text:string){notify(text);clearTimeout(timer.current);timer.current=window.setTimeout(()=>notify(''),3000)}
   function go(t:Tab){find(false);choose(t);pages([]);restore.current=null;window.scrollTo(0,0)}
@@ -112,13 +117,20 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   useEffect(()=>{
     window.appBack=()=>{if(closeSheet())return true;if(page)back();else if(tab!=='home')go('home');else return false;return true}
   })
-  const run=(op:Operation)=>new Promise<boolean>(resolve=>{fail('');confirm({op,resolve})})
+  const [check,verify]=useState(''),[remaining,countdown]=useState(0)
+  useEffect(()=>{
+    if(!remaining)return
+    const t=window.setTimeout(()=>countdown(n=>n-1),1000)
+    return ()=>clearTimeout(t)
+  },[remaining,pending])
+  const run=(op:Operation)=>new Promise<boolean>(resolve=>{fail('');verify('');countdown(op.delay??0);confirm({op,resolve})})
   function cancel(){if(!busy){pending?.resolve(false);confirm(undefined)}}
   async function execute(){
-    if(!pending||busy)return
+    if(!pending||busy||demo||remaining>0||(pending.op.verify&&check!==pending.op.verify))return
     const {op,resolve}=pending
     working(true);fail('')
     try{
+      await op.preflight?.()
       const result=await api(op.path,op.method??'POST',op.params)
       confirm(undefined);resolve(true);resources.reload();op.after?.()
       if(typeof result==='string'&&result.startsWith('UPID:'))open({kind:'task',node:taskNode(result),upid:result})
@@ -152,7 +164,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
         {tab==='manage'&&<Management key={tick} settings={()=>sheet('settings')} browse={browse}/>}
       </main>
       {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Details page={p}/></main>)}
-      {!page&&<nav>{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{name}</button>)}</nav>}
+      {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{name}</button>)}</nav>}
     </div>
     {modal==='create'&&<Sheet title="创建" onClose={()=>sheet('')}><Group>
       <Row icon={Monitor} title="虚拟机" sub="QEMU / KVM" onClick={()=>open({kind:'create',type:'qemu'})}/>
@@ -161,14 +173,16 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     {modal==='settings'&&<Sheet title="连接与外观" onClose={()=>sheet('')}><div className="stack">
       <div><strong>{profile.name}</strong><p className="muted">{profile.user} · {demo?'演示集群':profile.url}</p></div>
       <Field label="主题"><Tabs value={theme} onChange={onTheme} items={[{value:'auto',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]}/></Field>
+      <label className="actions"><input type="checkbox" checked={solid} onChange={e=>reduce(e.target.checked)}/>降低透明度</label>
       <Field label="资源自动刷新"><select value={interval} onChange={e=>auto(+e.target.value)}>{[0,5,15,30,60].map(n=><option key={n} value={n}>{n?n+' 秒':'手动'}</option>)}</select></Field>
       <Button icon={LogOut} onClick={logout}>{demo?'退出演示':'断开并切换服务器'}</Button>
     </div></Sheet>}
     {pending&&<Sheet title={pending.op.title} onClose={cancel} footer={<>
-      <Button disabled={busy} onClick={cancel}>取消</Button><Button variant={pending.op.danger?'danger':'primary'} disabled={busy||demo} onClick={execute}>{busy?'提交中…':'确认执行'}</Button>
+      <Button disabled={busy} onClick={cancel}>取消</Button><Button variant={pending.op.danger?'danger':'primary'} disabled={busy||demo||remaining>0||!!pending.op.verify&&check!==pending.op.verify} onClick={execute}>{busy?'提交中…':remaining?'请核对 · '+remaining+' 秒':'确认执行'}</Button>
     </>}><div className="stack">
       <p style={{whiteSpace:'pre-line'}}>{pending.op.detail||profile.name}</p>
       {pending.op.detail&&<small>{profile.name} · {profile.user}</small>}
+      {pending.op.verify&&<Field label={'输入 '+pending.op.verify+' 以确认'}><input value={check} inputMode={/^\d+$/.test(pending.op.verify)?'numeric':'text'} onChange={e=>verify(e.target.value)} autoComplete="off" disabled={busy}/></Field>}
       {demo&&<p className="muted">演示集群仅供查看，未提交更改。</p>}
       {error&&<p role="alert" className="danger-text">{error}</p>}
     </div></Sheet>}

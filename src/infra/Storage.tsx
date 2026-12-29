@@ -1,20 +1,29 @@
 import {useState} from 'react'
-import {Archive,Disc3,Download,HardDrive,Link,Lock,PackageOpen,Trash2,Upload} from 'lucide-react'
-import {bytes,enc,native,percent,resourcePath,taskNode,timestamp,useApp,useQuery,type Resource} from '../core'
-import {Button,Facts,Field,Metrics,Row,Sheet,State,Status} from '../ui'
+import {ArrowDown,ArrowUp,Archive,Disc3,Download,HardDrive,Link,Lock,PackageOpen,Trash2,Upload} from 'lucide-react'
+import {api,bytes,label,enc,native,percent,resourcePath,taskNode,timestamp,useApp,useQuery,type Resource} from '../core'
+import {Button,Facts,Field,Group,Metrics,Row,Sheet,State,Status} from '../ui'
 import {choice,Editor,flag,join,Records,Selector,text,yesNo,type Input,type Item} from './shared'
+
+import {backupType,volumeOwner} from './volume'
 
 const contents:Record<string,string>={iso:'ISO 镜像',vztmpl:'容器模板',backup:'备份',images:'磁盘映像',rootdir:'容器卷',snippets:'片段',import:'导入'}
 const volumeSize=(v:Item)=>v.size==null&&v['approximate-size']?'约 '+bytes(v['approximate-size']):bytes(v.size)
-const isBackup=(v:Item)=>v.content==='backup'||v.volid.includes(':backup/')
+const isBackup=(v:Item)=>!!backupType(v)
 const filename=(v:Item)=>v.volid.slice(v.volid.indexOf('/')+1)
 function contentTypes(content:string){return String(content||'').split(/[,\s]+/).filter(Boolean)}
 
 export function StorageDetail({resource:r}:{resource:Resource}){
   const path=resourcePath(r)
-  const q=useQuery(path+'/status')
+  const q=useQuery(path+'/status',undefined,30000)
+  const {resources}=useApp()
   const s=q.data
   const [view,show]=useState('files')
+  const [sort,sortBy]=useState('name'),[descending,reverse]=useState(false)
+  function compare(a:Item,b:Item){
+    const d=sort==='size'?(a.size??a['approximate-size']??0)-(b.size??b['approximate-size']??0):sort==='ctime'?(a.ctime??0)-(b.ctime??0):
+      sort==='format'?String(a.format).localeCompare(b.format):filename(a).localeCompare(filename(b),'zh-CN',{numeric:true})
+    return descending?-d:d
+  }
   const [type,filter]=useState('all')
   const [add,mode]=useState('')
   const [revision,reload]=useState(0)
@@ -41,13 +50,18 @@ export function StorageDetail({resource:r}:{resource:Resource}){
         <Button icon={Link} onClick={()=>mode('download')}>URL 下载</Button>
         {uploads.includes('vztmpl')&&<Button icon={PackageOpen} onClick={()=>mode('templates')}>模板库</Button>}
       </div>}
-      <Records key={revision} title="存储内容" path={path+'/content'} params={{content:type==='all'?undefined:type}}
-        action={()=><select aria-label="内容类型" className="infra-content" value={type} onChange={e=>filter(e.target.value)}>
+      <div className="actions storage-sort"><select aria-label="内容类型" className="infra-content" value={type} onChange={e=>filter(e.target.value)}>
           <option value="all">全部类型</option>
           {available.map(v=><option key={v} value={v}>{contents[v]??v}</option>)}
-        </select>} search="搜索文件、实例 ID 或备注"
+        </select>
+        <select aria-label="排序依据" value={sort} onChange={e=>sortBy(e.target.value)}>
+          {Object.entries({name:'名称',size:'大小',ctime:'日期',format:'格式'}).map(([k,t])=><option key={k} value={k}>{t}</option>)}
+        </select>
+        <Button icon={descending?ArrowDown:ArrowUp} aria-label={descending?'当前降序，改为升序':'当前升序，改为降序'} onClick={()=>reverse(!descending)}/>
+      </div>
+      <Records key={revision} title="存储内容" path={path+'/content'} params={{content:type==='all'?undefined:type}} sort={compare} search="搜索文件、实例 ID 或备注"
         row={(v,select)=><Row icon={isBackup(v)?Archive:v.format==='iso'?Disc3:HardDrive}
-          title={filename(v)} sub={join(v.format,v.ctime?timestamp(v.ctime):'',v.notes)} end={<>{flag(v.protected)&&<Lock size={15} aria-label="已保护"/>} {volumeSize(v)}</>} onClick={select}/>}
+          title={filename(v)} sub={join(volumeOwner(v,r,resources)?.guest?.name,v.format,v.ctime?timestamp(v.ctime):'',v.notes)} end={<>{flag(v.protected)&&<Lock size={15} aria-label="已保护"/>} {volumeSize(v)}</>} onClick={select}/>}
         details={(v,close,reload)=><Volume r={r} v={v} close={close} after={()=>{close();reload();q.reload()}}/>}/>
     </>}
     {add==='config'&&<StorageEditor id={r.storage} initial={s} close={()=>mode('')} after={after}/>}
@@ -57,7 +71,9 @@ export function StorageDetail({resource:r}:{resource:Resource}){
 }
 
 function Volume({r,v,close,after}:{r:Resource,v:Item,close:()=>void,after:()=>void}){
-  const {open,run}=useApp()
+  const {open,run,resources}=useApp()
+  const disk=volumeOwner(v,r,resources)
+  const guest=disk?.guest
   const path=resourcePath(r)+'/content/'+enc(v.volid)
   const backup=isBackup(v)
   const attrs=useQuery(backup?path:'')
@@ -70,7 +86,11 @@ function Volume({r,v,close,after}:{r:Resource,v:Item,close:()=>void,after:()=>vo
   return <Sheet title={filename(v)} onClose={close}>
     <div className="stack">
       <Facts data={{卷标识:v.volid,格式:v.format,大小:volumeSize(v),实例:v.vmid,创建时间:timestamp(v.ctime),
-        ...(backup?{保护:protectedVolume,备注:data.notes,校验:v.verification?.state}:{})}}/>
+        ...(backup?{保护:protectedVolume,备注:data.notes,加密:data.encrypted==null?undefined:flag(data.encrypted),校验:v.verification?.state}:{})}}/>
+      {guest&&<Group><Row title={label(guest)} sub={join(guest.type.toUpperCase()+' '+guest.vmid,guest.node)} end="查看实例"
+        onClick={()=>{close();open({kind:'guest',resource:guest})}}/></Group>}
+      {disk?.blocked&&<p className="muted">磁盘关联现有实例。请从实例的配置页管理磁盘。</p>}
+      {guest&&!disk?.blocked&&<p className="muted">同一 ID 的实例位于 {guest.node}。删除仅影响 {r.node} 的本地副本。</p>}
       {backup&&<>
         <State {...attrs} retry={attrs.reload}/>
         <div className="actions infra-actions">
@@ -78,7 +98,13 @@ function Volume({r,v,close,after}:{r:Resource,v:Item,close:()=>void,after:()=>vo
           <Button disabled={!attrs.data} onClick={()=>setEdit(true)}>编辑属性</Button>
         </div>
       </>}
-      <Button icon={Trash2} variant="danger" disabled={protectedVolume} onClick={()=>void run({title:'永久删除卷',detail:v.volid+' · 删除后无法恢复。',danger:true,path,method:'DELETE',after})}>{protectedVolume?'已保护':'删除卷'}</Button>
+      {!disk?.blocked&&r.plugintype!=='esxi'&&<Button icon={Trash2} variant="danger" disabled={protectedVolume||backup&&!attrs.data}
+        onClick={()=>void run({title:disk?'销毁磁盘':'永久删除卷',detail:join(r.node,v.volid,volumeSize(v))+'\n删除后无法恢复。',danger:true,path,method:'DELETE',after,
+          delay:disk?0:5,verify:disk?String(disk.vmid||v.volid):undefined,
+          preflight:disk?async()=>{
+            const current=await api<Resource[]>('/cluster/resources')
+            if(volumeOwner(v,r,current)?.blocked)throw Error('检测到关联实例，已取消删除。请刷新资源列表。')
+          }:undefined})}>{protectedVolume?'已保护':disk?'销毁磁盘':'删除卷'}</Button>}
     </div>
   </Sheet>
 }

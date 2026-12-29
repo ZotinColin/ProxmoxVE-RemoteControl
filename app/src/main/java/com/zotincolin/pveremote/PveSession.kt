@@ -122,11 +122,19 @@ internal class PveSession(val profile: Profile) : Closeable {
     fun request(method: String, path: String, params: JSONObject): Any {
         require(method in setOf("GET", "POST", "PUT", "DELETE")) { "无效请求方法" }
         val inBody = method == "POST" || method == "PUT"
-        val url = profile.url.api(path, if (inBody) null else params)
+        // Network changes are a sibling of data. Keep the bridge flag out of PVE's query.
+        val preview = method == "GET" && params.optInt("__includeChanges") == 1 &&
+            path.matches(Regex("/nodes/[^/]+/network"))
+        val query = when {
+            inBody -> null
+            preview -> JSONObject(params.toString()).apply { remove("__includeChanges") }
+            else -> params
+        }
+        val url = profile.url.api(path, query)
         val body = if (inBody) FormBody.Builder().apply {
             form(params) { key, value -> add(key, value) }
         }.build() else null
-        return execute(authenticated(url, method != "GET").method(method, body).build())
+        return execute(authenticated(url, method != "GET").method(method, body).build(), preview)
     }
 
     fun upload(path: String, body: RequestBody): Any {
@@ -141,7 +149,7 @@ internal class PveSession(val profile: Profile) : Closeable {
         return client.newWebSocket(request, listener)
     }
 
-    private fun execute(request: Request): Any {
+    private fun execute(request: Request, preview: Boolean = false): Any {
         return client.newCall(request).execute().use { response ->
             val payload = try {
                 JSONObject(response.body?.string().orEmpty())
@@ -162,7 +170,7 @@ internal class PveSession(val profile: Profile) : Closeable {
                 throw PveError(listOfNotNull("${response.code} · $message", fields).joinToString("\n"), response.code)
             }
             if (payload == null || !payload.has("data")) throw PveError("返回格式错误，请检查 PVE 服务地址")
-            payload.get("data")
+            if (preview) payload else payload.get("data")
         }
     }
 

@@ -1,43 +1,36 @@
 # PVE Remote 与 Web 前台逐项对照
 
-对照 [PVE Remote v0.1.1](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/9ba9778e47f1d2255a9770313f13102c88e9736d) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **448 项未覆盖，277 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
+对照 [PVE Remote v0.1.2](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.2) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **407 项未覆盖，249 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
 
 | 逐项清单 | 编号 | 已覆盖 | 部分覆盖 | 未覆盖 | 合计 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | [控制台、登录、任务与全局交互](console.md) | C01–C124 | 25 | 43 | 56 | 124 |
-| [虚拟机与容器](guests.md) | G01–G246 | 71 | 103 | 72 | 246 |
-| [节点与本地磁盘](node.md) | N01–N211 | 72 | 40 | 99 | 211 |
-| [数据中心、权限、HA、SDN 与通知](datacenter.md) | D01–D204 | 67 | 45 | 92 | 204 |
-| [存储、导入与 SAN](storage.md) | S01–S120 | 17 | 21 | 82 | 120 |
-| [Ceph](ceph.md) | H01–H100 | 28 | 25 | 47 | 100 |
-| **合计** | | **280** | **277** | **448** | **1,005** |
+| [虚拟机与容器](guests.md) | G01–G246 | 89 | 97 | 60 | 246 |
+| [节点与本地磁盘](node.md) | N01–N211 | 93 | 33 | 85 | 211 |
+| [数据中心、权限、HA、SDN 与通知](datacenter.md) | D01–D204 | 80 | 40 | 84 | 204 |
+| [存储、导入与 SAN](storage.md) | S01–S120 | 23 | 16 | 81 | 120 |
+| [Ceph](ceph.md) | H01–H100 | 39 | 20 | 41 | 100 |
+| **合计** | | **349** | **249** | **407** | **1,005** |
 
-在项目根目录执行 `python3 docs/audit/build.py`，[生成器](build.py)会写入 `dist/web-comparison.html`。浏览器打开后默认列出 **725 项缺口**，可按模块、覆盖状态、编号和关键字检索。查看外部源码链接需要联网。
+在 [GitHub Releases](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases) 下载对应版本的 `web-comparison.html`，或在项目根目录执行 `python3 docs/audit/build.py`，[生成器](build.py)会写入 `dist/web-comparison.html`。浏览器打开后默认列出 **656 项缺口**，可按模块、覆盖状态、编号和关键字检索。查看外部源码链接需要联网。
 
-## 操作前值得留意的差异
+## 发布记录
 
-以下按可能造成的影响排序。编号可在对应清单中查找。
+### v0.1.2 · P0 操作检查
 
-| 场景 | 当前差异与影响 | 对账位置 |
+| 场景 | 变化 | 核对编号 |
 | --- | --- | --- |
-| 删除虚拟磁盘 | App 对卷提供删除确认，但没有 Web 按 VMID 检查关联实例的拦截与跳转。删除前应核实卷归属及实例配置。 | [S08–S10](storage.md) |
-| 维护关键服务 | Web 限制停止 pveproxy、pvedaemon 和 pve-cluster，节点服务页的重启动作实际提交 reload。App 同时有重载、重启和停止，可能中断管理连接。 | [N38–N41](node.md) |
-| 修改管理网 | 可以应用或撤销整批网络配置，缺待生效差异预览。SDN 也缺分节点预演。经由正在修改的管理口远程操作时，应保留备用连接。 | [N82–N84](node.md)、[D143](datacenter.md) |
-| 迁移与快照 | 迁移前未列出存储、设备映射和 HA 的具体阻塞原因。快照缺支持性预检、无 Agent 时的一致性提醒。 | [G206–G211、G213、G216](guests.md) |
-| 停止 Ceph 服务 | 停止 MON、MDS、OSD 之前缺少服务安全检查。销毁 OSD 时已有的检查不涵盖这些停止操作。 | [H37、H39、H66、H70](ceph.md) |
-| 读磁盘磨损值 | App 直接显示接口的 wearout。Web 对数值显示 100 减去该数值后的百分比。两处同名读数含义相反。 | [N162](node.md) |
-| 配置 EVPN、IS-IS | App 列出了类型，但 EVPN 区域缺 vrf-vxlan，IS-IS 控制器缺域、NET 和接口，表单无法完整表达 Web 必填参数。 | [D149、D158](datacenter.md) |
+| 磁盘归属 | 从卷详情跳到实例，删除前复查关联客体，区分共享卷与异节点本地副本，孤立磁盘需输入标识。 | [S07–S10](storage.md) |
+| 关键服务 | 根据单元状态限制可执行操作，阻止停止关键管理服务。 | [N34–N42](node.md) |
+| 网络变更 | 展示节点待应用行差异，确认后重读并核对，SDN 按节点预览。 | [N82–N84](node.md)、[D143](datacenter.md) |
+| 迁移、快照与删除 | 检查存储、直通、HA 和迁移能力，核对快照支持与一致性。删除实例前重读状态、配置和保护标志。 | [G83–G90、G205–G216](guests.md) |
+| Ceph | 停止或销毁前查询服务安全性，OSD 销毁前检查 in/out 状态及集群告警。 | [H37、H39、H66、H70](ceph.md) |
+| 磁盘健康 | 按 Web 逻辑将剩余寿命换算为磨损百分比。 | [N162](node.md) |
+| SDN | 区分 EVPN、IS-IS 的专有字段与普通参数。 | [D149、D158](datacenter.md) |
 
-## 常用流程还缺哪些步骤
+### v0.1.1 · 对照基线
 
-1. **登录和权限**　缺 OIDC 跳转、WebAuthn、恢复码、主动票据续签、失效后自动重新认证。部分页面未按权限隐藏不可用操作。见 [C07–C16](console.md)、[G77](guests.md)、[D40、D48、D72–D76](datacenter.md)。
-2. **远程控制台**　QEMU 图形连接、节点和容器终端已可用。缺 QEMU 串口、SPICE 连接文件、Monitor、双向剪贴板、只读控制和迁移后自动重连。见 [C86–C124](console.md)。
-3. **实例配置**　有些选项需要手填原始值，缺 CPU 型号与标志选择器、EFI 和 TPM 的独立向导、已有直通设备的可视化改绑、多网卡 Cloud-Init 和快照树。见 [G98、G115–G122、G186、G212](guests.md)。
-4. **备份与恢复**　缺组清理预演、读取备份内配置、PBS 单文件和在线恢复、覆盖原实例及身份核验、PBS 客户端加密密钥管理。见 [S12–S14、S77–S80](storage.md)、[G234–G246](guests.md)。
-5. **节点运维**　缺 Open vSwitch 配置、HTTP 访问记录、APT 事务历史及部分防火墙后端与日志选项。见 [N72–N77、N97–N127、N145–N155](node.md)。
-6. **集群管理**　缺创建与加入集群、跨节点勾选批量操作、认证域定时同步、部分 HA 策略、Fabric、路由映射、前缀列表和嵌套通知表达式。见 [D09–D16、D68–D70、D111–D120、D170–D178、D199](datacenter.md)。
-7. **镜像、导入和存储**　缺上传进度与中止、OCI 拉取、ESXi 和 OVF/OVA 导入、自定义存储插件、外部 Ceph 连接以及 SAN 多路径管理。见 [S15–S40、S53–S54、S81–S120](storage.md)、[G38–G40、G128](guests.md)。
-8. **Ceph 运维**　缺安装向导、健康告警静默、部分拓扑及趋势图、按服务或 OSD 滚动重启。见 [H01–H25、H42–H43、H76–H79](ceph.md)。
+[首版清单](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/blob/64f5a01/docs/audit/README.md)共 1,005 项，已覆盖 280 项，部分覆盖 277 项，未覆盖 448 项。
 
 ## 判定与边界
 

@@ -71,7 +71,7 @@ export function useQuery<T=any>(path:string,params?:Params,intervalMs=0) {
   return {data,loading,error,updated,reload}
 }
 
-export type Operation = {title:string,detail?:string,danger?:boolean,path:string,method?:string,params?:Params,after?:()=>void}
+export type Operation = {title:string,preflight?:()=>Promise<void>,verify?:string,delay?:number,detail?:string,danger?:boolean,path:string,method?:string,params?:Params,after?:()=>void}
 export type App = {
   profile:Profile, resources:Resource[], open:(page:Page)=>void, back:()=>void, refresh:()=>void,
   toast:(text:string)=>void,demo:boolean,run:(options:Operation)=>Promise<boolean>

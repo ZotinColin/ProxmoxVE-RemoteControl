@@ -14,7 +14,7 @@ const isDisk=(key:string)=>/^(rootfs|(ide|sata|scsi|virtio|mp)\d+)$/.test(key)
 const isNet=(key:string)=>/^net\d+$/.test(key)
 const driveName=(key:string,value:string)=>value.includes('media=cdrom')?'光驱':key==='rootfs'?'根磁盘':key.startsWith('mp')?'挂载点':'磁盘'
 const pretty:Record<string,string>={
-  ostype:'操作系统',bios:'固件',machine:'机型',boot:'启动顺序',agent:'QEMU Guest Agent',scsihw:'SCSI 控制器',
+  vmstate:'休眠保存状态',ostype:'操作系统',bios:'固件',machine:'机型',boot:'启动顺序',agent:'QEMU Guest Agent',scsihw:'SCSI 控制器',
   vga:'显示',serial0:'串口',tpmstate0:'TPM',efidisk0:'EFI 磁盘',startup:'启动顺序和延时',
   features:'容器功能',unprivileged:'无特权模式',cpulimit:'CPU 限制',cpuunits:'CPU 权重',arch:'架构'
 }
@@ -127,7 +127,7 @@ export function Hardware({resource:r,config:c,reload}:Props) {
           </div>)}
         <Field label={'配置值'+(selected?' · '+selected:'')}><textarea rows={4} name="value" autoCapitalize="none" spellCheck={false} required defaultValue={c[selected]}/></Field>
         <Button variant="primary" type="submit" icon={SlidersHorizontal}>保存参数</Button>
-        {selected && c[selected]!=null && !/^(rootfs|unused\d+)$/.test(selected) && <Button variant="danger" onClick={()=>save('移除配置 '+selected,{delete:selected},true)}>移除配置</Button>}
+        {selected && c[selected]!=null && !/^(rootfs|unused\d+)$/.test(selected) && <Button variant="danger" onClick={()=>save('移除配置 '+selected,{delete:selected},true,selected==='vmstate'?'休眠时保存的内存状态将永久丢失，无法从休眠恢复。':undefined)}>移除配置</Button>}
       </form>
     </Sheet>}
     {sheet.startsWith('ext:') && <Sheet title={'扩容 '+selected} onClose={close}>

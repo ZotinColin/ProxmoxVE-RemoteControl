@@ -1,6 +1,6 @@
 # 节点管理差异
 
-基准为 [pve-manager 9.3.1][manager] 和 [proxmox-widget-toolkit 5.2.24][toolkit] 的 Ext JS 桌面前台。对照 [PVE Remote 0.1.1][build] 的真实连接页面与提交逻辑，未连接生产节点验证。已覆盖表示 App 有等效操作，部分覆盖表示存在可用子集或操作结果有差别。只提供终端、外部浏览器或演示数据不算独立管理功能。共核对 **211 项**，已覆盖 72 项、部分覆盖 40 项、未覆盖 99 项。
+基准为 [pve-manager 9.3.1][manager] 和 [proxmox-widget-toolkit 5.2.24][toolkit] 的 Ext JS 桌面前台。对照 [PVE Remote 0.1.2][build] 的真实连接页面与提交逻辑，未连接生产节点验证。已覆盖表示 App 有等效操作，部分覆盖表示存在可用子集或操作结果有差别。只提供终端、外部浏览器或演示数据不算独立管理功能。共核对 **211 项**，已覆盖 93 项、部分覆盖 33 项、未覆盖 85 项。
 
 - [节点菜单][config]受权限和组件版本影响。概况、系统、磁盘等需要 `Sys.Audit`，日志需要 `Sys.Syslog`。更新和软件源可见条件为 `Sys.Audit` 或 `Sys.Modify`，刷新索引、读取待更新包变更日志和修改软件源需 `Sys.Modify`。APT 历史需要 `Sys.Audit`，其终端输出还需要 `Sys.Syslog`。旧版 Web 可能缺少访问日志、APT 历史、VRF 等入口。
 - App 的系统与物理磁盘位于[节点详情][node]。[管理页][extensions]单独提供“认证与证书”和“本地存储池”，可切换目标节点。前者还包含节点订阅。下表按操作本身核对，跨页可完成的操作也计入。
@@ -53,15 +53,15 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| N34 | [查看服务名、描述、运行状态与 systemd 单元信息][services] | 部分覆盖 | 展示 service、desc、state 和 unit-state，未单列 active-state。 [服务详情][service] |
-| N35 | [切换为仅显示已安装服务][services] | 未覆盖 | 能按文本搜索，没有按 not-found 隐藏未安装服务的开关。 [服务详情][service] |
-| N36 | [自动刷新服务列表][services] | 部分覆盖 | 进入、手动刷新或操作后更新，缺页面激活期间的轮询。 [服务详情][service] |
-| N37 | [启动已停止的服务][services] | 已覆盖 | 对非 running 的服务提供启动操作。 [服务详情][service] |
-| N38 | [对已屏蔽、未知或未安装单元禁用启动][services] | 未覆盖 | 启动按钮只判断运行状态，不检查 masked、unknown、not-found。 [服务详情][service] |
-| N39 | [停止运行中的普通服务][services] | 已覆盖 | 发送 stop，操作前提示对连接与依赖任务的影响。 [服务详情][service] |
-| N40 | [通过服务列表的“重启”按钮请求重载][config] | 已覆盖 | Web 指定 restartCommand 为 reload。App 提供对应的“重载”，另有直接发送 restart 的按钮。 [服务详情][service] |
-| N41 | [限制停止关键集群服务][services] | 未覆盖 | [节点配置][config]指定 pveproxy、pvedaemon 和 pve-cluster。Web 禁用其停止操作，App 仍允许确认后停止。 [服务详情][service] |
-| N42 | [按服务查看结构化日志][services] | 部分覆盖 | 使用 syslog 的 service 参数查看文本，缺 Web 在[节点页][config]启用的 journal 单元视图。 [服务详情][service] |
+| N34 | [查看服务名、描述、运行状态与 systemd 单元信息][services] | 已覆盖 | 服务行显示名称、说明与运行状态。详情分别列出 service、state、active-state 和 unit-state。 [服务详情][service] |
+| N35 | [切换为仅显示已安装服务][services] | 已覆盖 | 默认隐藏 unit-state 为 not-found 的单元，可取消“仅看已安装”并按名称、单元或描述搜索。 [服务列表][service] |
+| N36 | [自动刷新服务列表][services] | 已覆盖 | 页面可见时每 5 秒刷新列表和已选服务状态，也可手动刷新。 [服务列表][service] |
+| N37 | [启动已停止的服务][services] | 已覆盖 | 可启动已停用的服务，确认后再查询当前状态并校验操作是否可用。 [服务详情][service] |
+| N38 | [对已屏蔽、未知或未安装单元禁用启动][services] | 已覆盖 | 单元状态为 masked、masked-runtime、unknown 或 not-found 时禁用启动，状态切换中或刷新失败时暂停操作。 [服务控制][nodeops] |
+| N39 | [停止运行中的普通服务][services] | 已覆盖 | 允许停止运行中的普通服务，提示依赖任务中断风险，提交前复核状态。 [服务详情][service] |
+| N40 | [通过服务列表的“重启”按钮请求重载][config] | 已覆盖 | “重载”提交 reload，已移除直接重启按钮。[PVE 服务接口][serviceapi]在无法热重载时可能重启服务，确认页已提示。 [服务详情][service] |
+| N41 | [限制停止关键集群服务][services] | 已覆盖 | 按[节点配置][config]保护 pveproxy、pvedaemon 与 pve-cluster，不显示停止按钮，提交逻辑同时检查。 [服务控制][nodeops] |
+| N42 | [按服务查看结构化日志][services] | 已覆盖 | 在[服务详情][service]展开日志，按 unit 读取结构化 journal，遇到旧版接口可切回 syslog 文本。 [节点日志][nodejournal] |
 | N43 | [设置 DNS 搜索域][dns] | 已覆盖 | 有必填搜索域输入框。 [系统设置][settings] |
 | N44 | [设置最多三个 IPv4 或 IPv6 DNS 服务器][dns] | 部分覆盖 | 三个地址均可录入，缺 Web 对 IP 地址格式的校验。 [系统设置][settings] |
 | N45 | [查看与保存节点 hosts 文件][hosts] | 未覆盖 | 没有 hosts 文本编辑器或基于 digest 的保存。 [系统设置][settings] |
@@ -79,7 +79,7 @@
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
 | N54 | [查看接口名、类型与活动状态][netview] | 已覆盖 | 每行显示接口、类型和活动标志。 [网络接口][network] |
-| N55 | [查看接口的替代名称][netview] | 未覆盖 | 列表及详情都未展示 altnames。 [网络接口][network] |
+| N55 | [查看接口的替代名称][netview] | 已覆盖 | 在接口列表和详情页展示服务器返回的 altnames。 [网络接口][network] |
 | N56 | [跨接口比较地址、网关、端口及配置列][netview] | 部分覆盖 | 列表有双栈地址和部分成员端口。网关、MTU、备注需逐项打开，不能选择或排序列。 [网络接口][network] |
 | N57 | [新建时自动寻找可用接口名][netview] | 未覆盖 | 缺 vmbr、bond、vlan 前缀的可用编号建议。 [网络接口][network] |
 | N58 | [按设备类型校验接口名][netedit] | 未覆盖 | 新建只要求非空，缺按桥、绑定和 VLAN 的命名校验。 [网络接口][network] |
@@ -106,21 +106,21 @@
 | N79 | [设置 IPv4 转发并联动 VRF 变更][netedit] | 未覆盖 | 缺 ip-forward 默认、启用、禁用三态及转发建议。 [网络接口][network] |
 | N80 | [删除 Linux Bridge、Bond 或 VLAN][netview] | 已覆盖 | 可在编辑页删除，提示生效后可能断网。 [网络接口][network] |
 | N81 | [移除其他已有接口配置][netview] | 未覆盖 | Web 选中接口即开启移除按钮，服务端决定能否执行。App 仅显式允许 bridge、bond、vlan。 [网络接口][network] |
-| N82 | [查看待生效的配置差异][netview] | 未覆盖 | 缺 changes 差异预览，无改动时也不禁用应用和撤销按钮。 [网络接口][network] |
-| N83 | [应用全部待生效配置][netview] | 已覆盖 | 二次确认后提交 PUT，提示管理连接可能中断。 [网络接口][network] |
-| N84 | [撤销全部待生效配置][netview] | 已覆盖 | 确认后对节点 network 提交 DELETE。 [网络接口][network] |
+| N82 | [查看待生效的配置差异][netview] | 已覆盖 | [原生层][session]保留[节点接口返回的 changes][networkapi]。有改动时可预览逐行差异和增删数量，无改动时不显示应用或撤销入口。 [网络预览][netpreview] |
+| N83 | [应用全部待生效配置][netview] | 已覆盖 | 从差异预览进入确认，提示管理网中断风险并要求输入节点名。提交 PUT 前重读差异，发生变化时中止。 [网络预览][netpreview] |
+| N84 | [撤销全部待生效配置][netview] | 已覆盖 | 提示将丢弃该节点所有待生效修改。确认后复核差异，未改变才提交 DELETE。 [网络预览][netpreview] |
 
 ## 系统日志与 API 访问日志
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| N85 | [查看系统日志及重启分界][journal] | 部分覆盖 | [节点日志][node]读取 syslog 文本，支持手动刷新及本地过滤。缺 Web 的结构化 journal 条目与重启分界。 [日志视图][log] |
-| N86 | [实时追踪新增日志并滚动读取更早记录][journal] | 未覆盖 | 只可选 100、300 或 1000 条，缺自动跟踪和游标翻页。 [日志视图][log] |
-| N87 | [按开始和结束日期检索日志][journal] | 未覆盖 | 无起止日期选择。 [日志视图][log] |
-| N88 | [按最低严重性筛选][journal] | 未覆盖 | 缺 Emergency 至 Informational 等优先级选择。 [日志视图][log] |
-| N89 | [按 systemd 单元过滤日志][journal] | 部分覆盖 | 可从服务详情查看对应服务的 syslog，系统日志页不能从单元候选中选择。 [服务详情][service] |
-| N90 | [按标识符或匹配模式过滤][journal] | 未覆盖 | 只有本地文本包含搜索，不能选择标识符或提交匹配模式。 [日志视图][log] |
-| N91 | [只显示内核消息][journal] | 未覆盖 | 缺 Kernel only 开关。 [日志视图][log] |
+| N85 | [查看系统日志及重启分界][journal] | 已覆盖 | 结构化日志显示时间、主机、标识符、PID、严重性和消息，单列重启分界。旧版可切回兼容文本。 [日志视图][nodejournal] |
+| N86 | [实时追踪新增日志并滚动读取更早记录][journal] | 部分覆盖 | 最新页每 5 秒刷新 150 条，可通过 endcursor 向前翻页和返回最新。缺随滚动自动追加及连续增量跟踪。 [日志视图][nodejournal] |
+| N87 | [按开始和结束日期检索日志][journal] | 已覆盖 | 按手机本地时间选择起止日期与分钟，换算为 Unix 时间提交 since、until。 [筛选日志][nodejournal] |
+| N88 | [按最低严重性筛选][journal] | 已覆盖 | 支持从紧急至调试的严重级别，可清除筛选。 [筛选日志][nodejournal] |
+| N89 | [按 systemd 单元过滤日志][journal] | 已覆盖 | 可从系统日志输入或选择单元，服务详情则预设所选单元。 [筛选日志][nodejournal] |
+| N90 | [按标识符或匹配模式过滤][journal] | 已覆盖 | 读取标识符候选，允许手填通配模式并提交给节点。 [筛选日志][nodejournal] |
+| N91 | [只显示内核消息][journal] | 已覆盖 | 内核模式请求 kernel=1，同时停用单元和标识符过滤。 [筛选日志][nodejournal] |
 | N92 | [查看 API 访问记录的时间、用户、客户端、方法、路径与状态码][access] | 未覆盖 | 没有 access-log 页。节点系统日志和集群事件都不提供这张请求表。 [节点详情][node] |
 | N93 | [展开请求详情查看请求行、HTTP 版本、响应大小与用户代理][access] | 未覆盖 | 缺逐条访问请求详情。 [节点详情][node] |
 | N94 | [实时跟踪请求与向前加载旧记录][access] | 未覆盖 | 没有访问日志实时视图或历史翻页。 [节点详情][node] |
@@ -208,16 +208,16 @@
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
 | N156 | [查看设备路径、容量、型号、序列号与当前用途][disklist] | 已覆盖 | 物理磁盘列表及详情展示 devpath、size、model、serial 和 used。 [物理磁盘][disk] |
-| N157 | [查看磁盘介质类型与厂商][disklist] | 部分覆盖 | 详情显示 transport 和型号，未列 SSD、HDD 等设备类别及 vendor。 [物理磁盘][disk] |
-| N158 | [查看磁盘是否已挂载][disklist] | 未覆盖 | 创建池时会排除已挂载设备，磁盘信息页未显示 mounted。 [物理磁盘][disk] |
-| N159 | [查看 GPT 标志][disklist] | 未覆盖 | 设备信息没有 gpt 字段。 [物理磁盘][disk] |
-| N160 | [展开整盘查看分区与各分区用途][disklist] | 未覆盖 | 未请求 include-partitions，列表没有分区层级。 [物理磁盘][disk] |
-| N161 | [查看磁盘健康状态][disklist] | 已覆盖 | 可查看列表健康值及详细查询返回的 health。 [物理磁盘][disk] |
-| N162 | [查看换算后的磨损百分比][disklist] | 部分覆盖 | 详情直接显示 wearout，Web 显示 100 减去该值后的百分比。两者读数含义有差异。 [物理磁盘][disk] |
+| N157 | [查看磁盘介质类型与厂商][disklist] | 已覆盖 | 设备页列出 vendor、型号、介质类型、传输接口和序列号。 [物理磁盘][disk] |
+| N158 | [查看磁盘是否已挂载][disklist] | 已覆盖 | 设备页展示 mounted，分区列表也标注服务器返回的挂载状态。 [物理磁盘][disk] |
+| N159 | [查看 GPT 标志][disklist] | 已覆盖 | 设备详情展示 gpt，未返回时显示空缺。 [物理磁盘][disk] |
+| N160 | [展开整盘查看分区与各分区用途][disklist] | 已覆盖 | 请求 include-partitions，在整盘详情的分区页显示各分区路径、用途和容量，兼容内嵌 partitions 和按 parent 关联的记录。 [物理磁盘][disk] |
+| N161 | [查看磁盘健康状态][disklist] | 已覆盖 | 列表与设备页显示健康状态，S.M.A.R.T. 页展示最新检测结果。 [物理磁盘][disk] |
+| N162 | [查看换算后的磨损百分比][disklist] | 已覆盖 | 按 Web 公式显示 100 减去 wearout 后的百分比，无有效数字时显示空缺。 [换算逻辑][nodeops]及[设备页][disk] |
 | N163 | [查看原始文本型 S.M.A.R.T. 输出][smart] | 已覆盖 | 服务器返回文本时使用等宽区域展示。 [物理磁盘][disk] |
-| N164 | [查看属性编号、名称、标记和原始值][smart] | 已覆盖 | 支持属性列表，原始值按 raw、value 顺序回退。 [物理磁盘][disk] |
-| N165 | [比较标准化值、阈值、最差值与失败标志][smart] | 未覆盖 | 未单独列出 normalized、threshold、worst、fail。 [物理磁盘][disk] |
-| N166 | [在详情窗口重新读取健康数据][smart] | 部分覆盖 | 首次打开或失败重试时查询，成功后没有原位刷新按钮。 [物理磁盘][disk] |
+| N164 | [查看属性编号、名称、标记和原始值][smart] | 已覆盖 | 属性列表显示编号、名称与原始值，展开可看标志。原始值按 raw、value 顺序回退。 [磁盘健康][disk] |
+| N165 | [比较标准化值、阈值、最差值与失败标志][smart] | 已覆盖 | 展开属性可比对标准化值、阈值、最差值、标志及失败状态。 [磁盘健康][disk] |
+| N166 | [在详情窗口重新读取健康数据][smart] | 已覆盖 | 可在 S.M.A.R.T. 页刷新健康值与明细，失败可原位重试。 [磁盘健康][disk] |
 | N167 | [在未使用的整盘上初始化 GPT][disklist] | 未覆盖 | 无初始化操作。Web 会检查父盘关系与用途。 [物理磁盘][disk] |
 | N168 | [擦除所选设备并在确认前核对容量、用途与序列号][disklist] | 未覆盖 | 物理磁盘页只读。删除本地存储池与独立擦盘是两项操作。 [物理磁盘][disk] |
 
@@ -325,22 +325,28 @@
 [firmware]: https://github.com/proxmox/pve-docs/blob/a253d3b3f2488a87286ff0e4b444b75ef9c2a970/firmware-updates.adoc
 [build]: ../../package.json#L3
 [extensions]: ../../src/Extensions.tsx#L9-L22
-[node]: ../../src/infra/NodeDetail.tsx#L7-L38
+[node]: ../../src/infra/NodeDetail.tsx#L11-L38
 [power]: ../../src/infra/NodeDetail.tsx#L40-L54
 [info]: ../../src/infra/NodeDetail.tsx#L40-L69
-[settings]: ../../src/infra/NodeDetail.tsx#L169-L205
-[repos]: ../../src/infra/NodeDetail.tsx#L225
+[settings]: ../../src/infra/NodeDetail.tsx#L93-L129
+[repos]: ../../src/infra/NodeDetail.tsx#L149
 [updates]: ../../src/infra/NodeDetail.tsx#L24-L35
 [chart]: ../../src/ui.tsx#L72-L120
-[service]: ../../src/infra/NodeDetail.tsx#L93-L114
-[network]: ../../src/infra/NodeDetail.tsx#L129-L167
+[service]: ../../src/infra/NodeServices.tsx
+[network]: ../../src/infra/NodeNetwork.tsx
 [log]: ../../src/infra/shared.tsx#L100
 [cert]: ../../src/AccessExtras.tsx#L95-L130
 [acmenode]: ../../src/AccessExtras.tsx#L132-L155
 [acct]: ../../src/AccessExtras.tsx#L156-L210
 [firewall]: ../../src/infra/Firewall.tsx#L12-L42
-[disk]: ../../src/infra/NodeDetail.tsx#L115-L127
+[disk]: ../../src/infra/NodeDisks.tsx
 [device]: ../../src/Disks.tsx#L105-L153
 [pools]: ../../src/Disks.tsx#L40-L103
 [remove]: ../../src/Disks.tsx#L15-L30
 [sub]: ../../src/AccessExtras.tsx#L238
+[netpreview]: ../../src/infra/NodeNetwork.tsx#L34-L68
+[nodejournal]: ../../src/infra/NodeJournal.tsx
+[nodeops]: ../../src/infra/nodeOps.ts
+[session]: ../../app/src/main/java/com/zotincolin/pveremote/PveSession.kt
+[serviceapi]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/PVE/API2/Services.pm#L455-L494
+[networkapi]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/PVE/API2/Network.pm#L472-L476

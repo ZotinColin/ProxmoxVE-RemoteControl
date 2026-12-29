@@ -14,16 +14,17 @@ export const join = (...parts:any[])=>parts.filter(v=>v!=null&&v!=='').join(' ·
 export const flag = (v:any)=>v===true||v===1||v==='1'
 export const names = (values:string[])=>Object.fromEntries(values.map(v=>[v,v]))
 
-export function Records({title,path,params,row,details,create,search,action,filter}:{
+export function Records({title,path,params,row,details,create,search,action,filter,sort}:{
   title:string,path:string,params?:Params,row:(item:Item,select:()=>void)=>ReactNode,
   details?:(item:Item,close:()=>void,reload:()=>void)=>ReactNode,
-  create?:string,search?:string,action?:(reload:()=>void)=>ReactNode,filter?:(item:Item)=>boolean
+  create?:string,search?:string,action?:(reload:()=>void)=>ReactNode,filter?:(item:Item)=>boolean,sort?:(a:Item,b:Item)=>number
 }) {
   const query = useQuery<Item[]>(path,params)
   const [item,select] = useState<Item>()
   const [find,setFind] = useState('')
   const close=()=>select(undefined)
   const data=(query.data??[]).filter(v=>(!filter||filter(v))&&(!find||JSON.stringify(v).toLowerCase().includes(find.trim().toLowerCase())))
+  if(sort)data.sort(sort)
   return <>
     <Section title={title} action={<div className="actions">
       {action?.(query.reload)}

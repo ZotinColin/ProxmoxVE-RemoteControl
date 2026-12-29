@@ -1,8 +1,12 @@
 import {useState} from 'react'
-import {Box, Clock3, Cpu, FileText, Globe, HardDrive, Layers, Monitor, Network, Package, Play, PlugZap, Power, RotateCcw, Server, ShieldCheck, SquareTerminal, Usb} from 'lucide-react'
-import {bytes,duration,enc,isGuest,label,percent,resourcePath,timestamp,useApp,useQuery,type Resource} from '../core'
+import {Services} from './NodeServices'
+import {Journal} from './NodeJournal'
+import {PhysicalDisks} from './NodeDisks'
+import {NetworkList} from './NodeNetwork'
+import {Box, Clock3, Cpu, Globe, HardDrive, Layers, Monitor, Package, Play, PlugZap, Power, RotateCcw, Server, ShieldCheck, SquareTerminal, Usb} from 'lucide-react'
+import {bytes,duration,isGuest,label,percent,resourcePath,timestamp,useApp,useQuery,type Resource} from '../core'
 import {Button,Facts,Group,Metrics,Row,Section,Sheet,State,Status} from '../ui'
-import {choice,Editor,flag,join,Log,names,Records,Selector,text,yesNo,type Input,type Item} from './shared'
+import {Editor,flag,join,Records,Selector,text,type Input,type Item} from './shared'
 
 export function NodeDetail({resource:r}:{resource:Resource}){
   const [view,show]=useState('overview')
@@ -14,12 +18,8 @@ export function NodeDetail({resource:r}:{resource:Resource}){
     {view==='overview'&&<Summary r={r} show={show}/>}
     {view==='resources'&&<Clients r={r}/>}
     {view==='network'&&<NetworkList base={base} node={r.node}/>}
-    {view==='services'&&<Records path={base+'/services'} title="系统服务" search="搜索服务"
-      row={(s,select)=><Row title={s.service} sub={s.desc} end={<Status value={s.state}/>} onClick={select}/>}
-      details={(s,close,reload)=><Service base={base} service={s} close={close} reload={reload}/>}/>}
-    {view==='disks'&&<Records path={base+'/disks/list'} title="物理磁盘"
-      row={(d,select)=><Row icon={HardDrive} title={d.model||d.devpath} sub={join(d.devpath,bytes(d.size),d.used)} end={<Status value={d.health}/>} onClick={select}/>}
-      details={(d,close)=><DiskInfo base={base} disk={d} close={close}/>}/>}
+    {view==='services'&&<Services base={base}/>}
+    {view==='disks'&&<PhysicalDisks base={base}/>}
     {view==='hardware'&&<Hardware base={base}/>}
     {view==='updates'&&<>
       <div className="actions infra-actions">
@@ -32,7 +32,7 @@ export function NodeDetail({resource:r}:{resource:Resource}){
         details={(p,close)=><Sheet title={p.Package} onClose={close}><Facts data={{当前版本:p.OldVersion,可用版本:p.Version,架构:p.Arch,来源:p.Origin,优先级:p.Priority,描述:p.Description}}/></Sheet>}/>
     </>}
     {repositories&&<Repositories path={base+'/apt/repositories'} close={()=>setRepositories(false)}/>}
-    {view==='log'&&<Log path={base+'/syslog'}/>}
+    {view==='log'&&<Journal base={base}/>}
     {view==='settings'&&<Settings r={r}/>}
   </div>
 }
@@ -87,82 +87,6 @@ function Clients({r}:{r:Resource}){
       <Row icon={Play} title="全部启动" onClick={()=>void run({path:resourcePath(r)+'/startall',params:{force:1},title:'全部启动',detail:r.node+' 上的虚拟机与容器，包括未设开机启动的实例。'})}/>
       <Row danger icon={Power} title="全部关机" onClick={()=>void run({path:resourcePath(r)+'/stopall',params:{'force-stop':0},danger:true,title:'全部关机',detail:r.node+' 上的虚拟机与容器将停止服务。超时后不强制停止。'})}/>
     </Group></Section>}
-  </>
-}
-
-function Service({base,service:s,close,reload}:{base:string,service:Item,close:()=>void,reload:()=>void}){
-  const {run}=useApp()
-  const [log,toggle]=useState(false)
-  function act(cmd:string,title:string){
-    void run({title:title+' '+s.service,path:base+'/services/'+enc(s.service)+'/'+cmd,
-      danger:cmd!=='start',detail:cmd!=='start'?'管理连接和依赖此服务的任务可能中断。':s.desc,after:()=>{close();reload()}})
-  }
-  return <Sheet title={s.service} onClose={close}>
-    <div className="stack">
-      <Facts data={{服务:s.desc,状态:<Status value={s.state}/>,启动策略:s['unit-state']}}/>
-      <div className="actions">
-        {s.state==='running'?<>
-          <Button onClick={()=>act('reload','重新加载')}>重载</Button>
-          <Button onClick={()=>act('restart','重启')}>重启</Button>
-          <Button variant="danger" onClick={()=>act('stop','停止')}>停止</Button>
-        </>:<Button variant="primary" onClick={()=>act('start','启动')}>启动</Button>}
-      </div>
-      <Button icon={FileText} onClick={()=>toggle(!log)}>{log?'收起':'查看'}日志</Button>
-      {log&&<Log path={base+'/syslog'} service={s.service}/>}
-    </div>
-  </Sheet>
-}
-function DiskInfo({base,disk:d,close}:{base:string,disk:Item,close:()=>void}){
-  const q=useQuery(base+'/disks/smart',{disk:d.devpath})
-  return <Sheet title={d.devpath} onClose={close}>
-    <div className="stack">
-      <Facts data={{型号:d.model,容量:bytes(d.size),接口:d.transport,序列号:d.serial,用途:d.used,健康:q.data?.health??d.health,磨损:d.wearout}}/>
-      <Section title="S.M.A.R.T.">
-        <State {...q} retry={q.reload} empty={!q.data?.text&&!q.data?.attributes?.length}/>
-        {q.data?.text&&<pre className="infra-log">{q.data.text}</pre>}
-        {q.data?.attributes?.map((a:Item,i:number)=><Row key={i} title={a.name} sub={join(a.id,a.flags)} end={a.raw??a.value}/>)}
-      </Section>
-    </div>
-  </Sheet>
-}
-
-const netTypes={bridge:'Linux Bridge',bond:'Linux Bond',vlan:'Linux VLAN'}
-function NetworkList({base,node}:{base:string,node:string}){
-  const path=base+'/network'
-  const {run}=useApp()
-  return <>
-    <Records title="网络接口" path={path} create="创建"
-      row={(n,select)=><Row icon={Network} title={n.iface} sub={join(n.type,n.cidr??n.address,n.cidr6??n.address6,n.bridge_ports,n.slaves)} end={<Status value={flag(n.active)?'active':'inactive'}/>} onClick={select}/>}
-      details={(n,close,reload)=>{
-        const edit=!!n.iface
-        const target=edit?path+'/'+enc(n.iface):path
-        const fields:Input[]=[
-          ...edit?[]:[text('iface','接口名','vmbr1',true),{...choice('type','类型',netTypes,'bridge'),required:true}],
-          choice('autostart','开机启动',yesNo,'1'),
-          {...text('bridge_ports','桥接端口','enp1s0 enp2s0'),when:v=>v.type==='bridge',clear:'delete'},
-          {...choice('bridge_vlan_aware','VLAN 感知',yesNo),when:v=>v.type==='bridge'},
-          {...text('slaves','成员端口','enp1s0 enp2s0',true),when:v=>v.type==='bond'},
-          {...choice('bond_mode','绑定模式',names(['balance-rr','active-backup','balance-xor','broadcast','802.3ad','balance-tlb','balance-alb']),'active-backup'),when:v=>v.type==='bond'},
-          {...text('vlan-raw-device','父接口','enp1s0',true),when:v=>v.type==='vlan'},
-          {...text('vlan-id','VLAN ID','10',true),when:v=>v.type==='vlan',kind:'number',min:1},
-          {...text('cidr','IPv4 / CIDR','192.168.1.2/24'),clear:'delete'},
-          {...text('gateway','IPv4 网关'),clear:'delete'},
-          {...text('cidr6','IPv6 / CIDR','2001:db8::2/64'),clear:'delete'},
-          {...text('gateway6','IPv6 网关'),clear:'delete'},
-          {...text('mtu','MTU','1500'),kind:'number',clear:'delete'},
-          {...text('comments','备注'),clear:'delete'}]
-        // The device type is immutable, but the API requires it even for updates.
-        if(edit) fields.unshift({...text('type','类型'),when:()=>false})
-        return <Editor title={n.iface||'创建网络接口'} onClose={close} after={reload} source={n} fields={fields}
-          request={{title:'保存网络配置',path:target,method:edit?'PUT':'POST',params:edit?{type:n.type}:undefined,detail:node+' · 应用配置后生效'}}
-          remove={edit&&['bridge','bond','vlan'].includes(n.type)?{title:'移除接口 '+n.iface,path:target,method:'DELETE',detail:'应用配置后，依赖此接口的设备可能断网。'}:undefined}>
-          {edit&&<Facts data={{类型:n.type,当前地址:n.cidr??n.address,IPv6:n.cidr6??n.address6,状态:flag(n.active)?'已激活':'未激活'}}/>}
-        </Editor>
-      }}/>
-    <div className="actions infra-actions">
-      <Button onClick={()=>void run({path,method:'DELETE',danger:true,title:'撤销所有待应用的网络更改',detail:node})}>撤销更改</Button>
-      <Button variant="primary" onClick={()=>void run({path,method:'PUT',danger:true,title:'应用全部网络配置',detail:node+' · 管理连接和虚拟机网络可能中断，请确保可从其他方式访问节点。'})}>应用配置</Button>
-    </div>
   </>
 }
 

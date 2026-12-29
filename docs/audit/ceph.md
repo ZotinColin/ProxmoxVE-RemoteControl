@@ -1,6 +1,6 @@
 # Ceph 管理功能对照
 
-以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog) 的[数据中心菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Config.js#L89-L117)、[节点 Ceph 菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/node/Config.js#L427-L503)和 [proxmox-widget-toolkit 5.2.24](https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/debian/changelog) 为基准，对照 [PVE Remote 0.1.1](../../package.json#L3) 的 [Ceph 页面](../../src/Disks.tsx#L154-L180)。共核对 **100 项**，已覆盖 28 项、部分覆盖 25 项、未覆盖 47 项。
+以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog) 的[数据中心菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Config.js#L89-L117)、[节点 Ceph 菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/node/Config.js#L427-L503)和 [proxmox-widget-toolkit 5.2.24](https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/debian/changelog) 为基准，对照 [PVE Remote 0.1.2](../../package.json#L3) 的 [Ceph 页面](../../src/Disks.tsx#L154-L180)。共核对 **100 项**，已覆盖 39 项、部分覆盖 20 项、未覆盖 41 项。
 
 - 每行的操作链接到 Web 源码，末列链接到对应的 App 实现或最接近的入口。能在 App 上完成所列操作记为“已覆盖”，缺少部分流程、字段或适用范围记为“部分覆盖”，无对应操作记为“未覆盖”。仅核对源码，未在实机集群执行。演示数据、手工命令和外部浏览器均不计入。
 - Web 的数据中心和节点共用[状态组件](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/ceph/Status.js#L576-L598)，仅将进入方式分开核对。菜单取决于相应范围的 `Sys.Audit`，日志需要 `Sys.Syslog`，[静默告警](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/ceph/Status.js#L207-L218)需要数据中心的 `Sys.Modify`。滚动重启、静默及 Cephx 告警说明均以该版本为准，实际可见项也受 Ceph 版本、服务状态和启用的模块影响。
@@ -57,13 +57,13 @@
 | --- | --- | --- | --- |
 | H31 | [列出 MON 和 MGR 的主机、地址与运行状态][web27] | 已覆盖 | 监视器和管理器各有独立列表。 [清单][app-list] |
 | H32 | [核对每个 MON 是否参与仲裁][web27] | 部分覆盖 | 概览列出 quorum_names，监视器表没有单独的仲裁列。 [集群状态][app-status] |
-| H33 | [列出 MDS 及其服务的文件系统][web28] | 部分覆盖 | 有名称、主机、状态和地址，状态旁未展示所属文件系统 fs_name。 [清单][app-list] |
+| H33 | [列出 MDS 及其服务的文件系统][web28] | 已覆盖 | 可查看 MDS 名称、主机、状态、地址和 fs_name。 [清单][app-list] |
 | H34 | [指定主机创建 MON 或 MGR][web29] | 已覆盖 | 在上级选择节点后创建对应服务，名称默认使用节点名。 [守护进程与文件系统][app-service] |
-| H35 | [指定 MDS ID 并在同一节点创建多个服务][web30] | 部分覆盖 | 支持自定义 ID，未按 Web 约束首字符、尾字符和允许字符。 [守护进程与文件系统][app-service] |
+| H35 | [指定 MDS ID 并在同一节点创建多个服务][web30] | 已覆盖 | 创建 MDS 可自定 ID，按 Web 校验首尾字符并支持同一节点的不同 ID。 [守护进程][app-service] |
 | H36 | [启动、停止和重启单个服务][web31] | 已覆盖 | 可对所选主机的 MON、MGR 或 MDS 发出相应操作。 [守护进程与文件系统][app-service] |
-| H37 | [停止 MON 或 MDS 前获取 Ceph 的安全判断][web32] | 未覆盖 | 只有通用中断风险提示，未按服务执行 cmd-safety。 [守护进程与文件系统][app-service] |
+| H37 | [停止 MON 或 MDS 前获取 Ceph 的安全判断][web32] | 已覆盖 | 停止 MON 或 MDS 前查询 cmd-safety，显示风险原因，确认提交时复查。 [安全检查][app-guard] |
 | H38 | [销毁选定的守护进程][web33] | 已覆盖 | 支持输入名称确认后移除服务实例。 [守护进程与文件系统][app-service] |
-| H39 | [销毁 MON 前查看集群影响][web34] | 未覆盖 | 未向 Ceph 查询销毁该监视器是否安全。 [守护进程与文件系统][app-service] |
+| H39 | [销毁 MON 前查看集群影响][web34] | 已覆盖 | 销毁前查询 MON 的 ok-to-rm 结果，显示风险并要求输入实例名称，提交时复查。 [安全检查][app-guard] |
 | H40 | [检查守护进程版本是否落后于节点或集群][web35] | 部分覆盖 | 可读单个服务版本，未对比节点安装版本或标出混用版本。 [守护进程与文件系统][app-service] |
 | H41 | [按守护进程直接查看系统日志][web36] | 未覆盖 | 没有将服务实例转换为对应系统单元并打开日志的按钮。 [守护进程与文件系统][app-service] |
 | H42 | [按服务类型在集群滚动重启][web37] | 未覆盖 | 只支持单个服务，缺批量任务、重启顺序与预计时长。 [守护进程与文件系统][app-service] |
@@ -100,13 +100,13 @@
 | H63 | [指定独立 WAL 设备与容量][web57] | 未覆盖 | 无 WAL 设备和容量字段。 [创建设备][app-disks] |
 | H64 | [创建前查看硬件 RAID 兼容性提示和文档][web58] | 未覆盖 | 仅提示写盘风险，未提供该兼容性说明。 [创建设备][app-disks] |
 | H65 | [启动、停止或重启单个 OSD][web59] | 已覆盖 | 根据 up 状态显示操作，并向所属主机提交对应服务命令。 [OSD 详情][app-info] |
-| H66 | [停止前询问 Ceph 是否可安全停止][web60] | 未覆盖 | 停止只有通用确认。现有 cmd-safety 仅用于销毁。 [OSD 详情][app-info] |
-| H67 | [把 OSD 标记为 in 或 out][web61] | 部分覆盖 | 有两种操作，但请求固定发往 OSD 所在主机。该主机下线时无法像 Web 一样通过当前在线节点操作。 [OSD 详情][app-info] |
+| H66 | [停止前询问 Ceph 是否可安全停止][web60] | 已覆盖 | 停止前按 OSD ID 读取安全判断，展示警告，确认时再次核对。 [安全检查][app-guard] |
+| H67 | [把 OSD 标记为 in 或 out][web61] | 已覆盖 | 通过当前所选节点发送 in 或 out，支持 OSD 所在主机下线时操作。 [OSD 详情][app-info] |
 | H68 | [对单个 OSD 执行 Scrub][web62] | 已覆盖 | 校验按钮提交普通校验。 [OSD 详情][app-info] |
-| H69 | [确认性能影响并执行 Deep Scrub][web63] | 部分覆盖 | 可以提交深度校验，确认框中没有 Web 的性能下降提示。 [OSD 详情][app-info] |
-| H70 | [销毁处于 down 状态的 OSD][web64] | 部分覆盖 | 支持销毁，但还要求标记为 out、通过销毁安全检查并输入名称，适用状态范围比 Web 窄。 [OSD 详情][app-info] |
-| H71 | [销毁前核对限制恢复的全局标记和降级对象][web65] | 未覆盖 | 未检查 norebalance、norecover、noout 和 degraded_objects，也没有相应警告。 [OSD 详情][app-info] |
-| H72 | [销毁时选择是否清理磁盘][web66] | 未覆盖 | 删除表单未提供 cleanup，Web 默认勾选。 [OSD 详情][app-info] |
+| H69 | [确认性能影响并执行 Deep Scrub][web63] | 已覆盖 | 深度校验确认框明确提示读写性能可能下降。 [OSD 详情][app-info] |
+| H70 | [销毁处于 down 状态的 OSD][web64] | 已覆盖 | down 时可进入销毁检查。按后端要求先移出分布，等待安全检查通过并输入 OSD 名称后提交。 [安全检查][app-guard] |
+| H71 | [销毁前核对限制恢复的全局标记和降级对象][web65] | 已覆盖 | 同时核对 norebalance、norecover、noout 和降级对象数，提示对数据恢复的影响。 [安全检查][app-guard] |
+| H72 | [销毁时选择是否清理磁盘][web66] | 已覆盖 | 提供 cleanup 选项并默认勾选，确认框列明清理范围。 [安全检查][app-guard] |
 
 ## 全局 OSD 标记与滚动重启
 
@@ -148,8 +148,8 @@
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
 | H98 | [查看文件系统名称、数据池和元数据池][web91] | 已覆盖 | 列表显示名称，点入后可核对两个池。 [守护进程与文件系统][app-service] |
-| H99 | [创建前确认有待机 MDS][web92] | 未覆盖 | 未检查是否至少有一个 up:standby 的 MDS，创建按钮始终可用。 [守护进程与文件系统][app-service] |
-| H100 | [按名称与 PG 数创建文件系统][web93] | 已覆盖 | 能提交名称和 PG 数，可选同时注册为 PVE 存储。App 允许从 1 起填，Web 限 8 至 32768。 [守护进程与文件系统][app-service] |
+| H99 | [创建前确认有待机 MDS][web92] | 已覆盖 | 检测 up:standby 的 MDS，未就绪时提供元数据服务入口。 [清单][app-list] |
+| H100 | [按名称与 PG 数创建文件系统][web93] | 已覆盖 | 提交名称和 8 至 32768 的 PG 数，支持同时注册为 PVE 存储，默认勾选。 [文件系统][app-service] |
 
 [web1]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/CephInstall.js
 [web2]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/ceph/CephInstallWizard.js#L90-L159
@@ -244,15 +244,16 @@
 [web91]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/ceph/FS.js#L170-L189
 [web92]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/ceph/FS.js#L193-L212
 [web93]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/ceph/FS.js#L15-L55
-[app-init]: ../../src/Disks.tsx#L199-L210
-[app-menu]: ../../src/Extensions.tsx#L13-L22
-[app-status]: ../../src/Disks.tsx#L182-L204
-[app-config]: ../../src/Disks.tsx#L273-L284
+[app-init]: ../../src/Disks.tsx#L204-L215
+[app-menu]: ../../src/Extensions.tsx#L14-L23
+[app-status]: ../../src/Disks.tsx#L187-L209
+[app-config]: ../../src/Disks.tsx#L284-L295
 [app-log]: ../../src/infra/shared.tsx#L100-L114
-[app-list]: ../../src/Disks.tsx#L154-L180
-[app-service]: ../../src/Disks.tsx#L231-L259
-[app-osd]: ../../src/Disks.tsx#L286-L300
-[app-info]: ../../src/Disks.tsx#L302-L333
-[app-disks]: ../../src/Disks.tsx#L105-L151
-[app-flags]: ../../src/Disks.tsx#L261-L271
-[app-pool]: ../../src/Disks.tsx#L206-L229
+[app-list]: ../../src/Disks.tsx#L155-L185
+[app-service]: ../../src/Disks.tsx#L236-L270
+[app-osd]: ../../src/Disks.tsx#L297-L311
+[app-info]: ../../src/Disks.tsx#L313-L340
+[app-disks]: ../../src/Disks.tsx#L106-L153
+[app-flags]: ../../src/Disks.tsx#L272-L282
+[app-pool]: ../../src/Disks.tsx#L211-L234
+[app-guard]: ../../src/infra/CephGuard.tsx

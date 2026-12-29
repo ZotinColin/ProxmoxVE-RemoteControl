@@ -13,3 +13,10 @@
 .guest-boot {gap:0;padding-block:8px}
 .guest-boot label {flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:48px}
 .guest-boot input {flex:none}
+.guest-summary {padding:12px 14px;border-radius:14px;background:var(--soft);display:grid;gap:5px;overflow-wrap:anywhere}
+.guest-checks {display:grid;gap:8px;font-size:.9rem}
+.guest-checks:empty {display:none}
+.guest-checks>div {border-inline-start:3px solid var(--brand);padding-inline-start:10px}
+.guest-checks>.danger-text {border-color:var(--danger)}
+.guest-snap+.guest-snap {border-top:1px solid var(--line)}
+.guest-snap:not(:first-child) .row>svg:first-child {color:var(--accent)}

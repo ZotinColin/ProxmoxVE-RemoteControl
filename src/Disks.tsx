@@ -5,6 +5,7 @@ import {
 import {bytes, enc, useApp, useQuery, type Params} from './core'
 import {Button, Facts, Field, Group, Row, Section, Sheet, State, Status} from './ui'
 import {choice, Editor, flag, join, Log, names, Records, Selector, text, yesNo, type Input, type Item} from './infra/shared'
+import {CephGuard} from './infra/CephGuard'
 
 const poolTypes:Record<string,string>={zfs:'ZFS',lvm:'LVM',lvmthin:'LVM-Thin',directory:'目录'}
 const raidLevels:Record<string,string>={single:'单盘',mirror:'镜像',raid10:'RAID 10',raidz:'RAIDZ',raidz2:'RAIDZ2',raidz3:'RAIDZ3'}
@@ -158,6 +159,8 @@ export function Ceph({node}:{node:string}) {
   const [tab,select]=useState('status')
   const base=nodePath(node)+'/ceph'
   const path=base+'/'+tab
+  const mds=useQuery<Item[]>(tab==='fs'?base+'/mds':'',undefined,30000)
+  const canCreate=tab!=='fs'||(!mds.error&&mds.data?.some(m=>m.state==='up:standby'))
   return <div className="stack">
     <Selector labels={cephTabs} value={tab} onChange={select}/>
     <div key={path} className="stack">
@@ -167,8 +170,10 @@ export function Ceph({node}:{node:string}) {
         row={(p,open)=><Row title={p.pool_name} icon={Database} onClick={open} end={bytes(p.bytes_used)}
           sub={join(p.crush_rule_name,p.size+' 副本',p.pg_num+' PG')}/>}
         details={(pool,close,reload)=><CephPool node={node} path={path} pool={pool} close={close} reload={reload}/>}/>}
-      {(tab==='fs'||daemonLabels[tab])&&<Records path={path} title={daemonLabels[tab]||'CephFS'} create="创建"
-        row={(d,open)=><Row icon={tab==='fs'?Folder:Server} title={d.name} sub={join(d.host,d.addr,d.ceph_version_short,d.data_pool)} end={d.state} onClick={open}/>}
+      {tab==='fs'&&!canCreate&&(mds.error||mds.loading?<State {...mds} retry={mds.reload}/>:
+        <Row title="创建 CephFS 需要待机 MDS" sub="查看元数据服务" onClick={()=>select('mds')}/>)}
+      {(tab==='fs'||daemonLabels[tab])&&<Records path={path} title={daemonLabels[tab]||'CephFS'} create={canCreate?'创建':undefined}
+        row={(d,open)=><Row icon={tab==='fs'?Folder:Server} title={d.name} sub={join(d.host,d.addr,d.ceph_version_short,d.data_pool,d.fs_name)} end={d.state} onClick={open}/>}
         details={(item,close,reload)=><Service node={node} kind={tab} item={item} close={close} reload={reload}/>}/>}
       {tab==='flags'&&<Records path="/cluster/ceph/flags" title="集群标记"
         row={(f,open)=><Row icon={ShieldCheck} title={f.name} sub={f.description} end={<Status value={flag(f.value)?'enabled':'disabled'}/>} onClick={open}/>}
@@ -238,22 +243,28 @@ function Service({node,kind,item:d,close,reload}:Close&{node:string,kind:string,
   const target=base+'/'+kind+'/'+enc(d.name||name)
   const done=()=>{close();reload()}
   if(!d.name)return <Editor title={'创建 '+label} onClose={close} after={reload} submit="创建"
-    fields={fs?[pgs,choice('add-storage','同时添加 PVE 存储',yesNo,'0')]:
+    fields={fs?[{...pgs,min:8,required:true},choice('add-storage','同时添加 PVE 存储',yesNo,'1')]:
       kind==='mon'?[text('mon-address','监视器 IP 地址')]:kind==='mds'?[choice('hotstandby','热备',yesNo,'0')]:[]}
-    validate={()=>/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name)?undefined:'名称格式不正确'}
+    validate={v=>{
+      if(fs&&+v.pg_num>32768)return '放置组数不能超过 32768'
+      if(kind==='mds'&&!/^[a-zA-Z]([-a-zA-Z0-9]*[a-zA-Z0-9])?$/.test(name))return 'MDS ID 须以字母开头，使用字母、数字或连字符，末尾不能是连字符。'
+      if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name))return '名称格式不正确'
+    }}
     request={{path:target,title:'创建 '+label,detail:join(node,name)}}>
     <Field label="名称"><input value={name} required autoCapitalize="none" onChange={e=>set(e.target.value)}/></Field>
   </Editor>
   return <Sheet title={d.name} onClose={close}>
     <div className="stack">
       {fs?<Facts data={{数据池:d.data_pools||d.data_pool,元数据池:d.metadata_pool}}/>:<>
-        <Facts data={{主机:host,地址:d.addr,状态:d.state,版本:d.ceph_version}}/>
+        <Facts data={{主机:host,地址:d.addr,状态:d.state,版本:d.ceph_version,...(kind==='mds'?{文件系统:d.fs_name}:{})}}/>
         <div className="actions">{Object.entries({start:'启动',restart:'重启',stop:'停止'}).map(([op,title])=>
+          op==='stop'&&(kind==='mon'||kind==='mds')?<CephGuard key={op} host={host} service={kind} id={d.name} action="stop" after={done}/>:
           <Button key={op} onClick={()=>void run({title:title+' '+kind+'.'+d.name,detail:host+' · 可能影响集群可用性。',
             path:base+'/'+op,params:{service:kind+'.'+d.name},danger:op!=='start',after:done})}>{title}</Button>)}</div>
       </>}
-      <Remove name={d.name} node={host} path={target} title={'删除 '+label}
-        detail={fs?'删除文件系统将导致数据不可访问。':'将删除该服务实例，可能影响集群可用性。'} after={done}/>
+      {kind==='mon'?<CephGuard host={host} service={kind} id={d.name} action="destroy" after={done}/>:
+        <Remove name={d.name} node={host} path={target} title={'删除 '+label}
+          detail={fs?'删除文件系统将导致数据不可访问。':'将删除该服务实例，可能影响集群可用性。'} after={done}/>}
     </div>
   </Sheet>
 }
@@ -306,8 +317,6 @@ function OsdInfo({osd:o,node,close,reload}:Close&{osd:Item,node:string}) {
   const path=base+'/osd/'+enc(o.id)
   const q=useQuery(path+'/metadata')
   const action=flag(o.in)?'out':'in'
-  const destroy=o.in!=null&&!flag(o.in)&&o.status==='down'
-  const safety=useQuery(destroy?base+'/cmd-safety':'',{action:'destroy',service:'osd',id:o.id})
   const done=()=>{close();reload()}
   return <Sheet title={o.name} onClose={close}>
     <div className="stack">
@@ -317,17 +326,15 @@ function OsdInfo({osd:o,node,close,reload}:Close&{osd:Item,node:string}) {
       <Group>{q.data?.devices?.map((d:Item)=><Row title={d.device} key={d.device} sub={join(d.physical_device,d.type)} end={bytes(d.size)}/>)}</Group>
       <div className="actions">
         {Object.entries(o.status==='up'?{restart:'重启',stop:'停止'}:{start:'启动'}).map(([op,title])=>
+          op==='stop'?<CephGuard key={op} host={host} service="osd" id={o.id} action="stop" after={done}/>:
           <Button key={op} onClick={()=>void run({title:title+' '+o.name,detail:host+' · 可能影响集群可用性。',
             path:base+'/'+op,params:{service:'osd.'+o.id},danger:op!=='start',after:done})}>{title}</Button>)}
-        {[false,true].map(deep=><Button key={+deep} onClick={()=>void run({title:(deep?'深度校验 ':'校验 ')+o.name,detail:host,
+        {[false,true].map(deep=><Button key={+deep} onClick={()=>void run({title:(deep?'深度校验 ':'校验 ')+o.name,detail:deep?host+' · 深度校验期间读写性能可能下降。':host,danger:deep,
           path:path+'/scrub',params:{deep},after:done})}>{deep?'深度校验':'校验'}</Button>)}
-        <Button onClick={()=>void run({title:o.name+' 标记为 '+action,detail:host+' · 可能触发数据重新分布。',path:path+'/'+action,danger:true,after:done})}>
+        <Button onClick={()=>void run({title:o.name+' 标记为 '+action,detail:host+' · 可能触发数据重新分布。',path:nodePath(node)+'/ceph/osd/'+enc(o.id)+'/'+action,danger:true,after:done})}>
           标记为 {action}</Button>
       </div>
-      {destroy&&<State {...safety} retry={safety.reload}/>}
-      {safety.data?.status&&<p>{safety.data.status}</p>}
-      {destroy&&flag(safety.data?.safe)&&<Remove name={o.name} path={path} node={host}
-        title="销毁 OSD" detail="请先确认数据已迁移且副本完整。此操作不可撤销。" after={done}/>}
+      {o.status==='down'&&<CephGuard host={host} service="osd" id={o.id} action="destroy" inUse={flag(o.in)} after={done}/>}
     </div>
   </Sheet>
 }

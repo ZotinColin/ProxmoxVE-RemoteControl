@@ -1,0 +1,80 @@
+:root {
+  --glass:rgba(249,250,252,.79);--glass-solid:#f9fafc;
+  --edge:#ffffffd9;--gleam:#ffffffc9;--under:#1b273412;
+  --lens:#ffffffaa;--lens-shade:#dfe4ea66;--rim:#33435414;--depth:0 7px 24px #17233213,0 2px 5px #1723320c;
+}
+:root.dark {
+  --glass:rgba(33,35,40,.81);--glass-solid:#202328;
+  --edge:#ffffff29;--gleam:#ffffff25;--under:#0004;
+  --lens:#63697670;--lens-shade:#44454c55;--rim:#ffffff15;--depth:0 7px 26px #0003,0 2px 6px #0002;
+}
+.app nav,.tabs {isolation:isolate;position:relative}
+.app nav,.tabs,dialog,.app-bar {
+  --material:var(--glass-solid);
+  --edge-light:inset 0 1px 1px var(--edge),inset 1px 0 1px var(--edge),inset -1px -1px 1px var(--under);
+}
+@supports (backdrop-filter:blur(12px)) {
+  @media not all and (prefers-reduced-transparency:reduce) {
+    :root:not(.solid) :is(.app nav,.app-bar,dialog) {
+      --material:var(--glass);
+      backdrop-filter:blur(22px) saturate(155%);
+    }
+  }
+}
+.app-bar {
+  background:linear-gradient(140deg,var(--gleam),transparent 40%),var(--material);
+  border-radius:28px;box-shadow:var(--edge-light),0 1px 3px var(--under);
+  margin:8px -5px 14px;padding:5px 7px 5px 12px;top:calc(6px + env(safe-area-inset-top));
+  min-height:62px;
+}
+.app:has(.details) .app-bar {margin-inline:-5px;min-height:58px;padding-inline:5px}
+.app-bar .button,.app-bar .logo {border-radius:50%}
+.app-bar .add {box-shadow:inset 0 1px 2px #fff6,0 2px 5px var(--under)}
+.app-bar h1:first-child {padding-left:8px;font-size:1.25rem}
+.server-switch {gap:9px}
+.server-switch strong {font-size:1.125rem}
+.app nav {
+  position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:496px;margin:auto;
+  padding:6px;gap:2px;border:1px solid var(--rim);border-radius:38px;
+  background:linear-gradient(153deg,var(--gleam),transparent 43%),var(--material);
+  box-shadow:var(--edge-light),var(--depth);
+}
+.app nav button {min-height:55px;align-content:center;gap:2px;border-radius:30px}
+.app nav button span,.app nav button[aria-current] span {height:25px;width:auto;background:transparent}
+.app nav button[aria-current] svg {stroke-width:2.25}
+.tabs {background:linear-gradient(170deg,var(--under),transparent),var(--soft);border-radius:22px;padding:4px}
+.tabs button,.tabs button[aria-pressed=true] {border-radius:19px;background:transparent;box-shadow:none}
+.tabs button[aria-pressed=true] {color:var(--text)}
+.app nav::before,.tabs::before {
+  content:"";position:absolute;pointer-events:none;z-index:-1;top:0;left:0;
+  transform:translate3d(var(--lens-x,0),var(--lens-y,0),0);width:var(--lens-w,0);height:var(--lens-h,0);
+  background:linear-gradient(157deg,var(--gleam),transparent 46%,var(--lens-shade)),var(--lens);
+  border-radius:inherit;box-shadow:var(--edge-light),0 1px 4px var(--under),0 0 0 1px var(--rim);
+}
+.app nav.settled::before,.tabs.settled::before {
+  transition:transform .36s cubic-bezier(.24,1.19,.36,1),width .26s ease-out,height .26s ease-out;
+}
+.app nav:active::before,.tabs:active::before {transform:translate3d(var(--lens-x,0),var(--lens-y,0),0) scale(1.04,1.05)}
+.app nav:active::after,.tabs:active::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+  background:radial-gradient(84px 60px at var(--glint-x) var(--glint-y),var(--gleam),transparent);
+}
+dialog {background:var(--material);box-shadow:var(--edge-light),var(--depth)}
+dialog::backdrop {background:#0a101a73}
+dialog .sheet-body {background:var(--surface);border-radius:20px 20px 0 0;padding-top:16px}
+dialog .sheet {padding-bottom:0}
+dialog .sheet-body:last-child {padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+dialog .sheet footer {padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+dialog .button,.login .connect {border-radius:24px}
+dialog header .button {background:var(--lens);box-shadow:var(--edge-light)}
+body:has(dialog[open]) :is(.app nav,.app-bar) {backdrop-filter:none}
+:root.solid :is(.app nav,.tabs)::before {background:var(--surface)}
+@media(min-width:860px) {
+  .app nav {inset:50% auto auto 18px;transform:translateY(-50%);gap:8px;width:84px}
+  .app nav button {min-height:66px}
+}
+@media(max-width:365px) {
+  .app-bar .button.icon {min-width:44px;width:44px}
+  .server-switch small {font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+.app.full .app-bar {top:0;margin:0 0 6px;border-radius:0;background:var(--surface);box-shadow:none}

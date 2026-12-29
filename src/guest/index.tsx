@@ -1,13 +1,14 @@
 import {useState} from 'react'
 import {
-  ArrowRightLeft, Box, ChevronDown, Copy, Cpu, HardDrive, LayoutTemplate, MemoryStick, Monitor,
+  ArrowRightLeft, Box, ChevronDown, Copy, Cpu, HardDrive, LayoutTemplate, MemoryStick, Monitor, Moon,
   Network, Pause, Play, Power, RotateCcw, RotateCw, Shield, Square, Terminal, Trash2, type LucideIcon
 } from 'lucide-react'
 import {bytes, duration, percent, resourcePath, useApp, useQuery, type Resource} from '../core'
-import {Button, Facts, Field, Group, Metrics, Row, Section, Sheet, State, Status, Tabs} from '../ui'
-import {Check, guestId, submit, type Config} from './fields'
+import {Button, Facts, Group, Metrics, Row, Section, Sheet, State, Status, Tabs} from '../ui'
+import {guestId, type Config} from './fields'
 import {Backup, Snapshots} from './protection'
 import {Clone, Migrate} from './transfer'
+import {DeleteGuest, StopGuest} from './Destructive'
 import {Hardware} from './hardware'
 import './guest.css'
 
@@ -18,16 +19,15 @@ const tabs=[
 ]
 const powerLabels:Record<string,[string,LucideIcon,string?]>={
   start:['启动',Play],shutdown:['关机',Power],reboot:['重启',RotateCw],resume:['恢复运行',Play],
-  suspend:['暂停',Pause],reset:['强制重置',RotateCcw,'强制重启，未保存的数据将丢失。'],
+  suspend:['暂停',Pause],hibernate:['休眠到磁盘',Moon],reset:['强制重置',RotateCcw,'强制重启，未保存的数据将丢失。'],
   stop:['强制停止',Square,'立即断电，未保存的数据将丢失。']
 }
 
 export function Guest({resource}: {resource:Resource}) {
-  const {open,run,back,resources}=useApp()
+  const {open,run,resources}=useApp()
   const [tab,select]=useState('overview')
   const [sheet,show]=useState('')
-  const [confirmId,confirm]=useState('')
-  const close=()=>{show('');confirm('')}
+  const close=()=>show('')
   const base=resourcePath(resource)
   const current=useQuery(base+'/status/current',undefined,10000)
   const config=useQuery<Config>(base+'/config')
@@ -36,18 +36,23 @@ export function Guest({resource}: {resource:Resource}) {
   const r={...live,...data,vmid:resource.vmid,node:resource.node,type:resource.type} as Resource
   const vm=r.type==='qemu'
   const template=!!+(r.template??config.data?.template??0)
-  const paused=['paused','suspended'].includes(r.qmpstatus) || ['paused','suspended'].includes(r.status??'') || r.lock==='suspended'
+  const paused=['prelaunch','paused','suspended'].includes(r.qmpstatus) || ['paused','suspended'].includes(r.status??'') || r.lock==='suspended'
   const running=r.status==='running'
   const stopped=r.status==='stopped' && !paused
   const active=running||paused
   const id=guestId(r)
   const reload=()=>{config.reload();current.reload()}
   const act=(action:string)=>{
+    if(action==='stop'){show('stop');return}
+    if(action==='hibernate'){
+      void run({title:'休眠 '+id,detail:'将内存状态写入磁盘，服务暂停至下次启动。',path:base+'/status/suspend',params:{todisk:true},after:()=>{reload();close()}})
+      return
+    }
     const [label,,warning]=powerLabels[action]
     void run({title:label+' '+id,detail:warning||r.node,danger:!!warning,path:base+'/status/'+action,after:()=>{reload();close()}})
   }
   const primary=paused?'resume':running?'shutdown':'start'
-  const powerMenu=paused?['resume','stop']:running?['shutdown','reboot','suspend',...(vm?['reset']:[]),'stop']:['start']
+  const powerMenu=paused?(running?['resume','stop']:['resume']):running?['shutdown','reboot','suspend',...(vm?['hibernate','reset']:[]),'stop']:['start']
   const migrated=live.node!==resource.node
   if(migrated) return <Group><Row title={'已迁移到 '+live.node} sub="打开当前位置" onClick={()=>open({kind:'guest',resource:live})}/></Group>
   return <div className="stack">
@@ -65,7 +70,7 @@ export function Guest({resource}: {resource:Resource}) {
       </div>}
     </div>
     <State error={current.error} retry={current.reload}/>
-    <Tabs items={tabs} value={tab} onChange={select}/>
+    <Tabs items={template?tabs.filter(t=>t.value!=='snapshot'):tabs} value={tab} onChange={select}/>
     {tab==='overview' && <>
       {!template && <>
         <div className="guest-usage panel pad">
@@ -98,7 +103,7 @@ export function Guest({resource}: {resource:Resource}) {
       </Section>
     </>}
     {tab==='hardware' && (config.data?<Hardware resource={r} config={config.data} reload={reload}/>:<State {...config} retry={config.reload}/>)}
-    {tab==='snapshot' && <Snapshots resource={r}/>}
+    {!template && tab==='snapshot' && <Snapshots resource={r}/>}
     {tab==='backup' && <Backup resource={r}/>}
     {sheet==='power' && <Sheet title="电源" onClose={close}>
       <Group>{powerMenu.map(key=><Row key={key} title={powerLabels[key][0]} icon={powerLabels[key][1]} danger={!!powerLabels[key][2]} onClick={()=>act(key)}/>)}</Group>
@@ -106,15 +111,8 @@ export function Guest({resource}: {resource:Resource}) {
     {sheet==='ip' && <Addresses base={base} vm={vm} onClose={close}/>}
     {sheet==='clone' && <Clone resource={r} template={template} onClose={close}/>}
     {sheet==='migrate' && <Migrate resource={r} onClose={close}/>}
-    {sheet==='delete' && <Sheet title={'删除 '+id} onClose={close}>
-      <form className="stack" onSubmit={submit(v=>{
-        void run({title:'永久删除 '+id,detail:'配置和关联磁盘将被删除，此操作不可撤销。',danger:true,path:base,method:'DELETE',params:{purge:!!v.purge},after:back})
-      })}>
-        <Field label={'输入 '+r.vmid+' 确认删除'}><input required inputMode="numeric" value={confirmId} onChange={e=>confirm(e.target.value)}/></Field>
-        <Check name="purge">同时移除备份作业、HA 等关联配置</Check>
-        <Button type="submit" variant="danger" disabled={confirmId!==String(r.vmid)}>删除</Button>
-      </form>
-    </Sheet>}
+    {sheet==='delete' && <DeleteGuest resource={r} onClose={close}/>}
+    {sheet==='stop' && <StopGuest resource={r} onClose={close} done={()=>{reload();close()}}/>}
   </div>
 }
 

@@ -68,3 +68,6 @@
 .screen .xterm {height:100%}
 .tools {display:flex;gap:6px;overflow:auto;scrollbar-width:none}
 .tools button {min-width:48px;flex:none;background:var(--surface);border-radius:8px;padding-inline:10px}
+
+.actions.storage-sort {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) auto;gap:8px}
+.storage-sort select {width:100%;min-width:0;max-width:none}

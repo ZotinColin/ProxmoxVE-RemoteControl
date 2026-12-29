@@ -1,7 +1,8 @@
 import {useState} from 'react'
-import {resourcePath, useApp, type Resource} from '../core'
+import {api, resourcePath, useApp, useQuery, type Resource} from '../core'
 import {Button, Field, Sheet, State} from '../ui'
-import {Check, diskContent, guestId, NextId, NodeField, StorageField, submit, useNodes, useStorage} from './fields'
+import {diskContent, guestId, nodePath, NextId, NodeField, StorageField, submit, useNodes, useStorage, type Store} from './fields'
+import {acceptsDisks, migrationPlan, type MigrationCaps, type Preconditions} from './preflight'
 
 type Props={resource:Resource,onClose:()=>void}
 export function Clone({resource:r,onClose,template,snapshot}:Props&{template:boolean,snapshot?:string}) {
@@ -33,26 +34,78 @@ export function Clone({resource:r,onClose,template,snapshot}:Props&{template:boo
 }
 
 export function Migrate({resource:r,onClose}:Props) {
-  const {run,back}=useApp()
   const nodes=useNodes(r.node)
   const [target,setTarget]=useState(nodes[0]||'')
-  const {stores,error,reload}=useStorage(target)
-  const vm=r.type==='qemu'
-  const active=r.status==='running'
-  const stop=active&&!vm
-  return <Sheet title="迁移" onClose={onClose}>
-    {!nodes.length?<p className="muted">集群中没有其他在线节点</p>:<form className="stack" onSubmit={submit(v=>{
-      void run({title:'迁移 '+guestId(r),detail:r.node+' → '+target+(stop?'，容器将停机并在目标节点重新启动。':''),
-        path:resourcePath(r)+'/migrate',danger:stop,params:{
-          target,[vm?'targetstorage':'target-storage']:v.storage||undefined,
-          ...(active?(vm?{online:true,'with-local-disks':!!v.local}:{restart:true}):{})
-        },after:back})
-    })}>
-      <NodeField node={target} onChange={setTarget} exclude={r.node}/>
-      <State error={error} retry={reload}/>
-      <StorageField key={target} label="目标存储" stores={stores(diskContent(vm))} optional="沿用原存储"/>
-      {active && (vm?<Check name="local">在线迁移本地磁盘</Check>:<small>运行中的容器将执行重启迁移。</small>)}
-      <Button type="submit" variant="primary">{active&&vm?'在线迁移':'迁移'}</Button>
-    </form>}
+  const [review,setReview]=useState(false)
+  const selected=nodes.includes(target)
+  return <Sheet title={(review?'迁移检查':'迁移')+' · '+guestId(r)} onClose={onClose}>
+    {review&&selected?<MigrationReview key={r.status} resource={r} target={target} choose={()=>setReview(false)}/>:
+      <div className="stack">
+        <small>源节点 · {r.node}</small>
+        {nodes.length?<NodeField node={target} onChange={setTarget} exclude={r.node}/>:<p className="muted">集群中没有其他在线节点</p>}
+        <Button variant="primary" disabled={!selected} onClick={()=>setReview(true)}>检查迁移条件</Button>
+      </div>}
   </Sheet>
+}
+
+function MigrationReview({resource:r,target,choose}:{resource:Resource,target:string,choose:()=>void}) {
+  const {run,back,profile}=useApp()
+  const [storage,setStorage]=useState('')
+  const [check,setCheck]=useState(true)
+  const [conntrack,setTrack]=useState(true)
+  const [force,setForce]=useState(false)
+  const path=resourcePath(r)+'/migrate'
+  const test=useQuery<Preconditions>(path)
+  const vm=r.type==='qemu',running=!!test.data?.running
+  const capPath=nodePath(target)+'/capabilities/qemu/migration'
+  const caps=useQuery<MigrationCaps>(running&&vm?capPath:'')
+  const options={target,check,conntrack,force,storage,root:profile.user==='root@pam'&&!profile.token}
+  const plan=test.data&&migrationPlan(r,test.data,caps.data,options)
+  const storePath=nodePath(target)+'/storage'
+  const stores=useQuery<Store[]>(plan?.chooseStorage?storePath:'',{content:'images'})
+  const available=stores.data?.filter(s=>s.active!==0&&acceptsDisks(s.content,plan?.disks||[]))||[]
+  const busy=test.loading||caps.loading||stores.loading
+  const invalid=plan?.chooseStorage&&storage&&!available.some(s=>s.storage===storage)
+  const submitPlan=()=>{
+    if(!plan||plan.errors.length||busy||test.error||invalid)return
+    void run({
+      title:plan.mode+' '+guestId(r),path,params:plan.params,after:back,
+      danger:!!(force||!check||running&&!vm),
+      detail:[r.node+' → '+target,plan.params.targetstorage&&'目标存储 · '+storage,...plan.warnings].filter(Boolean).join('\n'),
+      preflight:async()=>{
+        const latest=await api<Preconditions>(path)
+        const capability=plan.params['with-conntrack-state']?await api<MigrationCaps>(capPath):caps.data
+        const fresh=migrationPlan(r,latest,capability,options)
+        if(fresh.errors.length) throw new Error(fresh.errors.join('\n'))
+        const summary=(p:typeof fresh)=>JSON.stringify([p.params,p.mode,[...p.warnings].sort(),[...p.volumes].sort()])
+        if(summary(fresh)!==summary(plan))throw new Error('迁移条件已变化，请返回重新检查。')
+        if(plan.params.targetstorage) {
+          const choices=await api<Store[]>(storePath,'GET',{content:'images'})
+          if(!choices.some(s=>s.storage===storage&&s.active!==0&&acceptsDisks(s.content,fresh.disks)))throw new Error('目标存储已不可用。')
+        }
+      }
+    })
+  }
+  return <div className="stack">
+    <div className="between"><strong>{r.node} → {target}</strong><Button variant="plain" onClick={choose}>更换节点</Button></div>
+    <State loading={busy} error={test.error} retry={test.reload}/>
+    {plan&&!busy&&!test.error&&<>
+      <div className="guest-summary">
+        <strong>{plan.mode}</strong>
+        {plan.volumes.map(vol=><small key={vol}>{vol}</small>)}
+      </div>
+      {plan.chooseStorage&&<>
+        <State error={stores.error} retry={stores.reload}/>
+        <StorageField label="目标存储" value={storage} onChange={setStorage} stores={available} optional="沿用源存储布局"/>
+      </>}
+      {plan.canForce&&<label className="guest-check"><input type="checkbox" checked={force} onChange={e=>setForce(e.target.checked)}/>跳过本地设备检查</label>}
+      {plan.canTrack&&<label className="guest-check"><input type="checkbox" checked={conntrack} onChange={e=>setTrack(e.target.checked)}/>迁移连接跟踪状态</label>}
+      <label className="guest-check"><input type="checkbox" checked={check} onChange={e=>setCheck(e.target.checked)}/>检查目标节点的配置兼容性</label>
+      <div className="guest-checks" aria-live="polite">
+        {plan.errors.map(message=><div key={message} className="danger-text">{message}</div>)}
+        {plan.warnings.map(message=><div key={message}>{message}</div>)}
+      </div>
+      <Button variant="primary" disabled={!!plan.errors.length||!!invalid} onClick={submitPlan}>{plan.mode}</Button>
+    </>}
+  </div>
 }

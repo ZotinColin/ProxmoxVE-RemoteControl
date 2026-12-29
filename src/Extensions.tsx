@@ -4,6 +4,7 @@ import {enc, useApp, useQuery, type Params} from './core'
 import {Button, Field, Row, State} from './ui'
 import {choice, Editor, join, names, note, Records, Selector, text, yesNo, type Input, type Item} from './infra/shared'
 import {Disks, Ceph} from './Disks'
+import {SDNActions, SDNObjects, SDNStatus} from './infra/SDN'
 import {AccessExtras} from './AccessExtras'
 
 export const categories:Record<string,[string,LucideIcon]>={
@@ -86,31 +87,32 @@ function Notifications(){
   </div>
 }
 function SDN(){
-  const {run}=useApp()
   const [type,select]=useState('zones'),[net,setNet]=useState('')
+  const [revision,refresh]=useState(0)
   const vnets=useQuery<Item[]>(type==='subnets'?'/cluster/sdn/vnets':'',{pending:1})
   const vnet=net||vnets.data?.[0]?.vnet
   const subnets=type==='subnets'
-  const labels:Record<string,string>={zones:'区域',vnets:'VNet',subnets:'子网',controllers:'控制器',ipams:'IPAM'}
-  const ids:Record<string,string>={zones:'zone',vnets:'vnet',subnets:'subnet',controllers:'controller',ipams:'ipam'}
+  const labels:Record<string,string>={zones:'区域',controllers:'控制器',status:'运行状态',vnets:'VNet',subnets:'子网',ipams:'IPAM',dns:'DNS'}
   const path='/cluster/sdn/'+(subnets?'vnets/'+enc(vnet)+'/subnets':type)
   return <div className="stack">
     <Selector labels={labels} value={type} onChange={select}/>
-    {subnets&&<><Field label="VNet"><select value={vnet||''} onChange={e=>setNet(e.target.value)}>{vnets.data?.map(i=><option key={i.vnet}>{i.vnet}</option>)}</select></Field>
-      <State {...vnets} empty={!vnets.data?.length} retry={vnets.reload}/></>}
-    {(!subnets||vnet)&&<Collection key={path} path={path} title={labels[type]} id={ids[type]} params={type==='ipams'?undefined:{pending:1}}
-      sub={i=>join(i.type,i.bridge,i.zone,i.alias,i.gateway,i.state)}
-      fields={create=>{
-        const types=(options:string[])=>create?[typed(options)]:[]
-        switch(type){
-          case 'zones':return [...types(['simple','vlan','qinq','vxlan','evpn','faucet']),text('bridge','网桥','vmbr0'),text('nodes','限制节点'),text('mtu','MTU'),text('tag','VLAN 标记'),text('peers','对端'),text('controller','控制器'),text('ipam','IPAM'),choice('dhcp','DHCP',{dnsmasq:'dnsmasq'})]
-          case 'vnets':return [text('zone','区域',undefined,true),text('alias','别名'),text('tag','网络标记'),choice('vlanaware','感知 VLAN',yesNo),choice('isolate-ports','端口隔离',yesNo)]
-          case 'subnets':return [...types(['subnet']),text('gateway','网关'),choice('snat','SNAT',yesNo),text('dhcp-dns-server','DNS 服务器')]
-          case 'controllers':return [...types(['bgp','evpn','isis','faucet']),text('asn','自治系统号'),text('peers','对端'),text('node','节点'),text('loopback','环回地址')]
-          default:return [...types(['pve','phpipam','netbox']),text('url','URL'),text('section','分区'),text('fingerprint','证书指纹'),secret('token','令牌')]
-        }
-      }}/>}
-    <Button onClick={()=>void run({title:'应用 SDN 配置',detail:'集群将应用所有待生效的网络变更，连接可能中断。',method:'PUT',path:'/cluster/sdn',danger:true})}>应用待生效配置</Button>
+    {type==='status'?<SDNStatus/>:type==='zones'||type==='controllers'||type==='dns'?
+      <SDNObjects key={type+revision} kind={type}/>:<>
+      {subnets&&<><Field label="VNet"><select value={vnet||''} onChange={e=>setNet(e.target.value)}>{vnets.data?.map(i=><option key={i.vnet}>{i.vnet}</option>)}</select></Field>
+        <State {...vnets} empty={!vnets.data?.length} retry={vnets.reload}/></>}
+      {(!subnets||vnet)&&<Collection key={path+revision} path={path} title={labels[type]} id={subnets?'subnet':type==='vnets'?'vnet':'ipam'} params={type==='ipams'?undefined:{pending:1}}
+        sub={i=>join(i.type,i.zone,i.alias,i.gateway,i.state)}
+        fields={create=>{
+          const types=(options:string[])=>create?[typed(options)]:[]
+          switch(type){
+            case 'vnets':return [text('zone','区域',undefined,true),text('alias','别名'),text('tag','网络标记'),choice('vlanaware','感知 VLAN',yesNo),choice('isolate-ports','端口隔离',yesNo)]
+            case 'subnets':return [...types(['subnet']),text('gateway','网关'),choice('snat','SNAT',yesNo),text('dhcp-dns-server','DNS 服务器')]
+            default:return [...types(['pve','phpipam','netbox']),text('url','URL'),text('section','分区'),text('fingerprint','证书指纹'),secret('token','令牌')]
+          }
+        }}/>
+      }
+    </>}
+    <SDNActions after={()=>{refresh(n=>n+1);vnets.reload()}}/>
   </div>
 }
 function MetricsServers(){

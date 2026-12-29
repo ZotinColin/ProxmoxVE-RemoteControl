@@ -130,6 +130,27 @@ class PveSessionTest {
         }
     }
 
+    @Test
+    fun networkPreviewKeepsChangesWithoutAffectingBridgeSelectors() {
+        val path = "/nodes/pve/network"
+        val diff = "-old\n+new\n"
+        val result = JSONObject().put("data", JSONArray().put(JSONObject().put("iface", "vmbr0")))
+            .put("changes", diff)
+        repeat(2) { server.enqueue(MockResponse().setBody(result.toString())) }
+        server.enqueue(MockResponse().setBody("""{"data":[]}"""))
+        PveSession(profile).use { session ->
+            val params = JSONObject().put("__includeChanges", 1)
+            val preview = session.request("GET", path, params) as JSONObject
+            assertEquals(diff, preview.getString("changes"))
+            assertEquals("vmbr0", preview.getJSONArray("data").getJSONObject(0).getString("iface"))
+            assertEquals("/api2/json$path", server.takeRequest().path)
+            val bridges = session.request("GET", path, JSONObject().put("type", "any_bridge")) as JSONArray
+            assertEquals("vmbr0", bridges.getJSONObject(0).getString("iface"))
+            assertEquals("/api2/json$path?type=any_bridge", server.takeRequest().path)
+            assertFalse((session.request("GET", path, params) as JSONObject).has("changes"))
+        }
+    }
+
     @Test(timeout = 15_000)
     fun consoleUsesBinarySubprotocolAndCookie() {
         val received = CountDownLatch(1)
