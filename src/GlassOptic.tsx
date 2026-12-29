@@ -25,8 +25,11 @@ export function GlassOptic({bar}:{bar:'top'|'nav'}){
       const context=canvas.getContext('2d')
       if(!context)return
       context.putImageData(new ImageData(data,cols,rows),0,0)
+      const extra=edge==='rail'?0:bleed
+      image.setAttribute('width',String(width))
+      image.setAttribute('height',String(height+extra))
       image.setAttribute('href',canvas.toDataURL())
-      host.style.setProperty('--overscan',(edge==='rail'?0:bleed)+'px')
+      host.style.setProperty('--overscan',extra+'px')
       host.style.setProperty('--refraction','url("#'+id+'")')
     }
     const sizes=new ResizeObserver(measure)
@@ -41,8 +44,8 @@ export function GlassOptic({bar}:{bar:'top'|'nav'}){
   return <i className="glass-optic" aria-hidden="true"><svg width="0" height="0">
     <defs>
       <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-        <feImage ref={map} width="100%" height="100%" preserveAspectRatio="none" result="offsets"/>
-        <feDisplacementMap in="SourceGraphic" in2="offsets" scale={scale} xChannelSelector="R" yChannelSelector="G"/>
+        <feImage ref={map} x="0" y="0" preserveAspectRatio="none" result="offsets"/>
+        <feDisplacementMap colorInterpolationFilters="sRGB" in="SourceGraphic" in2="offsets" scale={scale} xChannelSelector="R" yChannelSelector="G"/>
       </filter>
     </defs>
   </svg></i>

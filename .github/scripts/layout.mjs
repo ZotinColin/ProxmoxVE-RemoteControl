@@ -156,7 +156,8 @@ try {
   const material=await checkGlass(page,capture,close,output)
   const optics=[]
   if(material.transmission<20||material.opaque>1)optics.push('background transmission or solid fallback')
-  if(material.rim<=Math.max(1,material.centre))optics.push('missing edge refraction')
+  if(material.rim<=Math.max(1,material.centre)||material.centre>5)optics.push('refraction should stay near the rim')
+  if(material.scrollEdge<=1)optics.push('header misses nearby scrolling colours')
   if(optics.length)console.log('Layout issue glass',optics)
   report.push({id:'glass',problems:optics})
   await page.locator('.overview .node-link').first().click()

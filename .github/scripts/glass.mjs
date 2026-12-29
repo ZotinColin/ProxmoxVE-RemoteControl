@@ -5,7 +5,13 @@ import {writeFile} from 'node:fs/promises'
 export async function checkGlass(page,capture,close,output){
   const nav=page.locator('.app>nav'),bar=page.locator('.app-bar')
   const panes=page.locator('.glass-optic')
-  const sample=async el=>(await el.screenshot({animations:'disabled'})).toString('base64')
+  async function sample(el){
+    // Give compositor scrolling and SVG image decoding time to reach the screen.
+    await page.evaluate(async()=>{
+      for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
+    })
+    return (await el.screenshot({animations:'disabled'})).toString('base64')
+  }
   async function setSolid(enabled){
     await page.locator('.server-switch').click()
     await page.getByRole('checkbox',{name:'降低透明度'}).setChecked(enabled)
@@ -23,6 +29,8 @@ export async function checkGlass(page,capture,close,output){
   await page.waitForFunction(()=>document.querySelector('.app>nav')?.style.getPropertyValue('--refraction'))
   if(await panes.count()!==2)throw Error('Expected two optical surfaces')
   const top=await scroll(0),bottom=await scroll(4000)
+  await writeFile(output+'/header-before.png',Buffer.from(top,'base64'))
+  await writeFile(output+'/header-after.png',Buffer.from(bottom,'base64'))
   await capture('scrolled',['phone'])
   await scroll(0)
   const a='#0b72c7',b='#ee5a14'
