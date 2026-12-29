@@ -100,6 +100,8 @@ function inspect(){
     inside(pane,bounds(pane.parentElement))
     check(getComputedStyle(pane).pointerEvents==='none','material intercepts taps')
   }
+  const idleLens=document.querySelector('nav:not(.tracking) .glass-thumb')
+  if(idleLens)check(getComputedStyle(idleLens,'::before').content==='none','idle lens still refracts the selected icon')
   for(const el of all('.tabs button,.button,.remote-key,.dock-button span,.guest-progress button,.app>nav button',root)){
     noOverflow(el)
     if(el.matches('.tabs button,.guest-progress button,.app>nav button')){

@@ -64,7 +64,7 @@ Android 模拟器另外以 320 dp 宽度和系统字号 1.25 验证登录、概�
 
 ## GitHub Actions 构建与发布
 
-[Android APK](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/workflows/android.yml) 在推送至 `main` 时自动运行，也可在该分支手动触发。仅更新 README 和 docs 时跳过。构建由 GitHub 托管运行器完成。[工作流](../.github/workflows/android.yml)按分支串行执行。
+[Android APK](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/workflows/android.yml) 在推送至 `main` 时自动运行，也可在该分支手动触发。仅更新 README 和 docs 时跳过。构建由 GitHub 托管运行器完成。[工作流](../.github/workflows/android.yml)按分支串行执行。若在发布前发现候选包存在问题，可在修复提交中加上 `[替换候选]`，让新构建取消同一分支上尚在运行的旧构建。
 
 1. **构建**　按 [version.py](../.github/scripts/version.py) 确定版本。用锁文件安装依赖，执行前端测试、类型检查与打包。用 JDK 17、Gradle 8.13 和 Android SDK 36 运行原生单元测试，构建未签名 APK 并做 ZIP 对齐。测试覆盖 HTTPS、票据、TOTP、表单、令牌请求头和 WebSocket。
 2. **签名**　独立作业用 [sign.sh](../.github/scripts/sign.sh) 签名，检查证书指纹、签名有效性、ZIP 对齐、包名、两个版本字段及内置界面入口。签名产物保留 30 天。仅本步骤接收签名私钥。

@@ -250,16 +250,15 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
     }
     /* Keep the small second field cached, but composite it only during a
        drag. It magnifies the boundary where it passes over a tab. */
-    .app nav .glass-thumb {
-      display:block;visibility:hidden;z-index:1;background:transparent;overflow:hidden;
-    }
-    .app nav.tracking .glass-thumb {visibility:visible}
-    .glass-thumb::before {
-      content:"";position:absolute;inset:0;backdrop-filter:saturate(135%) contrast(108%);
+    /* Some compositors retain the filtered rectangle on visibility:hidden.
+       Create its pixels only for a live gesture, behind the labels. */
+    .app nav.tracking .glass-thumb {display:block;background:transparent;overflow:hidden}
+    .app nav.tracking .glass-thumb::before {
+      content:"";position:absolute;inset:0;backdrop-filter:saturate(130%) contrast(106%);
       filter:var(--thumb-refraction,none);
     }
     /* A directional specular rim rather than a white wash over the face. */
-    .glass-optic::after,.glass-thumb::after {
+    .glass-optic::after,.tracking .glass-thumb::after {
       content:"";position:absolute;inset:0;border-radius:inherit;padding:1.25px;
       transition:--azimuth .36s ease-out;
       background:

@@ -8,7 +8,8 @@ permissions:
   contents: read
 concurrency:
   group: apk-${{ github.ref }}
-  cancel-in-progress: false
+  # Only supersede an unreleased build when explicitly requested in the fix.
+  cancel-in-progress: ${{ contains(github.event.head_commit.message, '[替换候选]') }}
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
