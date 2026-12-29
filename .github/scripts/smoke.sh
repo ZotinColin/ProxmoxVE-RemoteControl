@@ -158,8 +158,13 @@ verify('14-back-to-tabs', ['数据中心', '存储配置', '概览'])
 # Drag the selected segment from Manage to Tasks. A single tap would miss the gesture path.
 visible = [n for n in hierarchy().iter('node') if n.get('package') == package and bounds(n)]
 def nav_point(name):
-    return max((bounds(n) for n in visible if name in label(n)), key=lambda p: p[1])
+    matches = [bounds(n) for n in visible if n.get('class') == 'android.widget.Button'
+               and label(n).strip() == name and n.get('clickable') == 'true']
+    if not matches:
+        raise RuntimeError(f'Missing navigation button {name!r}')
+    return max(matches, key=lambda p: p[1])
 start, end = nav_point('管理'), nav_point('任务')
+print(f'Navigation drag {start} to {end}', flush=True)
 adb('shell', 'input', 'swipe', *map(str, (*start, *end)), '500')
 verify('15-drag', ['任务记录', '集群日志', '集群最近任务'])
 PY

@@ -56,6 +56,9 @@ export function useLens(active:string) {
       })
     }
     function end(e:PointerEvent){
+      // Touch implicitly captures the pressed child. Its lost event bubbles when
+      // capture transfers to the bar, while our drag is still in progress.
+      if(e.type==='lostpointercapture'&&e.target!==bar)return
       if(!bar||!drag||e.pointerId!==drag.id)return
       const {rect}=drag
       const button=target

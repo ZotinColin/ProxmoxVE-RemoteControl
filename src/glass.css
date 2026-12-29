@@ -9,7 +9,7 @@
   --lens:#63697670;--lens-shade:#44454c55;--rim:#ffffff15;--depth:0 7px 26px #0003,0 2px 6px #0002;
 }
 .app nav,.tabs {isolation:isolate;position:relative}
-.app nav,.tabs,dialog,.app-bar {
+.app nav,.tabs,dialog,.app-bar,.viewer-window {
   --material:var(--glass-solid);
   --edge-light:inset 0 1px 1px var(--edge),inset 1px 0 1px var(--edge),inset -1px -1px 1px var(--under);
 }
