@@ -48,13 +48,17 @@ Android 模拟器另外以 320 dp 宽度和系统字号 1.25 验证登录、概�
 
 ### 玻璃材质
 
-顶部工具栏和主导航保留自己的布局空间。[位移图](../src/refraction.ts)按圆角矩形的法线和边缘斜率计算折射，靠近列表的一侧额外采样邻近颜色。[WebView 合成层](../src/GlassOptic.tsx)通过 SVG 位移滤镜处理背景，文字和图标单独绘制。位移图最长边 512 像素，仅在尺寸或形状改变时重新生成。画布只接触计算得到的向量，不读取用户界面、VNC 帧或终端文字。
+顶部工具栏和主导航保留自己的布局空间。[位移图](../src/refraction.ts)按圆角矩形的法线和边缘斜率计算折射，靠近列表的一侧额外采样邻近颜色。[WebView 合成层](../src/GlassOptic.tsx)用 `backdrop-filter` 轻微柔化背景，再用独立的 `filter` 仅对玻璃层应用 SVG 位移。文字和图标单独绘制。位移图最长边 512 像素，仅在尺寸或形状改变时重新生成。画布只接触计算得到的向量，不读取用户界面、VNC 帧或终端文字。
+
+有些 Android WebView 会把背景限制在栏位内部。为保留邻近面板的反光，滚动或页面布局改变后，应用在下一帧检查栏位左、中、右三处相邻的面板背景色。颜色改变时才更新边缘 10 像素内的渐变。此过程只查询面板的 CSS 样式，不截屏或读取文本。
 
 底栏按压时高光跟随触点，释放后选中块归位。弹窗仅让标题与操作区透光，浮窗只处理标题栏。开启「降低透明度」时不创建位移图。系统减少透明度或缺少背景滤镜支持时使用实色。普通模糊可用而 SVG 滤镜不可用时仍保留模糊背景。
 
 实现时参考了 [AndroidLiquidGlass 的底栏交互](https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components/LiquidBottomTabs.kt)、[css-liquid-glass 的背景折射说明](https://github.com/nordify/css-liquid-glass/blob/main/HOW-IT-WORKS.md)和 [Apple 对层级及可读性的说明](https://developer.apple.com/videos/play/wwdc2025/219/)。这里沿用应用内的 React 与 WebView，未引入额外运行库。
 
-[材质验收](../.github/scripts/glass.mjs)在离线演示页分别替换底色、切换透明度、禁用位移、滚动列表和拖动导航。脚本比较截图中相同区域的 RGB 通道差值，结果写入 `layout/glass.json`。通道差值用于发现渲染退化，不能直接换算为材料透光率。
+[材质验收](../.github/scripts/glass.mjs)在离线演示页分别替换底色、切换透明度、禁用位移、滚动列表和拖动导航。脚本从整屏截图中读取相同区域，比较 RGB 通道差值，结果写入 `layout/glass.json`。另用 2 倍和 3 倍像素密度重新渲染，记录在 `glass-2x`、`glass-3x` 子目录中。通道差值用于发现渲染退化，不能直接换算为材料透光率。参见[玻璃和实色的对照图](layout-audit.md)。
+
+Android 使用签名 APK，先在概览截图中核实内存和根分区两条进度条，随后滑到列表下方。脚本从无障碍树确定滚动区的上边界，在系统栏下方比较同一段玻璃边缘的颜色。切换「降低透明度」后，再检查实色与恢复玻璃的实际画面。截图读取工具只安装到云端验收环境。
 
 ## GitHub Actions 构建与发布
 
@@ -64,6 +68,8 @@ Android 模拟器另外以 320 dp 宽度和系统字号 1.25 验证登录、概�
 2. **签名**　独立作业用 [sign.sh](../.github/scripts/sign.sh) 签名，检查证书指纹、签名有效性、ZIP 对齐、包名、两个版本字段及内置界面入口。签名产物保留 30 天。仅本步骤接收签名私钥。
 3. **验证升级**　下载上一正式版，首次发布则单独构建一个低版本号同签名测试包。在 Android 15 模拟器中先安装旧包，再用 `adb install -r` 覆盖安装待发布的包。检查版本号确实上升，启动并通过[无障碍树检查](../.github/scripts/smoke.sh)登录、演示集群、实例和硬件页面，保留截图 7 天。首次测试包仅用于覆盖安装验证，不作为 Release 附件。
 4. **发布**　仅发布作业获得仓库内容写权限。校验上一步所用安装包的 SHA-256，通过仓库自带的 GitHub 令牌创建版本标签及 [Release](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases)，上传 `PVE-Remote.apk`、`SHA256SUMS` 及同提交生成的 `web-comparison.html`。前序作业失败时跳过发布。
+
+模拟器验收失败时，在 `Android-smoke` 附件中查看最后一张有效截图、`last.xml` 的无障碍节点和 `logcat.txt` 的错误记录。脚本在启动应用前就开始采集日志。即使 ADB 中途断开，已有日志仍保留在运行器上，退出时的截图和清理命令也会限时结束。
 
 ### 版本规则
 
