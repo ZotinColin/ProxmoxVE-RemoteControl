@@ -3,7 +3,7 @@ import {PointerController} from './pointer'
 import {holdFeedback} from './hold'
 import type {Channel} from './channel'
 
-type Options={mode:PointerMode,readOnly:boolean,speed:number,showCursor:boolean,split:boolean,lens:boolean,ratio:number,preview:boolean}
+type Options={mode:PointerMode,readOnly:boolean,speed:number,showCursor:boolean,split:boolean,lens:boolean,ratio:number,preview:boolean,floating:boolean}
 export type ViewInfo={width:number,height:number,scale:number,drag:boolean,remote:boolean}
 export function attachSurface(
   surface:HTMLElement,cursor:HTMLElement,socket:Channel,report:(v:ViewInfo)=>void,
@@ -60,12 +60,13 @@ export function attachSurface(
     hideLens()
     options=next
     pointer.configure(next.mode,next.readOnly)
+    pointer.floating(next.floating)
     pointer.speed=next.speed
     resize()
     draw()
   }
-  configure(options)
   pointer.reset(initial)
+  configure(options)
   function resize(){
     if(screen.clientWidth&&screen.clientHeight&&canvas.width&&canvas.height)pointer.resize(frame(),box())
   }

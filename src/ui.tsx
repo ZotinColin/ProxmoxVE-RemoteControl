@@ -1,8 +1,9 @@
 import {t} from './locale'
-import {type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState} from 'react'
+import {type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState} from 'react'
 import {glint,useLens} from './glass'
 import {Check, ChevronDown, ChevronRight, LoaderCircle, RefreshCw, X, type LucideIcon} from 'lucide-react'
 import {bytes, clock, percent, resourcePath, usePreference, useQuery, type Resource} from './core'
+import {visibleTabCount} from './layout'
 export function Button({icon:Icon,variant='soft',children,className='',type='button',...rest}:ButtonHTMLAttributes<HTMLButtonElement>&{
   icon?:LucideIcon,variant?:'primary'|'danger'|'soft'|'plain'
 }) {
@@ -22,26 +23,34 @@ export function Row({icon:Icon,title,sub,end,onClick,danger}:{icon?:LucideIcon,t
 export function Tabs({items,value,onChange}:{items:{value:string,label:string}[],value:string,onChange:(s:string)=>void}) {
   items=items.map(i=>({...i,label:t(i.label)}))
   const [all,expand]=useState(false)
-  const ref=useLens(value+items.length)
-  const [room,resize]=useState(360)
-  useEffect(()=>{
-    const node=ref.current!
-    const observer=new ResizeObserver(entries=>{
-      const width=entries[0].contentRect.width
-      if(width)resize(width/parseFloat(getComputedStyle(node).fontSize)*16)
-    })
+  const [count,resize]=useState(items.length)
+  const current=items.findIndex(i=>i.value===value)
+  const labels=items.map(i=>i.label).join('\n')
+  const ref=useLens(value+'\n'+count+'\n'+labels)
+  const sizes=useRef<HTMLSpanElement>(null)
+  useLayoutEffect(()=>{
+    const node=ref.current!,targets=Array.from(sizes.current!.children)
+    function fit(){
+      if(!node.clientWidth)return
+      const style=getComputedStyle(node)
+      const space=node.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)
+      const widths=targets.map(label=>Math.ceil(label.getBoundingClientRect().width))
+      resize(visibleTabCount(widths,current,space,parseFloat(style.columnGap)))
+    }
+    fit()
+    const observer=new ResizeObserver(fit)
     observer.observe(node)
+    targets.forEach(el=>observer.observe(el))
     return ()=>observer.disconnect()
-  },[])
-  const needed=items.reduce((w,i)=>w+Math.max(54,i.label.length*14+22),0)
-  const compact=items.length>2 && needed>room
-  const visible=compact?items.slice(0,room>=305&&items.length>3?3:2):items
-  const current=items.find(i=>i.value===value)
-  if(compact&&current&&!visible.includes(current))visible[visible.length-1]=current
+  },[current,labels])
+  const compact=count<items.length
+  const visible=items.slice(0,count)
+  if(compact&&current>=count)visible[count-1]=items[current]
   return <>
     <div className="tabs" ref={ref} onPointerDown={glint}>
       {visible.map(i=><button key={i.value} type="button" aria-pressed={value===i.value} onClick={()=>onChange(i.value)}>{i.label}</button>)}
       {compact&&<button type="button" className="expand" aria-label="全部选项" onClick={()=>expand(true)}><ChevronDown size={18}/></button>}
+      <span className="tab-sizes" ref={sizes} aria-hidden="true">{items.map(i=><span key={i.value}>{i.label}</span>)}</span>
     </div>
     {all&&<Sheet title="全部选项" onClose={()=>expand(false)}><Group>
       {items.map(i=><Row key={i.value} title={i.label} end={i.value===value?<Check size={18}/>:null} onClick={()=>{onChange(i.value);expand(false)}}/>)}
@@ -72,6 +81,11 @@ export function Facts({data}:{data:Record<string,any>}) {
 }
 
 type Sample = {time:number,[key:string]:number}
+// Anchor the same fraction of the label and chart, so even a long reading stays between both edges.
+function tooltipAt(x:number){
+  const fraction=Math.max(0,Math.min(100,x/3.2))
+  return {left:fraction+'%',transform:'translateX(-'+fraction+'%)'}
+}
 export function Trend({data,metric='cpu',compare,format=percent}:{data:Sample[],metric?:string,compare?:string,format?:(v:number)=>string}) {
   const id=useId(), [index,select]=useState<number>()
   const points=data.filter(p=>p[metric]!=null&&Number.isFinite(+p[metric]))
@@ -96,7 +110,7 @@ export function Trend({data,metric='cpu',compare,format=percent}:{data:Sample[],
       {index!=null&&<path d={'M'+x(at)+' 0V82'} stroke="currentColor"/>}
       <circle cx={x(at)} cy={y(at)} r="3.2" fill="currentColor"/>
     </svg>
-    {index!=null&&<output style={{left:Math.max(19,Math.min(81,x(at)/3.2))+'%'}}>{time(points[at].time)} · {format(points[at][metric])}{compare?' / '+format(points[at][compare]):''}</output>}
+    {index!=null&&<output style={tooltipAt(x(at))}>{time(points[at].time)} · {format(points[at][metric])}{compare?' / '+format(points[at][compare]):''}</output>}
     <div>{[0,.5,1].map(t=><span key={t}>{time(points[Math.round((points.length-1)*t)].time)}</span>)}</div>
   </div>
   function pick(e:React.PointerEvent<HTMLDivElement>){
@@ -156,7 +170,7 @@ export function Metrics({resource:r}:{resource:Resource}) {
           {fields.map((k,i)=><path key={k} d={trace(k)} fill="none" stroke={colors[i]} strokeDasharray={isStore&&i===1?'5 3':undefined} strokeWidth={i===0?2:1.55} vectorEffect="non-scaling-stroke"/>)}
           {index!=null&&<path d={'M'+x(index)+' 0V96'} stroke="var(--text)"/>}
         </svg>
-        {index!=null&&<output style={{left:Math.max(20,Math.min(80,x(index)/3.2))+'%'}}>{stamp(current.time)}</output>}
+        {index!=null&&<output style={tooltipAt(x(index))}>{stamp(current.time)}</output>}
         <div><span>{stamp(points[0].time)}</span><span>{stamp(points.at(-1)!.time)}</span></div>
       </div>
     </>}

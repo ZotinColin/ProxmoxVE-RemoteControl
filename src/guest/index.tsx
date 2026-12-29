@@ -16,7 +16,6 @@ import {props} from './editorParams'
 import {Tags} from './FormParts'
 import {PathACL} from '../infra/Access'
 import {Replication,HighAvailability} from '../infra/Jobs'
-import './guest.css'
 
 
 const tabs=[
@@ -79,8 +78,10 @@ export function Guest({resource,initial}: {resource:Resource,initial?:string}) {
       {template?<Button disabled={!allowed('Clone')} icon={Copy} variant="primary" onClick={()=>show('clone')}>克隆</Button>:
       <div className="guest-quick">
         <Button icon={Terminal} onClick={()=>open({kind:'console',resource:r})} variant="primary" disabled={!allowed('Console')}>控制台</Button>
-        <Button icon={powerLabels[primary][1]} disabled={!active&&!stopped||!allowed('PowerMgmt')} onClick={()=>act(primary)}>{powerLabels[primary][0]}</Button>
-        <Button icon={ChevronDown} aria-label="更多电源选项" onClick={()=>show('power')} disabled={!active&&!stopped||!allowed('PowerMgmt')}/>
+        <div className="guest-power">
+          <Button icon={powerLabels[primary][1]} disabled={!active&&!stopped||!allowed('PowerMgmt')} onClick={()=>act(primary)}>{powerLabels[primary][0]}</Button>
+          <Button icon={ChevronDown} aria-label="更多电源选项" onClick={()=>show('power')} disabled={!active&&!stopped||!allowed('PowerMgmt')}/>
+        </div>
       </div>}
     </div>
     <State error={current.error} retry={current.reload}/>

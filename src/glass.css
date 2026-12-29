@@ -24,7 +24,7 @@
 .app-bar {
   background:linear-gradient(140deg,var(--gleam),transparent 40%),var(--material);
   border-radius:28px;box-shadow:var(--edge-light),0 1px 3px var(--under);
-  margin:8px -5px 14px;padding:5px 7px 5px 12px;top:calc(6px + env(safe-area-inset-top));
+  margin:8px -5px;padding:5px 7px 5px 12px;
   min-height:62px;
 }
 .app:has(.details) .app-bar {margin-inline:-5px;min-height:58px;padding-inline:5px}
@@ -32,16 +32,16 @@
 .app-bar .add {box-shadow:inset 0 1px 2px #fff6,0 2px 5px var(--under)}
 .app-bar h1:first-child {padding-left:8px;font-size:1.25rem}
 .server-switch {gap:9px}
-.server-switch strong {font-size:1.125rem}
 .app nav {
-  position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:496px;margin:auto;
+  max-width:496px;margin:6px 0 12px;
   padding:6px;gap:2px;border:1px solid var(--rim);border-radius:38px;
   background:linear-gradient(153deg,var(--gleam),transparent 43%),var(--material);
   box-shadow:var(--edge-light),var(--depth);
 }
-.app nav button {min-height:55px;align-content:center;gap:2px;border-radius:30px}
+.app nav button {min-height:55px;align-content:center;gap:2px;border-radius:30px;font-size:.78rem}
 .app nav button span,.app nav button[aria-current] span {height:25px;width:auto;background:transparent}
 .app nav button[aria-current] svg {stroke-width:2.25}
+.app:lang(en) nav button {flex-basis:auto;padding-inline:3px}
 .tabs {background:linear-gradient(170deg,var(--under),transparent),var(--soft);border-radius:22px;padding:4px}
 .tabs button,.tabs button[aria-pressed=true] {border-radius:19px;background:transparent;box-shadow:none}
 .tabs button[aria-pressed=true] {color:var(--text)}
@@ -59,45 +59,67 @@
   content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
   background:radial-gradient(84px 60px at var(--glint-x) var(--glint-y),var(--gleam),transparent);
 }
-dialog {background:var(--material);box-shadow:var(--edge-light),var(--depth)}
+dialog {background:var(--material);box-shadow:var(--edge-light),var(--depth);overflow:hidden}
 dialog::backdrop {background:#0a101a73}
-dialog .sheet-body {background:var(--surface);border-radius:20px 20px 0 0;padding-top:16px}
+dialog .sheet-body {background:var(--surface);padding-top:16px}
+dialog .group,dialog .panel {border-radius:0;box-shadow:none}
 dialog .sheet {padding-bottom:0}
 dialog .sheet-body:last-child {padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 dialog .sheet footer {padding-bottom:calc(14px + env(safe-area-inset-bottom))}
-dialog .button,.login .connect {border-radius:24px}
-dialog header .button {background:var(--lens);box-shadow:var(--edge-light)}
+dialog footer .button,.login .connect {border-radius:24px}
+dialog .sheet>header .button {background:var(--lens);box-shadow:var(--edge-light)}
 body:has(dialog[open]) :is(.app nav,.app-bar) {backdrop-filter:none}
 :root.solid :is(.app nav,.tabs)::before {background:var(--surface)}
 @media(min-width:860px) {
-  .app nav {inset:50% auto auto 18px;transform:translateY(-50%);gap:8px;width:84px}
-  .app nav button {min-height:66px}
+  .app {--nav-width:var(--rail,84px)}
+  .app:lang(en) {--nav-width:max(var(--rail,84px),6rem)}
+  .app nav {position:fixed;inset:50% auto auto 18px;transform:translateY(-50%);gap:clamp(2px,1vh,8px);width:var(--nav-width);margin:0;max-height:calc(100vh - 16px);overflow:auto;scrollbar-width:none}
+  .app nav button {min-height:clamp(44px,20vh,66px)}
+  .app:not(:has(.details)) {padding-left:calc(var(--nav-width) + 42px)}
+  .app:not(:has(.details))>main {margin-left:-16px;padding-left:16px}
 }
 @media(max-width:365px) {
   .app-bar .button.icon {min-width:44px;width:44px}
-  .server-switch small {font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
-.app.full .app-bar {top:0;margin:0 0 6px;border-radius:0;background:var(--surface);box-shadow:none}
+@media(max-height:420px) {
+  .app .app-bar,.app:has(.details) .app-bar {min-height:48px;margin-block:3px;padding-block:0}
+  .app-bar .server-switch small {display:none}
+  .app-bar .logo {width:36px;height:36px}
+  .app>main {padding-block:4px 10px}
+  .app nav {padding-block:3px}
+  .app nav button {min-height:44px}
+}
+@media(max-width:859px) and (max-height:420px){
+  .app nav {margin-block:4px}
+}
 .viewer-window {position:fixed;inset:0;z-index:7;display:flex;flex-direction:column;gap:6px;background:var(--bg);padding:env(safe-area-inset-top) 7px env(safe-area-inset-bottom);overscroll-behavior:contain}
 .viewer-window>header {min-height:50px}
 .viewer-window>header strong {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .viewer-window>.console {flex:1;min-height:0;height:auto}
-.viewer-window.floating {inset:auto;width:min(440px,95vw);height:min(460px,56dvh);min-width:min(330px,92vw);min-height:250px;max-width:100vw;max-height:100dvh;resize:both;overflow:hidden;border-radius:20px;border:1px solid var(--rim);box-shadow:var(--edge-light),0 12px 44px #0004;padding:4px 6px 8px}
-.viewer-window.floating>header strong {cursor:move;touch-action:none;user-select:none;font-size:.85rem}
-.viewer-window.mini {height:58px;min-height:58px;resize:none}
+.viewer-window.floating {
+  inset:auto;width:min(440px,95vw);height:min(460px,56vh);min-width:min(330px,92vw);min-height:min(270px,100vh - 16px);
+  max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);
+  padding:0;gap:0;overflow:hidden;border-radius:18px;border:1px solid var(--rim);
+  box-shadow:var(--edge-light),0 12px 44px #0004;background:var(--glass-solid)
+}
+.viewer-window.floating>header strong {font-size:.875rem}
+@media(pointer:fine) {
+  .viewer-window.floating:not(.mini):is([data-auto-size=false],:not(:has(.vnc-screen))) {resize:both}
+}
+.viewer-window.mini {height:56px;min-height:56px}
 .viewer-window.mini .console {visibility:hidden;pointer-events:none}
 body:has(.viewer-window:not(.floating)) {overflow:hidden}
-.viewer-window header button {flex-shrink:0}
+.viewer-window>header .button {flex-shrink:0}
 .viewer-window .remote-bar {display:flex;align-items:center}
 .guest-note p {padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.app nav button {font-size:.78rem}
-.compare tr th:first-child {min-width:var(--object-width,150px)}
-.activity-dock {position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));max-height:45dvh;left:10px;right:10px;max-width:740px;margin:auto;z-index:2;border:1px solid var(--line);overflow:auto;padding:0 12px 16px;box-shadow:var(--depth);overscroll-behavior:contain}
+.compare tr th:first-child {min-width:min(var(--object-width,150px),50vw);min-width:min(var(--object-width,150px),55cqw)}
+.activity-dock {
+  flex:none;align-self:center;width:100%;max-height:40vh;max-height:min(42dvh,max(50px,100dvh - 280px));
+  margin-block:6px;border:1px solid var(--line);overflow:auto;padding:0 12px 16px;
+  box-shadow:var(--depth);overscroll-behavior:contain;scroll-padding-top:52px
+}
 .activity-dock>.between {position:sticky;top:0;background:var(--surface);z-index:1}
 @media(min-width:860px){
-  .app nav {width:var(--rail,84px)}
-  .app:not(:has(.details)) {padding-left:calc(var(--rail,84px) + 42px)}
-  .activity-dock {bottom:16px;left:calc(var(--rail,84px) + 42px)}
   html[data-columns="1"] .overview {grid-template-columns:minmax(0,1fr)}
   .overview>.stack:nth-child(2) {grid-row:span 2}
   html[data-columns="1"] .overview>.stack:nth-child(2) {grid-row:auto}
@@ -117,4 +139,7 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
 .app nav,.tabs {touch-action:pan-y pinch-zoom}
 @media(min-width:860px) {
   .app nav {touch-action:pan-x pinch-zoom}
+}
+@media(min-width:860px) and (max-height:248px) {
+  .app nav {touch-action:pan-y}
 }

@@ -1,8 +1,9 @@
-import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react'
-import {ArrowLeft,ArrowLeftRight,ChevronDown,GripVertical,Maximize,Maximize2,Minimize,Minimize2,PanelBottomClose,PanelBottomOpen,PictureInPicture2,Power,Scaling} from 'lucide-react'
+import {createContext,useContext,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
+import {ArrowLeft,ArrowLeftRight,ChevronDown,GripVertical,Maximize,Maximize2,Minimize,Minus,PanelBottomClose,PanelBottomOpen,PictureInPicture2,Power,X} from 'lucide-react'
 import {Button} from './ui'
 import {label,usePreference} from './core'
 import {useDisplay} from './console/preview'
+import {windowPosition,windowSize} from './layout'
 import {sessionName,type Viewer} from './consoleModel'
 import type {ConsolePage,Session} from './console/sessions'
 
@@ -10,6 +11,7 @@ type Actions={start:(page:ConsolePage,mode:Viewer)=>void,swap:()=>void,choose:(k
 type Frame={
   header:(subtitle:string,menu:()=>void,power?:()=>void)=>ReactNode,
   mini:boolean,full:boolean,floating:boolean,landscape:boolean,rotate:(enabled:boolean)=>void
+  auto:boolean,follow:(enabled:boolean)=>void
   session:Session,peer?:Session,active:boolean
 }&Actions&ReturnType<typeof useDisplay>
 const FrameContext=createContext<Frame|null>(null)
@@ -24,62 +26,86 @@ export function Floating({children,floating,setFloat,close,sessions,start:open,s
   const [auto,follow]=usePreference('console.autoResize',true)
   const [tucked,tuck]=useState(false)
   const display=useDisplay(box,full,landscape,floating,mini)
-  const [pos,move]=useState({x:12,y:78})
+  const [pos,move]=useState({x:12,y:84})
   const start=useRef({x:0,y:0})
-  useEffect(()=>{
+  function place(next?:typeof pos){
+    const el=box.current!
+    const content=document.querySelector('.app>main:not([hidden])')?.getBoundingClientRect()
+    const size={width:el.offsetWidth,height:el.offsetHeight}
+    const screen={width:innerWidth,height:innerHeight}
+    move(old=>{
+      const p=windowPosition(next??old,size,screen,content)
+      return p.x===old.x&&p.y===old.y?old:p
+    })
+  }
+  useLayoutEffect(()=>{
     if(!floating)shrink(false)
     else {expand(false);rotate(false)}
   },[floating])
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const el=box.current!
+    el.style.width='';el.style.height=''
+    if(!floating)return
+    let frame=0
     function adjust(){
-      if(!floating)return
       const canvas=el.querySelector('.console:not([hidden]) .vnc-surface canvas')
       if(canvas instanceof HTMLCanvasElement&&auto&&!mini&&canvas.width&&canvas.height){
-        const scale=Math.min(1,(innerWidth-32)/canvas.width,Math.max(100,innerHeight-236)/canvas.height)
-        el.style.width=Math.max(Math.min(340,innerWidth-20),canvas.width*scale+14)+'px'
-        el.style.height=Math.max(260,canvas.height*scale+176)+'px'
+        const screen=canvas.closest<HTMLElement>('.screen')!
+        const chrome=el.offsetHeight-screen.offsetHeight
+        const size=windowSize(canvas,chrome,{width:innerWidth,height:innerHeight})
+        el.style.width=size.width+'px'
+        el.style.height=size.height+'px'
       }
-      move(p=>({x:Math.max(0,Math.min(p.x,innerWidth-el.offsetWidth)),y:Math.max(0,Math.min(p.y,innerHeight-el.offsetHeight))}))
+      place()
     }
-    if(!floating||mini||!auto){el.style.width='';el.style.height=''}
-    const observer=new MutationObserver(adjust)
-    if(floating&&auto)observer.observe(el,{subtree:true,childList:true,attributes:true,attributeFilter:['width','height']})
-    window.addEventListener('resize',adjust);adjust()
-    return ()=>{observer.disconnect();window.removeEventListener('resize',adjust)}
-  },[floating,auto,mini,front.key])
+    function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(adjust)}
+    const changes=new MutationObserver(schedule)
+    if(auto&&!mini)changes.observe(el,{subtree:true,attributes:true,attributeFilter:['width','height']})
+    const sizes=new ResizeObserver(schedule)
+    sizes.observe(el)
+    document.querySelectorAll('.app>main,.app>.app-bar').forEach(node=>sizes.observe(node))
+    el.querySelectorAll('.remote-controls').forEach(node=>sizes.observe(node))
+    window.addEventListener('resize',schedule);adjust()
+    return ()=>{cancelAnimationFrame(frame);sizes.disconnect();changes.disconnect();window.removeEventListener('resize',schedule)}
+  },[floating,auto,mini,front.key,front.mode])
   function header(subtitle:string,menu:()=>void,power?:()=>void){
     if(full)return <div className="full-tools">
       <Button icon={tucked?PanelBottomOpen:PanelBottomClose} aria-label={tucked?'展开会话工具':'隐藏会话工具'} onClick={()=>tuck(!tucked)}/>
       <Button icon={Minimize} aria-label="退出全屏" data-exit-full onClick={()=>expand(false)}/>
     </div>
     return <header className="remote-bar">
-      <Button icon={ArrowLeft} variant="plain" aria-label="断开并返回" onClick={close}/>
-      {floating&&<strong className="drag-handle" aria-label="移动浮窗" onPointerDown={e=>{
+      {!floating&&<Button icon={ArrowLeft} variant="plain" aria-label="断开并返回" onClick={close}/>}
+      {floating&&<button type="button" className="drag-handle" aria-label="移动浮窗" onPointerDown={e=>{
         start.current={x:e.clientX-pos.x,y:e.clientY-pos.y}
         e.currentTarget.setPointerCapture(e.pointerId)
       }} onPointerMove={e=>{
         if(!e.currentTarget.hasPointerCapture(e.pointerId))return
-        move({x:Math.max(0,Math.min(innerWidth-box.current!.offsetWidth,e.clientX-start.current.x)),y:Math.max(0,Math.min(innerHeight-56,e.clientY-start.current.y))})
-      }}><GripVertical size={20}/></strong>}
+        place({x:e.clientX-start.current.x,y:e.clientY-start.current.y})
+      }} onKeyDown={e=>{
+        if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
+        e.preventDefault()
+        place({x:pos.x+(e.key==='ArrowLeft'?-24:e.key==='ArrowRight'?24:0),y:pos.y+(e.key==='ArrowUp'?-24:e.key==='ArrowDown'?24:0)})
+      }}><GripVertical size={20}/></button>}
       {mini?<strong>{name}</strong>:<button className="session-title" aria-label={'连接方式 · '+name+' · '+subtitle} onClick={menu}>
         <span><b>{name}</b><small>{subtitle}</small></span><ChevronDown size={16}/>
       </button>}
-      {floating?<>{!mini&&<Button icon={Scaling} aria-label="随远端分辨率调整窗口" aria-pressed={auto} variant={auto?'soft':'plain'} onClick={()=>follow(!auto)}/>}
-        <Button icon={mini?Maximize2:Minimize2} aria-label={mini?'展开':'收起'} variant="plain" onClick={()=>shrink(!mini)}/>
+      {floating?<>
+        <Button icon={mini?Maximize2:Minus} aria-label={mini?'展开':'收起'} variant="plain" onClick={()=>shrink(!mini)}/>
+        <Button icon={Maximize} aria-label="返回全屏会话" variant="plain" onClick={()=>{shrink(false);setFloat(false)}}/>
+        <Button icon={X} aria-label="断开并返回" variant="plain" onClick={close}/>
       </>:<>
         {peer?<Button variant="soft" icon={ArrowLeftRight} aria-label={'切换到 '+sessionName(peer)} onClick={swap}/>:
           power&&<Button variant="plain" icon={Power} aria-label="电源" onClick={power}/>}
         <Button icon={Maximize} variant="plain" aria-label="全屏" onClick={()=>{tuck(!!box.current?.querySelector('.console:not([hidden]) .vnc-screen:not([hidden])'));expand(true)}}/>
+        <Button icon={PictureInPicture2} variant="plain" aria-label="悬浮窗口" onClick={()=>setFloat(true)}/>
       </>}
-      <Button icon={PictureInPicture2} variant="plain" aria-label={floating?'返回全屏会话':'悬浮窗口'} onClick={()=>{shrink(false);setFloat(!floating)}}/>
     </header>
   }
-  return <div ref={box} inert={display.preview} className={'viewer-window'+(floating?' floating':'')+(mini?' mini':'')+(full?' immersive':'')+(full&&tucked?' tucked':'')+(display.preview?' watching':'')} role="region" aria-label={'控制台 · '+name} style={floating?{left:pos.x,top:pos.y}:undefined}>
+  return <div ref={box} inert={display.preview} data-auto-size={auto} className={'viewer-window'+(floating?' floating':'')+(mini?' mini':'')+(full?' immersive':'')+(full&&tucked?' tucked':'')+(display.preview?' watching':'')} role="region" aria-label={'控制台 · '+name} style={floating?{left:pos.x,top:pos.y}:undefined}>
     {sessions.map(session=>{
       const active=session===front
       return <FrameContext.Provider key={session.key} value={{
-        ...display,preview:active&&display.preview,
+        ...display,preview:active&&display.preview,auto,follow,
         header:active&&!display.preview?header:()=>null,mini:mini||!active||display.preview,full,floating,landscape,rotate,
         active,session,peer:active?peer:front,start:open,swap,choose
       }}>{children(session)}</FrameContext.Provider>

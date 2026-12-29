@@ -121,6 +121,8 @@ def verify(stage, expected, target=None):
         visible = [n for n in nodes if bounds(n) and n.get('visible-to-user') != 'false']
         text = re.sub(r'\s+', '', ' '.join(map(label, visible)))
         context = text[:450]
+        if stage in ('09-home', '14-back-to-tabs') and any(label(n).strip() == '前进' for n in visible):
+            raise RuntimeError('Unexpected forward action in the app bar')
         # The markers may leave the viewport after scrolling down to find the button.
         if not scrolled and not all(marker in text for marker in expected):
             continue
@@ -287,6 +289,24 @@ print(f'Navigation drag {start} to {end}', flush=True)
 adb('shell', 'input', 'swipe', *map(str, (*start, *end)), '500')
 # WebView exposes the collapsed node selector by its accessible name.
 verify('15-drag', ['任务记录', '集群日志', '任务节点', '刷新任务'])
+
+# Exercise actual Android font scaling and a narrow WebView, then restore the
+# dimensions used for the coordinate-based HTTPS fixture.
+adb('shell', 'am', 'force-stop', package)
+try:
+    adb('shell', 'wm', 'size', '640x1560')
+    adb('shell', 'settings', 'put', 'system', 'font_scale', '1.25')
+    adb('shell', 'am', 'start', '-W', '-n', package+'/.MainActivity')
+    verify('15a-login', ['账号密码', 'API令牌'], '体验演示集群')
+    verify('15b-compact', ['HomeLab', 'pve-01'], 'OpenWrt')
+    verify('15c-actions', ['OpenWrt', '控制台', '更多电源选项'], '控制台')
+    verify('15d-vnc', ['触控板', '组合键'], '悬浮窗口')
+    verify('15e-floating', ['收起', '返回全屏会话', '触控板'], '收起')
+    verify('15f-mini', ['展开', '返回全屏会话', 'OpenWrt'])
+finally:
+    adb('shell', 'am', 'force-stop', package)
+    adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+    adb('shell', 'wm', 'size', '864x2016')
 
 sys.path.insert(0, '.github/scripts')
 from console_network import run

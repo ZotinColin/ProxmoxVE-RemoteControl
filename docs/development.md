@@ -38,6 +38,12 @@ npm run build
 
 普通浏览器可预览演示集群。网络通信、凭据保存、文件选择和远程控制台需要 Android 原生层。最后一条命令只构建静态界面，产物写入 `app/src/main/assets/www/`，该路径不进入版本控制。
 
+### 布局验收
+
+工作流在静态界面构建后运行 [布局检查](../.github/scripts/layout.mjs)。它通过 Playwright Core 驱动运行器自带的 Chrome，打开本地演示集群，检查 320 像素窄屏、125% 字号、常规竖屏、横屏、平板和键盘弹出后的短视口。检查项包括相邻控件重叠、页面与按钮溢出、浮窗拖动和画面边界，另核对返回路径、双层圆角及中英文布局。截图及 `report.json` 保存在 Actions 的 `layout` 附件中。已有 Chrome、中文字体和静态产物的开发环境可运行 `npm run test:layout` 复查。
+
+Android 模拟器另外以 320 dp 宽度和系统字号 1.25 验证登录、概览、实例操作、桌面和浮窗，随后恢复常规视口进行网络验收。浏览器检查只运行离线演示，真实设备的挖孔与厂商输入法还需单独核验。
+
 ## GitHub Actions 构建与发布
 
 [Android APK](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/workflows/android.yml) 在推送至 `main` 时自动运行，也可在该分支手动触发。仅更新 README 和 docs 时跳过。构建由 GitHub 托管运行器完成。[工作流](../.github/workflows/android.yml)按分支串行执行。

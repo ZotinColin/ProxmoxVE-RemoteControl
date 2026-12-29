@@ -7,7 +7,7 @@ import {locationFor,pageFor} from './routes'
 import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {
-  ArrowLeft, ArrowRight, ChevronDown as Collapse, Archive, Box, Boxes, ChevronDown, ClipboardList, Database, ExternalLink, FileClock,
+  ArrowLeft, ChevronDown as Collapse, Archive, Box, Boxes, ChevronDown, ClipboardList, Database, ExternalLink, FileClock,
   HardDrive, HeartPulse, LayoutDashboard, LogOut, Monitor, Pin, PinOff, Plus, RefreshCw,
   Repeat2, Search, Server, Settings2, ShieldCheck, Users, type LucideIcon
 } from 'lucide-react'
@@ -20,6 +20,7 @@ import {categories} from './categories'
 import './infra/infra.css'
 import './theme.css'
 import './app.css'
+import './guest/guest.css'
 import './glass.css'
 import {access,type Permissions} from './permissions'
 import {glint,useLens} from './glass'
@@ -131,6 +132,8 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const [busy,working]=useState(false),[error,fail]=useState(''),[message,notify]=useState('')
   const [tick,redraw]=useState(0)
   const timer=useRef<number>(0),restore=useRef<number|null>(null)
+  const app=useRef<HTMLDivElement>(null)
+  const activeView=()=>app.current?.querySelector<HTMLElement>(':scope > main:not([hidden])')
   const page=stack.at(-1)?.page
   const target=page&&'resource' in page&&['guest','node','storage'].includes(page.kind)?page.resource:undefined
   const lens=useLens(page?'':tab)
@@ -145,12 +148,17 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   },[tick,language])
   const pinned=target&&pins.includes(target.id)
   function toast(text:string){notify(text);clearTimeout(timer.current);timer.current=window.setTimeout(()=>notify(''),3000)}
-  function go(t:Tab){forward([]);find(false);choose(t);pages([]);restore.current=null;window.scrollTo(0,0)}
+  function go(t:Tab){forward([]);find(false);choose(t);pages([]);restore.current=null;activeView()?.scrollTo(0,0)}
   function browse(k:string,search=false){go('inventory');filter(k);find(search)}
   useEffect(()=>{
     const shortcut=(e:KeyboardEvent)=>{
       if(modal||pending||remote||document.querySelector('dialog[open]')||
         (e.target instanceof HTMLElement&&e.target.matches('input,textarea,select,[contenteditable]')))return
+      if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
+        if(e.key==='ArrowRight'&&future.length){e.preventDefault();redo()}
+        if(e.key==='ArrowLeft'&&page){e.preventDefault();back()}
+        return
+      }
       if(e.key==='/'||e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='f'){
         e.preventDefault();browse('all',true)
         requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('.search-line input')?.focus())
@@ -167,7 +175,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   function open(p:Page,redo=false){
     if(p.kind==='console'){startConsole(p);return}
     if(!redo)forward([])
-    const previousY=restore.current??window.scrollY
+    const previousY=restore.current??activeView()?.scrollTop??0
     restore.current=null
     pages(s=>[...s,{page:p,previousY}]);sheet('')
   }
@@ -207,7 +215,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   }
   function popPage(){leave(false);restore.current=stack.at(-1)?.previousY??0;pages(s=>s.slice(0,-1))}
   useLayoutEffect(()=>{
-    window.scrollTo(0,restore.current??0);restore.current=null
+    activeView()?.scrollTo(0,restore.current??0);restore.current=null
   },[stack.length])
   useEffect(()=>{
     window.appBack=()=>{
@@ -247,14 +255,13 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const ctx={profile,demo,permissions,updateView,open,back,toast,resources:data,refresh:resources.reload,run}
   const rootTitle=destinations.find(([k])=>k===tab)![1]
   return <Context.Provider value={ctx}>
-    <div key={generation} className="app" inert={!!remote&&!floating} style={dock?{paddingBottom:'calc(min(45dvh, '+dock+'px) + 110px)'}:undefined}>
+    <div key={generation} ref={app} className="app" inert={!!remote&&!floating}>
       <header className="app-bar">
-        {future.length>0&&!page&&<Button variant="plain" aria-label="前进" icon={ArrowRight} onClick={redo}/>}
-        {page?<><Button variant="plain" aria-label="返回" icon={ArrowLeft} onClick={back}/>{!!future.length&&<Button variant="plain" aria-label="前进" icon={ArrowRight} onClick={redo}/>}<h1>{t(title(page))}</h1>
+        {page?<><Button variant="plain" aria-label="返回" icon={ArrowLeft} onClick={back}/><h1>{t(title(page))}</h1>
           {page.kind!=='console'&&<Button variant="plain" icon={ClipboardList} aria-label="任务与日志" onClick={()=>sheet('activity')}/>}
           {target&&<Button variant="plain" aria-label={pinned?'取消置顶':'置顶'} icon={pinned?PinOff:Pin} onClick={()=>{pin(pinned?pins.filter(k=>k!==target.id):[...pins,target.id]);toast(pinned?'已取消置顶':'已置顶到概览')}}/>}</>:<>
           {tab==='home'?<button className="server-switch" onClick={()=>sheet('settings')}><Logo/><span>
-            <strong>{profile.name} <ChevronDown size={16}/></strong>
+            <strong><span>{profile.name}</span><ChevronDown size={16}/></strong>
             <small><i className={'dot'+(resources.error?' bad':'')}/>{demo?t('演示集群'):t(resources.error?'更新失败':updated?'已连接':'连接中')}{updated?' · '+clock(updated,true):''}</small>
           </span></button>:<h1>{t(rootTitle)}</h1>}
           {tab==='home'&&<Button variant="plain" icon={Search} aria-label="搜索" onClick={()=>browse('all',true)}/>}
@@ -271,6 +278,10 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
         {tab==='manage'&&<Management key={tick} settings={()=>sheet('settings')} browse={browse}/>}
       </main>
       {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Suspense fallback={<State loading/>}><Details page={p}/></Suspense></main>)}
+      {dock>0&&(tab!=='tasks'||!!page)&&<aside className="panel activity-dock" style={{height:dock}}>
+        <div className="between"><strong>{t('任务与日志')}</strong><Button variant="plain" icon={Collapse} aria-label="收起日志" onClick={()=>hideDock(true)}/></div>
+        <Activity/>
+      </aside>}
       {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{t(name)}</button>)}</nav>}
     </div>
     {remote&&<Floating floating={floating} setFloat={setFloat} close={requestClose} sessions={sessions}
@@ -278,10 +289,6 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
       choose={(key,mode)=>connect(list=>selectMode(list,key,mode))}>
       {item=><Details page={item.page}/>}
     </Floating>}
-    {dock>0&&(tab!=='tasks'||!!page)&&<aside className="panel activity-dock" style={{height:dock}}>
-      <div className="between"><strong>{t('任务与日志')}</strong><Button variant="plain" icon={Collapse} aria-label="收起日志" onClick={()=>hideDock(true)}/></div>
-      <Activity/>
-    </aside>}
     {!remote&&<ServerVersion reload={()=>{remount(v=>v+1);resources.reload();rights.reload()}}/>}
     {leaving&&<Sheet title="断开控制台连接？" onClose={()=>leave(false)} footer={<><Button onClick={()=>leave(false)}>继续使用</Button><Button variant="danger" onClick={closeRemote}>断开连接</Button></>}>
       <p>{remote&&sessionName(remote)}<br/>终端中的前台进程可能随连接结束。</p>

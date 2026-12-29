@@ -20,6 +20,7 @@ export class PointerController {
   private start?:Start
   private pair?:Pair
   private tap?:{time:number,at:Point}
+  private beforeFloat?:{mode:Display,scale:number,anchor:Point}
   private scroll=0
   private transmit:(bytes:Uint8Array)=>void
   private changed:()=>void
@@ -43,6 +44,22 @@ export class PointerController {
       if(this.mode==='pad')this.reveal()
       this.changed()
     }
+  }
+  floating(active:boolean){
+    if(active===!!this.beforeFloat)return
+    this.cancel()
+    if(active){
+      this.beforeFloat={mode:this.display,scale:this.view.scale,anchor:toGuest(center(this.box),this.view)}
+      this.reset('fit')
+      return
+    }
+    const saved=this.beforeFloat!
+    this.beforeFloat=undefined
+    if(saved.mode!=='custom'){this.reset(saved.mode);return}
+    this.display=saved.mode
+    this.view=align(this.frame,this.box,saved.scale,saved.anchor)
+    if(this.mode==='pad')this.reveal()
+    this.changed()
   }
   reset(mode:Exclude<Display,'custom'>){
     this.display=mode

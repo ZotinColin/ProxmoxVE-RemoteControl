@@ -50,7 +50,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,m
   const [held,mark]=useState<Modifiers>({}),mods=useRef<Modifiers>({})
   const previous=useRef({time:0,key:''})
   const pending=useRef(0)
-  const settings={mode,readOnly:readonly,showCursor:visible,speed,lens,ratio,preview,split:split&&!floating&&!full&&!info.remote}
+  const settings={mode,readOnly:readonly,showCursor:visible,speed,lens,ratio,preview,floating,split:split&&!floating&&!full&&!info.remote}
   const send:SendKey=(sym,code,down)=>client.current?.sendKey(sym,code,down)
   function release(all=true){
     const next={...mods.current}
@@ -119,7 +119,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,m
   }
   function reset(mode:keyof typeof modes){
     // A request to resize this guest must never carry over to another connection.
-    if(mode!=='remote')setZoom(mode)
+    if(mode!=='remote'&&!floating)setZoom(mode)
     surface.current?.pointer.reset(mode)
   }
   function dragDivider(e:PointerEvent<HTMLButtonElement>){
@@ -259,7 +259,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,m
           <DockButton icon={Command} label="组合键" pressed={keysActive} disabled={!!remaining} onClick={()=>openPanel('keys')}/>
         </>}
         <DockButton icon={readonly||mode==='pan'?Hand:mode==='pad'?Touchpad:MousePointer2}
-          label={readonly?'平移':inputs[mode]} title={'操作方式 · '+(readonly?'仅查看':inputs[mode])} onClick={()=>openPanel('pointer')}/>
+          label={readonly||mode==='pan'?'平移':mode==='touch'?'触摸':'触控板'} title={'操作方式 · '+(readonly?'仅查看':inputs[mode])} onClick={()=>openPanel('pointer')}/>
         <DockButton icon={Scan} label={info.scale+'%'} title={'画面缩放 · '+info.scale+'%'} onClick={()=>openPanel('zoom')}/>
         {!readonly&&<DockButton icon={Clipboard} label="文本" title="文本与剪贴板" disabled={!!remaining} onClick={()=>openPanel('clipboard')}/>}
         <DockButton icon={SlidersHorizontal} label="设置" title="会话设置" onClick={()=>openPanel('settings')}/>

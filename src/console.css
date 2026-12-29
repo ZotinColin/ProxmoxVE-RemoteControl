@@ -6,8 +6,16 @@
 .viewer-window {gap:4px;padding-inline:6px}
 .viewer-window>header {min-height:54px}
 .viewer-window>header .button.icon {width:46px}
-.viewer-window.floating>header .button.icon {width:42px}
-.viewer-window.floating>header .drag-handle {flex:none;width:32px;display:grid;place-items:center;height:44px;color:var(--muted)}
+.viewer-window.floating>header {padding-inline:2px;gap:1px;min-height:54px}
+.viewer-window.floating>header .button.icon {width:44px;min-height:44px}
+.viewer-window.floating>header .drag-handle {flex:none;width:38px;display:grid;place-items:center;min-height:44px;color:var(--muted);touch-action:none;user-select:none;cursor:move}
+.viewer-window.floating .screen,.viewer-window.floating .remote-output {border-radius:0}
+.viewer-window.floating .remote-controls {padding:0;gap:0}
+.viewer-window.floating .console-dock {background:transparent;border:0;border-radius:0;box-shadow:none}
+.viewer-window.floating .dock-button {border-radius:10px}
+.viewer-window.floating .key-row {padding:4px 5px;background:var(--soft)}
+.viewer-window.floating .remote-key {border-radius:7px}
+.viewer-window.floating .practice-caption {padding-block:2px}
 .session-title {display:flex;flex:1;min-width:0;align-items:center;gap:6px;text-align:left}
 .session-title span {display:flex;flex-direction:column;min-width:0}
 .session-title b,.session-title small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -36,7 +44,7 @@ html.android-pip #root>:not(.viewer-window) {display:none}
 html.android-pip #root:not(:has(.viewer-window))::after {content:'会话已结束';position:fixed;inset:0;display:grid;place-items:center;color:#e3e7ef;background:#101419}
 .console .state {flex:1;min-height:0;overflow:auto}
 .console .screen[data-hold]::after {content:attr(data-hold);position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;background:#141b24ed;color:white;box-shadow:0 2px 8px #0005;border:1px solid #ffffff40;font-size:.875rem;border-radius:24px;padding:7px 14px;pointer-events:none;white-space:nowrap}
-.remote-controls {display:flex;flex-direction:column;gap:4px;flex:none;min-width:0;padding:0 0 4px}
+.remote-controls {display:flex;flex-direction:column;gap:4px;flex:none;min-width:0;padding:0 0 4px;container-type:inline-size}
 .remote-controls.raised {order:-1;flex-direction:column-reverse;padding:4px 0 0}
 .console-dock {display:flex;padding:3px;border:1px solid var(--rim);background:var(--glass-solid);box-shadow:var(--edge-light);border-radius:22px;gap:2px}
 .dock-button {min-height:50px;flex:1 1 0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-size:.72rem;font-weight:550;line-height:1.3;white-space:nowrap;border-radius:18px}
@@ -49,15 +57,15 @@ html.android-pip #root:not(:has(.viewer-window))::after {content:'会话已结�
 .key-row .remote-key {flex:1 0 auto}
 .remote-key[aria-pressed=true] {background:var(--tint);color:var(--accent);outline:1px solid var(--accent);outline-offset:-2px}
 .remote-key.held {box-shadow:inset 0 -4px var(--accent)}
-.key-layout .actions .button {padding-inline:6px;white-space:nowrap;flex:1}
+.key-layout .actions .button {padding-inline:6px;flex:1 0 auto}
 .key-layout .actions {gap:5px}
 .key-layout .key-grid .remote-key[aria-pressed=true] {box-shadow:inset 0 -3px var(--accent)}
-.key-layout .remote-key {overflow:hidden}
+.key-layout .remote-key {white-space:normal}
 .remote-key:active,.quick-chords button:active,.dock-button:active {background-color:var(--tint);opacity:1}
-.key-grid,.quick-chords {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.key-grid.functions {grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
-.quick-chords {grid-template-columns:repeat(auto-fit,minmax(142px,1fr))}
-.quick-chords button {font-size:.8125rem}
+.key-grid,.quick-chords {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(3.75rem,25% - 4px)),1fr));gap:5px}
+.key-grid.functions {grid-template-columns:repeat(auto-fit,minmax(max(44px,3.5rem),1fr))}
+.quick-chords {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+.quick-chords button {font-size:.8125rem;white-space:normal}
 dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 .session-switch {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 .session-switch input[type=checkbox] {appearance:none;flex:none;width:48px;height:29px;background:var(--grid);margin:0;border-radius:18px;box-shadow:inset 0 1px 3px #0002;padding:3px;transition:background-color .16s}
@@ -81,8 +89,11 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 .vnc-cursor {position:absolute;left:0;top:0;color:#121417;filter:drop-shadow(0 1px 2px #0008);pointer-events:none}
 .vnc-cursor svg {fill:white;stroke-width:1.6;transform:translate(-4px,-4px)}
 .vnc-cursor.dragging svg {fill:#ff914d}
-@media(max-width:400px){
+@container (width < 26rem) {
   .viewer-window.immersive .dock-button span {display:none}
+}
+@container (width < 18rem) {
+  .dock-button span {display:none}
 }
 @media(max-width:370px){
   .viewer-window>header .button.icon {width:42px}
@@ -100,17 +111,25 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
   .practice-caption {display:none}
   .viewer-window.immersive .full-tools .button {width:42px;min-height:40px}
 }
+@media(max-height:480px) and (max-width:640px) {
+  .dock-button {flex-direction:column;gap:1px;font-size:.7rem}
+}
 @media(max-height:330px){
-  .viewer-window:not(.mini)>header {display:none}
-  .viewer-window:not(.mini):has(>.console:not([hidden]) .console-dock) {padding-inline:0}
+  .viewer-window:not(.floating):has(.session-ime:focus)>header {display:none}
+  .viewer-window:not(.floating):has(>.console:not([hidden]) .console-dock) {padding-inline:0}
   .console,.remote-controls {gap:2px}
   .remote-controls:not(:has(.dock-button[aria-pressed=true])) .key-row {display:none}
 }
 @media(max-height:230px) {
   .console-dock .dock-button span {display:none}
-  .remote-controls:has(.key-row) {flex-direction:row}
-  .remote-controls:has(.key-row) .console-dock {max-width:45%;flex:1}
-  .remote-controls:has(.key-row) .key-row {max-width:55%}
+  .viewer-window.floating>header {min-height:44px}
+  .viewer-window.floating .key-row {padding-block:1px}
+  .viewer-window.floating .session-title small {display:none}
+}
+@media(max-height:230px) and (min-width:680px) {
+  .viewer-window:not(.floating) .remote-controls:has(.key-row) {flex-direction:row}
+  .viewer-window:not(.floating) .remote-controls:has(.key-row) .console-dock {flex:1}
+  .viewer-window:not(.floating) .remote-controls:has(.key-row) .key-row {max-width:48%}
 }
 @media(min-width:780px) and (min-height:480px) {
   .viewer-window:not(.floating) .console-dock {align-self:center;max-width:720px;width:100%}
@@ -134,9 +153,9 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 .pointer-lens i {width:13px;height:13px;border-radius:50%;border:2px solid #ff7831;box-shadow:0 0 0 1px #1119,0 0 0 3px #fffc;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
 .vnc-screen:has(.pointer-lens:not([hidden])) .touch-zone>span {opacity:0}
 .shortcut-strip {scroll-snap-type:x proximity}
-.shortcut-strip .remote-key {flex:0 0 clamp(36px,calc((100% - 28px)/8),56px);padding-inline:1px;min-width:36px;scroll-snap-align:start}
+.shortcut-strip .remote-key {flex:0 0 clamp(36px,calc((100% - 28px)/8),56px);padding-inline:1px;min-width:max-content;scroll-snap-align:start}
 .shortcut-strip .remote-key[aria-label=Shift] {font-size:.75rem}
-@media(max-width:380px){
+@container (width < 375px){
   .shortcut-strip {gap:2px}
-  .shortcut-strip .remote-key {flex-basis:calc((100% - 14px)/8);font-size:.8rem}
+  .shortcut-strip .remote-key {flex-basis:max(36px,calc((100% - 14px)/8));font-size:.8rem}
 }

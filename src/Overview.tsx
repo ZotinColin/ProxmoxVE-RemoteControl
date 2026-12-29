@@ -26,7 +26,8 @@ function Summary({node,choose}:{node:Resource,choose:()=>void}){
 }
 function Gauge({name,current,max}:{name:string,current:number,max:number}){
   const n=current/max
-  return <div><div className="between"><small>{name}</small><b>{percent(n)}</b></div><div className="meter"><span style={{width:(!Number.isFinite(n)?0:Math.min(100,n*100))+'%'}}/></div><small>{bytes(current)} / {bytes(max)}</small></div>
+  return <div><div className="between"><small>{name}</small><b>{percent(n)}</b></div><div className="meter"><span style={{width:(!Number.isFinite(n)?0:Math.min(100,n*100))+'%'}}/></div>
+    <small><span className="capacity">{bytes(current)}</span> / <span className="capacity">{bytes(max)}</span></small></div>
 }
 function ResourceList({items,pins}:{items:Resource[],pins:string[]}){
   const {open}=useApp()
@@ -156,7 +157,7 @@ export function Inventory({kind,change,pins,focus}:{kind:string,change:(k:string
     <div className="search-line"><div><Search size={19}/><input aria-label="搜索资源" autoFocus={focus} type="search" value={query} onChange={e=>search(e.target.value)} placeholder={t('名称、ID、节点或标签')}/></div>
       <Button icon={SlidersHorizontal} aria-label="筛选" variant={node||state||sort!=='id'?'primary':'soft'} onClick={()=>show(true)}/></div>
     <Tabs items={Object.entries({all:'全部',...resourceKinds}).map(([value,label])=>({value,label}))} value={kind} onChange={change}/>
-    <div className="between"><select aria-label="资源视图" className="tree-mode" value={mode} onChange={e=>{group(e.target.value);restrict('')}}>
+    <div className="between inventory-bar"><select aria-label="资源视图" className="tree-mode" value={mode} onChange={e=>{group(e.target.value);restrict('')}}>
       {Object.entries({'':'列表',node:'按节点',type:'按类型',pool:'按资源池',tags:'按标签'}).map(([v,name])=><option key={v} value={v}>{t(name)}</option>)}</select>
       <small>{scope||cluster.data?.find(x=>x.type==='cluster')?.name} · {list.length} 项</small>
       {(query||node||state||scope)&&<Button icon={X} aria-label="清除筛选" variant="plain" onClick={clear}/>}

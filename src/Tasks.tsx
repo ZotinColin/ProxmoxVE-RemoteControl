@@ -42,6 +42,16 @@ export function Activity(){
   return <div className="stack"><Tabs value={tab} onChange={select} items={[{value:'tasks',label:'任务记录'},{value:'log',label:'集群日志'}]}/>
     {tab==='tasks'?<TaskList/>:<ClusterLog/>}</div>
 }
+function TaskMeta({task,short}:{task:any,short:boolean}){
+  const start=task.starttime*1000,end=task.endtime*1000
+  const node=task.node||taskNode(task.upid)
+  if(short)return <>{node} · {clock(start)}</>
+  const sameDay=task.endtime&&new Date(start).toDateString()===new Date(end).toDateString()
+  return <span className="task-meta">
+    <span>{node}{task.user&&' · '+task.user}</span>
+    <span>{timestamp(task.starttime)}{task.endtime?' – '+(sameDay?clock(end,true):timestamp(task.endtime)):''}</span>
+  </span>
+}
 export function TaskList({short=false,host='',vmid}:{short?:boolean,host?:string,vmid?:number}){
   const {resources,open}=useApp()
   const [filters,edit]=useState({...empty,vmid:vmid?String(vmid):''}),[show,toggle]=useState(false)
@@ -66,7 +76,7 @@ export function TaskList({short=false,host='',vmid}:{short?:boolean,host?:string
       <Tabs items={[{value:'all',label:'全部'},{value:'active',label:'进行中'},{value:'ok',label:'成功'},{value:'fail',label:'异常'}]} value={state} onChange={filter}/>
     </>}
     {!!tasks.length&&<Group>{tasks.map(t=><Row key={t.upid} icon={!t.endtime?Clock3:t.status==='OK'?CircleCheck:CircleX}
-      title={(translate(names[t.type]||t.type||'任务'))+(t.id?' · '+t.id:'')} sub={[t.node||taskNode(t.upid),short?clock(t.starttime*1000):timestamp(t.starttime),!short&&t.endtime&&timestamp(t.endtime),!short&&t.user].filter(Boolean).join(' · ')}
+      title={(translate(names[t.type]||t.type||'任务'))+(t.id?' · '+t.id:'')} sub={<TaskMeta task={t} short={short}/>}
       end={<Status value={!t.endtime?'running':t.status==='OK'?'OK':String(t.status).startsWith('WARNINGS')?'warning':'ERROR'}/>}
       onClick={()=>open({kind:'task',node:t.node||taskNode(t.upid),upid:t.upid})}/> )}</Group>}
     <State loading={!query.data&&query.loading} error={query.error} empty={!tasks.length} retry={query.reload}/>

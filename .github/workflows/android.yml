@@ -38,6 +38,19 @@ jobs:
           npm test
           npm run build
           python3 docs/audit/build.py
+      - name: 检查手机横竖屏、大字号、平板及浮窗布局
+        run: |
+          if [[ -z "$(fc-list :lang=zh family)" ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          npm run test:layout
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layout
+          path: dist/layout
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: comparison
