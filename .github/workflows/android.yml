@@ -8,18 +8,31 @@ permissions:
   contents: read
 concurrency:
   group: apk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
-  apk:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      code: ${{ steps.release.outputs.code }}
+      previous: ${{ steps.release.outputs.previous }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: release
+        name: 计算下一个正式版本
+        run: python3 .github/scripts/version.py
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - name: 检查并构建界面
+        env:
+          VITE_APP_VERSION: ${{ steps.release.outputs.version }}
         run: |
           npm ci --no-audit --no-fund
           npm test
@@ -29,62 +42,98 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: 准备 Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
-      - name: 运行原生测试并签名
+      - name: 原生测试与无签名构建
         env:
-          STORE_BASE64: ${{ secrets.PVE_KEYSTORE_BASE64 }}
-          PVE_SIGN_PASSWORD: ${{ secrets.PVE_SIGN_PASSWORD }}
-          PVE_SIGN_ALIAS: ${{ secrets.PVE_SIGN_ALIAS }}
-          PVE_SIGN_STORE: ${{ runner.temp }}/release.p12
+          PVE_VERSION: ${{ steps.release.outputs.version }}
+          PVE_VERSION_CODE: ${{ steps.release.outputs.code }}
+          PREVIOUS: ${{ steps.release.outputs.previous }}
         run: |
-          set -euo pipefail
-          trap 'rm -f "$PVE_SIGN_STORE"' EXIT
-          if [[ -n "$STORE_BASE64" ]]; then
-            printf '%s' "$STORE_BASE64" | base64 --decode > "$PVE_SIGN_STORE"
-            test -n "$PVE_SIGN_PASSWORD" && test -n "$PVE_SIGN_ALIAS" || exit 1
-          else
-            echo "本次使用一次性签名，跨构建安装需卸载旧版。" >> "$GITHUB_STEP_SUMMARY"
-            export PVE_SIGN_PASSWORD="$(openssl rand -hex 28)"
-            echo "::add-mask::$PVE_SIGN_PASSWORD"
-            export PVE_SIGN_ALIAS=preview
-            keytool -genkeypair -storetype PKCS12 -keystore "$PVE_SIGN_STORE" -alias "$PVE_SIGN_ALIAS" -storepass:env PVE_SIGN_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=PVE Remote Preview'
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          align="$ANDROID_HOME/build-tools/36.0.0/zipalign"
+          if [[ -z "$PREVIOUS" ]]; then
+            PVE_VERSION=0.1.0-test PVE_VERSION_CODE=1000 ./gradlew --no-daemon :app:assembleRelease
+            "$align" -P 16 -f 4 "$apk" baseline.apk
           fi
-          unset STORE_BASE64
           ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease
-          mkdir output
-          cp app/build/outputs/apk/release/app-release.apk output/PVE-Remote.apk
-          cd output
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs PVE-Remote.apk
-          unzip -tq PVE-Remote.apk assets/www/index.html
-          sha256sum PVE-Remote.apk | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          "$align" -P 16 -f 4 "$apk" unsigned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: |
+            unsigned.apk
+            baseline.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;36.0.0"
+      - name: 固定密钥签名并核验证书、包名和版本
+        env:
+          PVE_SIGNING_KEY: ${{ secrets.PVE_SIGNING_KEY }}
+          CODE: ${{ needs.build.outputs.code }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: bash .github/scripts/sign.sh
       - uses: actions/upload-artifact@v4
         with:
           name: PVE-Remote-Android
           path: output/
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: needs.build.outputs.previous == ''
+        with:
+          name: first-upgrade-test
+          path: upgrade-test.apk
+          if-no-files-found: error
+          retention-days: 1
 
   smoke:
-    needs: apk
+    needs: [build, sign]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: PVE-Remote-Android
           path: output
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.previous == ''
+        with:
+          name: first-upgrade-test
+      - name: 下载先前的正式版
+        if: needs.build.outputs.previous != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.build.outputs.previous }}
+        run: gh release download "$PREVIOUS" -p PVE-Remote.apk -O upgrade-test.apk
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
       - name: 允许模拟器使用 KVM
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-      - name: 验证安装与演示集群
+      - name: 验证覆盖安装与演示集群
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          CODE: ${{ needs.build.outputs.code }}
         with:
           api-level: 35
           arch: x86_64
@@ -97,3 +146,34 @@ jobs:
           name: Android-smoke
           path: /tmp/pve-smoke/
           retention-days: 7
+
+  publish:
+    needs: [build, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PVE-Remote-Android
+          path: output
+      - name: 发布 APK 和 SHA-256 校验清单
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          CODE: ${{ needs.build.outputs.code }}
+        working-directory: output
+        run: |
+          sha256sum -c SHA256SUMS
+          cat > notes.md <<END
+          **Android 8.0+** · WebView 105+ · versionCode $CODE
+
+          下载 **PVE-Remote.apk** 安装。正式版可直接覆盖升级。
+          如已安装使用临时签名的早期预览版，请先记录连接信息，卸载预览版会清除本地数据。
+
+          SHA-256 \`$(cut -d' ' -f1 SHA256SUMS)\`
+          END
+          gh release create "v$VERSION" PVE-Remote.apk SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "PVE Remote $VERSION" --notes-file notes.md --generate-notes

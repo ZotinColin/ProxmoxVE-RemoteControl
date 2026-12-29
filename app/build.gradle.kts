@@ -11,18 +11,8 @@ android {
         applicationId = "com.zotincolin.pveremote"
         minSdk = 26
         targetSdk = 36
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "0.1.0"
-    }
-
-    System.getenv("PVE_SIGN_STORE")?.let { path ->
-        val releaseKey = signingConfigs.create("release") {
-            storeFile = file(path)
-            storePassword = System.getenv("PVE_SIGN_PASSWORD")
-            keyAlias = System.getenv("PVE_SIGN_ALIAS")
-            keyPassword = storePassword
-        }
-        buildTypes.getByName("release").signingConfig = releaseKey
+        versionCode = System.getenv("PVE_VERSION_CODE")?.toInt() ?: 1001
+        versionName = System.getenv("PVE_VERSION") ?: "0.1.1"
     }
 
     compileOptions {

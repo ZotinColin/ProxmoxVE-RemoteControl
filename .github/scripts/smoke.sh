@@ -34,7 +34,16 @@ adb shell settings put system user_rotation 0
 adb shell settings put system font_scale 1.0
 adb shell wm size 864x2016
 adb shell wm density 320
+# Never uninstall or allow a downgrade. The first run uses a lower-code fixture.
+adb install upgrade-test.apk
+installed_code() {
+  adb shell dumpsys package "$package" | sed -n 's/^ *versionCode=\([0-9]*\).*/\1/p' | head -1
+}
+old_code=$(installed_code)
+[[ "$old_code" =~ ^[0-9]+$ && "$old_code" -lt "$CODE" ]]
 adb install -r "$apk"
+[[ "$(installed_code)" == "$CODE" ]]
+echo "Upgrade OK · $old_code -> $CODE"
 adb shell am start -W -n "$package/.MainActivity"
 
 python3 - "$out" "$package" <<'PY'

@@ -79,7 +79,7 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
       {!demo&&<Row icon={ExternalLink} title="在浏览器打开 PVE" onClick={()=>native('openWeb').catch(e=>toast(e.message))}/>}
       <Row title="连接与外观" icon={Settings2} onClick={settings}/>
     </Group>
-    <small className="version">PVE Remote · 0.1.0</small>
+    <small className="version">PVE Remote · {import.meta.env.VITE_APP_VERSION || '0.1.1'}</small>
   </div>
 }
 

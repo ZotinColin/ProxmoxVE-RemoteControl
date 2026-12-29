@@ -12,3 +12,7 @@ local.properties
 *.aab
 .env*
 .DS_Store
+*.p12
+*.pk8
+*.key
+*-key.pem
