@@ -208,7 +208,17 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     window.scrollTo(0,restore.current??0);restore.current=null
   },[stack.length])
   useEffect(()=>{
-    window.appBack=()=>{if(closeSheet())return true;if(remote&&!floating)requestClose();else if(page)back();else if(tab!=='home')go('home');else return false;return true}
+    window.appBack=()=>{
+      if(closeSheet())return true
+      const exitFull=document.querySelector<HTMLButtonElement>('[data-exit-full]')
+      if(exitFull)exitFull.click()
+      else if(remote&&!floating)requestClose()
+      else if(page)back()
+      else if(tab!=='home')go('home')
+      else if(remote)requestClose()
+      else return false
+      return true
+    }
   })
   const [check,verify]=useState(''),[remaining,countdown]=useState(0)
   useEffect(()=>{
@@ -261,7 +271,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
       {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Suspense fallback={<State loading/>}><Details page={p}/></Suspense></main>)}
       {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{t(name)}</button>)}</nav>}
     </div>
-    {remote&&<Floating floating={floating} setFloat={setFloat} close={requestClose} name={title(remote)}><Details page={remote}/></Floating>}
+    {remote&&<Floating floating={floating} setFloat={setFloat} close={requestClose} name={label(remote.resource)}><Details page={remote}/></Floating>}
     {dock>0&&(tab!=='tasks'||!!page)&&<aside className="panel activity-dock" style={{height:dock}}>
       <div className="between"><strong>{t('任务与日志')}</strong><Button variant="plain" icon={Collapse} aria-label="收起日志" onClick={()=>hideDock(true)}/></div>
       <Activity/>

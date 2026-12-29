@@ -6,11 +6,15 @@ declare module '@novnc/novnc' {
     dragViewport:boolean
     clipViewport:boolean
     background:string
+    focusOnClick:boolean
+    qualityLevel:number
+    compressionLevel:number
     viewOnly:boolean
     clipboardPasteFrom(text:string):void
     sendCtrlAltDel():void
     sendKey(sym:number,code?:string,down?:boolean):void
     disconnect():void
-    focus():void
+    focus(options?:FocusOptions):void
+    blur():void
   }
 }

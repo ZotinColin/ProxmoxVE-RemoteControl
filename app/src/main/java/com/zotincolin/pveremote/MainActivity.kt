@@ -2,6 +2,7 @@ package com.zotincolin.pveremote
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -161,6 +163,7 @@ class MainActivity : ComponentActivity() {
             openWeb = { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
             print = ::printText,
             setTheme = ::setPalette,
+            consoleDisplay = ::setConsoleDisplay,
             pickFile = { callback ->
                 check(upload == null) { "正在选择文件" }
                 picker.launch(arrayOf("*/*"))
@@ -187,6 +190,18 @@ class MainActivity : ComponentActivity() {
             }
         }
         web.loadUrl(ENTRY)
+    }
+
+    private fun setConsoleDisplay(full: Boolean, landscape: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, root)
+        controller.systemBarsBehavior = if (full) {
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+        if (full) controller.hide(WindowInsetsCompat.Type.systemBars())
+        else controller.show(WindowInsetsCompat.Type.systemBars())
+        val orientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (requestedOrientation != orientation) requestedOrientation = orientation
     }
 
     private fun setPalette(dark: Boolean) {

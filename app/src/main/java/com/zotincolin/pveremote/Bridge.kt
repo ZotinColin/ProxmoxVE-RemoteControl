@@ -1,5 +1,6 @@
 package com.zotincolin.pveremote
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -21,6 +22,7 @@ internal class Bridge(
     private val openWeb: (String) -> Unit,
     private val print: (String, String) -> Unit,
     private val setTheme: (Boolean) -> Unit,
+    private val consoleDisplay: (Boolean, Boolean) -> Unit,
     private val pickFile: ((Uri?) -> Unit) -> Unit,
     private val createFile: (String, String, (Uri?) -> Unit) -> Unit,
     private val securityKey: (okhttp3.HttpUrl, JSONObject, (JSONObject?) -> Unit) -> Unit,
@@ -28,6 +30,7 @@ internal class Bridge(
 ) : Closeable {
     private val vault = Vault(context)
     private val resolver = context.contentResolver
+    private val clipboard = context.getSystemService(ClipboardManager::class.java)
     private val auth = Executors.newSingleThreadScheduledExecutor()
     private var renewal: ScheduledFuture<*>? = null
     private val failures = AtomicInteger()
@@ -243,6 +246,16 @@ internal class Bridge(
                 "cancelUpload" -> respond(id) { uploads.remove(message.getString("uploadId"))?.cancel(); true }
                 "wsOpen", "wsSend", "wsClose" -> respond(id) { sockets.handle(session(), message) }
                 "theme" -> respond(id) { setTheme(message.getBoolean("dark")) }
+                "consoleDisplay" -> respond(id) {
+                    consoleDisplay(message.getBoolean("full"), message.getBoolean("landscape"))
+                }
+                "pasteText" -> respond(id) {
+                    val clip = clipboard?.primaryClip
+                    val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                    require(!text.isNullOrEmpty()) { "剪贴板中没有文本" }
+                    require(text.length <= 65536) { "文本较长，请分段粘贴" }
+                    text
+                }
                 "docs" -> respond(id) { openWeb(session().profile.url.newBuilder().encodedPath("/pve-docs/index.html").build().toString()) }
                 "openWeb" -> respond(id) { openWeb(session().profile.url.toString()) }
                 "openExternal" -> respond(id) {

@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.5][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.6][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -137,19 +137,19 @@
 | --- | --- | --- | --- |
 | C99 | [使用代理返回的密码并兼容旧票据][vpass] | 已覆盖 | [QEMU 控制台][console]优先用 `proxy.password`，缺省回退 `proxy.ticket`，WebSocket 参数另传票据。 |
 | C100 | [在未运行实例的控制台内启动并重新加载][vstart] | 已覆盖 | 停机时可在控制台启动，轮询运行状态后重连。 [实现](../../src/Console.tsx) |
-| C101 | [收起及移动 noVNC 控制条][deb] | 已覆盖 | 可收起按键栏，或移至画面顶部。 [实现](../../src/Console.tsx) |
-| C102 | [用本地缩放适应窗口或恢复原尺寸][vbase] | 已覆盖 | [缩放按钮][console]切换适应屏幕和原始大小。 |
-| C103 | [裁剪到窗口并单独控制拖动画面][deb] | 已覆盖 | 裁剪模式下独立切换画面拖动。 [实现](../../src/Console.tsx) |
-| C104 | [请求远端桌面跟随窗口调整分辨率][settings] | 已覆盖 | 远程缩放模式请求调整桌面，取决于服务端支持。 [实现](../../src/Console.tsx) |
+| C101 | [收起及移动 noVNC 控制条][deb] | 已覆盖 | 工具栏可置顶，按键栏可收起。 [实现](../../src/console/Desktop.tsx) |
+| C102 | [用本地缩放适应窗口或恢复原尺寸][vbase] | 已覆盖 | 支持双指捏合、缩放滑块、适应屏幕及原始尺寸。 [实现](../../src/console/Desktop.tsx) |
+| C103 | [裁剪到窗口并单独控制拖动画面][deb] | 已覆盖 | 移动画面模式只平移视口。另有直接触摸、触控板、滚轮、双击拖动与拖动锁定。 [实现](../../src/console/Desktop.tsx) |
+| C104 | [请求远端桌面跟随窗口调整分辨率][settings] | 已覆盖 | 可请求远端分辨率跟随手机窗口，依赖服务器支持。 [实现](../../src/console/Desktop.tsx) |
 | C105 | [按远端帧缓冲变化自动调整弹窗尺寸][vbase] | 已覆盖 | 应用内浮窗可跟随远端帧缓冲尺寸变化，限制在设备可用范围。 [实现](../../src/Floating.tsx) |
-| C106 | [全屏切换并调整缩放][fullscreen] | 已覆盖 | 支持应用内全屏切换与缩放。 [实现](../../src/Console.tsx) |
-| C107 | [切换本地光标][cursor] | 已覆盖 | 可切换本地指针显示。 [实现](../../src/Console.tsx) |
-| C108 | [只读查看并禁用输入][deb] | 已覆盖 | 仅查看模式禁用远端输入。 [实现](../../src/Console.tsx) |
-| C109 | [显示触摸键盘并向远端输入][deb] | 已覆盖 | 触摸键盘可直接发送字符及退格。 [实现](../../src/Console.tsx) |
-| C110 | [发送 Tab、Esc 与 Ctrl+Alt+Del][deb] | 已覆盖 | [快捷键区][console]提供三种按键并附加方向键、退格与回车。 |
-| C111 | [锁定 Ctrl、Alt、Windows 修饰键并组合后续输入][deb] | 已覆盖 | 可锁定修饰键，组合后续按键。 [实现](../../src/Console.tsx) |
-| C112 | [向客户机发送剪贴板文本][clipboard] | 已覆盖 | 剪贴板启用时可发送文本。 [实现](../../src/Console.tsx) |
-| C113 | [在剪贴板面板接收远端文本][clipboard] | 已覆盖 | 可在面板查阅远端传回的文本。 [实现](../../src/Console.tsx) |
+| C106 | [全屏切换并调整缩放][fullscreen] | 已覆盖 | 支持沉浸全屏、手动横屏及系统返回退出全屏。 [实现](../../src/console/Desktop.tsx) |
+| C107 | [切换本地光标][cursor] | 已覆盖 | 触控板显示本地指针，直接触摸可切换本地指针。 [实现](../../src/console/Desktop.tsx) |
+| C108 | [只读查看并禁用输入][deb] | 已覆盖 | 仅查看禁用键鼠输入，仍可平移缩放。 [实现](../../src/console/Desktop.tsx) |
+| C109 | [显示触摸键盘并向远端输入][deb] | 已覆盖 | 支持输入法、重复按键和带换行确认的分批文本输入。 [实现](../../src/console/Desktop.tsx) |
+| C110 | [发送 Tab、Esc 与 Ctrl+Alt+Del][deb] | 已覆盖 | 提供常用组合键、导航键、编辑键、F1 至 F12。 [实现](../../src/console/Desktop.tsx) |
+| C111 | [锁定 Ctrl、Alt、Windows 修饰键并组合后续输入][deb] | 已覆盖 | 单击修饰下一次输入，双击锁定，切后台或收起时释放。 [实现](../../src/console/Desktop.tsx) |
+| C112 | [向客户机发送剪贴板文本][clipboard] | 已覆盖 | 可预览文本，再按需写入支持剪贴板的客户机。 [实现](../../src/console/Desktop.tsx) |
+| C113 | [在剪贴板面板接收远端文本][clipboard] | 已覆盖 | 可查看远端剪贴板并手动复制至手机。 [实现](../../src/console/Desktop.tsx) |
 | C114 | [在 PVE 命令面板启动、关机或强制停止 VM 和 CT][commands] | 已覆盖 | 电源菜单按状态提供启动、关机和强制停止。 [实现](../../src/Console.tsx) |
 | C115 | [在会话内强制重置、暂停或恢复 QEMU][vbase] | 已覆盖 | QEMU 电源菜单提供重置、暂停与恢复。 [实现](../../src/Console.tsx) |
 | C116 | [手动重载 noVNC][commands] | 已覆盖 | 可手动重建当前图形连接。 [实现](../../src/Console.tsx) |

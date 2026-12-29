@@ -60,4 +60,4 @@ OpenID 与 WebAuthn 的兼容性还需在采用相应认证配置的真实节点
 
 ## 云端界面验收
 
-GitHub Actions 在 Android 模拟器上从上一版覆盖安装，使用只读演示集群检查登录、概览、实例配置、控制台悬浮与收起、返回原页、存储和 SAN 入口、返回管理页与跨标签拖动。每步保留截图供排查。测试定义见 [smoke.sh](../.github/scripts/smoke.sh)。资源受限的工作机可直接交由 Actions 运行界面构建与验收。
+GitHub Actions 在 Android 模拟器上从上一版覆盖安装，使用只读演示集群检查登录、概览、实例配置、离线 RFB 桌面左键、长按右键、组合键、缩放、控制台悬浮与收起、返回原页、存储和 SAN 入口、返回管理页与跨标签拖动。每步保留截图供排查。测试定义见 [smoke.sh](../.github/scripts/smoke.sh)。资源受限的工作机可直接交由 Actions 运行界面构建与验收。
