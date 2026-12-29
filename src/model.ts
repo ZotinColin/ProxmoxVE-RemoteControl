@@ -29,10 +29,11 @@ export function bytes(n?:number) {
   return +(n/1024**unit).toFixed(1)+' '+['B','KiB','MiB','GiB','TiB','PiB'][unit]
 }
 export const percent = (ratio?:number) => ratio==null || !Number.isFinite(+ratio) ? '—' : +(ratio*100).toFixed(1)+'%'
-export function duration(seconds?:number) {
+export function duration(seconds?:number,compact=false) {
   if (seconds==null || !Number.isFinite(+seconds) || seconds<0) return '—'
-  const d=Math.floor(seconds/86400), h=Math.floor(seconds/3600)%24, m=Math.floor(seconds/60)%60
-  return d ? d+' 天 '+h+' 小时' : h ? h+' 小时 '+m+' 分' : m ? m+' 分 '+Math.floor(seconds%60)+' 秒' : Math.floor(seconds)+' 秒'
+  const d=Math.floor(seconds/86400), h=Math.floor(seconds/3600)%24, m=Math.floor(seconds/60)%60, s=Math.floor(seconds%60)
+  const [day,hour,minute,second]=compact?['d','h','m','s']:[' 天',' 小时',' 分',' 秒']
+  return d ? d+day+' '+h+hour : h ? h+hour+' '+m+minute : m ? m+minute+' '+s+second : s+second
 }
 export const timestamp = (unix?:number) => unix ? new Date(+unix*1000).toLocaleString('zh-CN',{hour12:false}) : '—'
 export const clock = (time:number, seconds=false) => new Date(time).toLocaleTimeString('zh-CN',{hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:seconds?'2-digit':undefined})

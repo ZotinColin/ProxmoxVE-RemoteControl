@@ -14,6 +14,7 @@ test('the glass field keeps its centre neutral and bends opposing rims symmetric
   assert.ok(left>6&&right< -6)
   assert.ok(Math.abs(left+right)<.3)
   assert.ok(sample(map,160,13)[1]<sample(map,160,1)[1])
+  assert.ok(sample(map,40,1)[0]>1&&sample(map,279,1)[0]< -1)
 })
 test('only the content-facing bevel reaches into the adjacent scroll area',()=>{
   const top=lensMap(320,56,28,'bottom'),bottom=lensMap(320,56,28,'top')

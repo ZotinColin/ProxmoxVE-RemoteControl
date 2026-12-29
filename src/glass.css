@@ -159,6 +159,7 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
       background:
         radial-gradient(ellipse 290px 146px at calc(50% + 194px) 164px,var(--amber),transparent 86%),
         radial-gradient(ellipse 420px 195px at calc(50% - 194px) 208px,var(--mist),transparent 86%),var(--bg);
+      background-repeat:no-repeat;
     }
     :root:not(.solid) .login .tabs {
       background:var(--glass);backdrop-filter:blur(10px) saturate(140%);box-shadow:var(--edge-light),var(--depth);

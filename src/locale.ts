@@ -30,13 +30,14 @@ const english:Record<string,string>={
   当前密码:'Current password',新密码:'New password',重复新密码:'Confirm password',安全:'Security',备注设置:'Notes',
   概览列数:'Dashboard columns',计入概览的存储:'Included storage',实例备注:'Guest notes',自动:'Automatic',空时收起:'Collapse when empty',
   始终展开:'Expand',默认收起:'Collapse',双击备注开始编辑:'Double-tap notes to edit',收起:'Collapse',展开:'Expand',
-  'CPU 使用率':'CPU usage',根分区:'Root volume',过去一小时:'Last hour',模板:'Template',创建时间:'Created',版本:'Version',更新索引:'Refresh index',
+  'CPU 使用率':'CPU usage',根分区:'Root volume',过去一小时:'Last hour',运行:'Up',节点离线:'Node offline',模板:'Template',创建时间:'Created',版本:'Version',更新索引:'Refresh index',
   打印:'Print',复制:'Copy',网络唤醒:'Wake on LAN',系统升级:'Upgrade',软件源:'Repositories',存储区域网络:'Storage area network',
   搜索管理:'Search settings',创建共享卷:'Shared LVM',节点信息:'Node details',服务管理:'Services',存储内容:'Contents',
   备份与恢复:'Backup and restore',连接设置:'Connection',创建容器:'Create CT',创建虚拟机:'Create VM',恢复备份:'Restore',
 }
+export const isEnglish=()=>localStorage.getItem('login-language')==='"en"'
 export const t=(label:string)=>{
-  if(typeof label!=='string'||localStorage.getItem('login-language')!=='"en"')return label
+  if(typeof label!=='string'||!isEnglish())return label
   const suffix=label.endsWith(' *')?' *':''
   const key=suffix?label.slice(0,-2):label
   return Object.hasOwn(english,key)?english[key]+suffix:label

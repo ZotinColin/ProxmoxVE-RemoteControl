@@ -13,6 +13,7 @@ test('resource paths and request parameter presence',()=>{
 })
 test('zero and missing metrics stay distinct',()=>{
   assert.deepEqual([bytes(0),bytes(1024**3),percent(0),percent(.257),duration(65),bytes(undefined)],['0 B','1 GiB','0%','25.7%','1 分 5 秒','—'])
+  assert.equal(duration(1630011,true),'18d 20h')
 })
 test('terminal length is UTF-8 bytes',()=>assert.equal(terminalFrame('主机\r'),'0:7:主机\r'))
 test('demo is read only and has metrics for each host',async()=>{

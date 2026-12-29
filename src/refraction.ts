@@ -30,8 +30,14 @@ export function lensMap(width:number,height:number,radius:number,edge:Edge){
     const bend=bevel*.75*Math.tan(Math.asin(slope)-Math.asin(slope/1.48))
     const highlight=Math.max(0,toward*normalY)*slope
     const shift=normalY*(highlight*highlight*(bleed-3+bend)-bend)
-    data[at]=127.5-normalX*bend*255/scale
-    data[at+1]=127.5+shift*255/scale
+    // A shallow pull along the long axis keeps straight reflections curved
+    // near the caps as well as along the short edge.
+    const tilt=.48*bend
+    const horizontal=width>height
+    const u=-normalX*bend-(horizontal?tilt*Math.abs(normalY)*x/(width/2):0)
+    const v=shift-(horizontal?0:tilt*Math.abs(normalX)*y/(height/2))
+    data[at]=127.5+u*255/scale
+    data[at+1]=127.5+v*255/scale
   }
   return {cols,rows,data}
 }

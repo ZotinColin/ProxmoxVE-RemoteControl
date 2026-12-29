@@ -1,5 +1,5 @@
 import {DashboardStorage} from './Preferences'
-import {t} from './locale'
+import {isEnglish,t} from './locale'
 import {score,groupNames,tagsOf} from './inventory'
 import {useState,useRef} from 'react'
 import {Ellipsis,Folder,Network,Table2,List, Box, Check, ChevronDown, ChevronRight, HardDrive, Monitor, MonitorDot, Pin, Search, Server, SlidersHorizontal, X, type LucideIcon} from 'lucide-react'
@@ -19,8 +19,8 @@ function Summary({node,choose}:{node:Resource,choose:()=>void}){
       <button className="node-link" onClick={()=>open({kind:'node',resource:node})}><Status value={node.status}/><ChevronRight size={16}/></button>
     </div>
     <div className="load-copy"><div><small>{t('CPU 使用率')}</small><strong>{percent(node.cpu)}</strong></div>
-      <div><small>{t('过去一小时')}</small><small>{isOn(node)&&node.uptime?'运行 '+duration(node.uptime):''}</small></div></div>
-    {history.data&&!history.error?<Trend data={history.data}/>:<div className="chart-error">{isOn(node)?<State {...history} retry={history.reload}/>:<small>节点离线</small>}</div>}
+      <div><small>{t('过去一小时')}</small><small>{isOn(node)&&node.uptime?t('运行')+' '+duration(node.uptime,isEnglish()):''}</small></div></div>
+    {history.data&&!history.error?<Trend data={history.data}/>:<div className="chart-error">{isOn(node)?<State {...history} retry={history.reload}/>:<small>{t('节点离线')}</small>}</div>}
     <div className="gauge-pair"><Gauge name={t('内存')} current={node.mem} max={node.maxmem}/><Gauge name={t('根分区')} current={node.disk} max={node.maxdisk}/></div>
   </section>
 }

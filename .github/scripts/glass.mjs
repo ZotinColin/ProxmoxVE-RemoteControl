@@ -10,7 +10,11 @@ export async function checkGlass(page,capture,close,output){
     await page.evaluate(async()=>{
       for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
     })
-    return (await el.screenshot({animations:'disabled'})).toString('base64')
+    // Element screenshots clip out the very pixels the bevel samples. Render
+    // the viewport first, then read the two bars from the completed frame.
+    const box=await el.boundingBox()
+    const png=await page.screenshot({animations:'disabled',scale:'css'})
+    return {box,png:png.toString('base64')}
   }
   async function setSolid(enabled){
     await page.locator('.server-switch').click()
@@ -29,8 +33,6 @@ export async function checkGlass(page,capture,close,output){
   await page.waitForFunction(()=>document.querySelector('.app>nav')?.style.getPropertyValue('--refraction'))
   if(await panes.count()!==2)throw Error('Expected two optical surfaces')
   const top=await scroll(0),bottom=await scroll(4000)
-  await writeFile(output+'/header-before.png',Buffer.from(top,'base64'))
-  await writeFile(output+'/header-after.png',Buffer.from(bottom,'base64'))
   await capture('scrolled',['phone'])
   await scroll(0)
   const a='#0b72c7',b='#ee5a14'
@@ -43,8 +45,6 @@ export async function checkGlass(page,capture,close,output){
   })
   const plain=await sample(nav)
   await nav.evaluate((el,value)=>el.style.setProperty('--refraction',value),filter)
-  await writeFile(output+'/refracted.png',Buffer.from(lens,'base64'))
-  await writeFile(output+'/diffuse.png',Buffer.from(plain,'base64'))
   await color('')
   await setSolid(true)
   if(await panes.count())throw Error('Lower transparency still generated optical maps')
@@ -64,17 +64,19 @@ export async function checkGlass(page,capture,close,output){
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForSelector('.app>nav:not(.tracking) button:first-child[aria-current]')
 
-  const metrics=await page.evaluate(async frames=>{
-    async function decode(url){
+  const {metrics,panels}=await page.evaluate(async frames=>{
+    const panels={}
+    async function decode({png,box,name}){
       const img=new Image()
-      img.src='data:image/png;base64,'+url
+      img.src='data:image/png;base64,'+png
       await img.decode()
       const canvas=document.createElement('canvas')
-      canvas.width=img.width
-      canvas.height=img.height
+      canvas.width=box.width
+      canvas.height=box.height
       const ctx=canvas.getContext('2d')
-      ctx.drawImage(img,0,0)
-      return ctx.getImageData(0,0,img.width,img.height)
+      ctx.drawImage(img,-Math.round(box.x),-Math.round(box.y))
+      if(name)panels[name]=canvas.toDataURL().split(',')[1]
+      return ctx.getImageData(0,0,canvas.width,canvas.height)
     }
     // Ignore rounded corners outside the glass. Measure the RGB response
     // of the middle and the bevel independently, in 8-bit channel levels.
@@ -94,12 +96,17 @@ export async function checkGlass(page,capture,close,output){
     }
     const [light,warm,solidA,solidB,lens,plain,top,bottom]=await Promise.all(frames.map(decode))
     const centre=(y,h)=>y>h*.35&&y<h*.65
-    return {
+    const metrics={
       transmission:diff(light,warm,centre),opaque:diff(solidA,solidB,centre),
       rim:diff(lens,plain,(y,h)=>y>2&&y<12||y<h-2&&y>h-12),
       centre:diff(lens,plain,centre),scrollEdge:diff(top,bottom,(y,h)=>y>h-8)
     }
-  },[light,warm,solidA,solidB,lens,plain,top,bottom])
+    return {metrics,panels}
+  },[light,warm,solidA,solidB,{...lens,name:'refracted'},{...plain,name:'diffuse'},
+    {...top,name:'header-before'},{...bottom,name:'header-after'}])
+  for(const [name,png] of Object.entries(panels)){
+    await writeFile(output+'/'+name+'.png',Buffer.from(png,'base64'))
+  }
   console.log('Glass probe',JSON.stringify(metrics))
   await writeFile(output+'/glass.json',JSON.stringify(metrics,null,2))
   return metrics
