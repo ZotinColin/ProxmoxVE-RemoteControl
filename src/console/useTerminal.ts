@@ -13,7 +13,7 @@ export const palettes={
   light:{name:'浅色',colors:{background:'#f6f8fb',foreground:'#172130',cursor:'#af3a07',black:'#1e2730',green:'#146537',blue:'#1859af',red:'#bf2020',yellow:'#956000',cyan:'#04696e'}}
 }
 export type TerminalProps={
-  base:string,node:boolean,cmd?:string,opts?:string,serial?:SerialPort,reconnect:()=>void,locate:()=>void,finding:boolean
+  base:string,node:boolean,cmd?:string,opts?:string,serial?:SerialPort,reconnect:()=>void,locate:()=>void,finding:boolean,menuOpen:boolean
   previous:string,remember:(text:string)=>void
 }
 type Options={
@@ -23,7 +23,7 @@ type Options={
 export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|null>,options:Options){
   const {base,cmd,opts,serial,locate,node}=props
   const {demo,profile}=useApp()
-  const {mini,floating}=useFrame()
+  const {mini}=useFrame()
   const {font,palette,blink,wide}=options
   const term=useRef<Terminal|null>(null)
   const callbacks=useRef(options)
@@ -39,9 +39,6 @@ export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|
     t.options={...font,cursorBlink:blink&&!mini,theme:palettes[palette].colors,disableStdin:!ready||mini}
     fit.current()
   },[font,palette,wide,blink,mini,ready])
-  useEffect(()=>{
-    if(ready&&!mini&&!floating&&!document.querySelector('dialog[open]'))term.current?.focus()
-  },[ready,mini,floating])
   useEffect(()=>{
     const screen=target.current!
     const socket=new Channel()

@@ -62,6 +62,8 @@ async def desktop(ws, mark, connections):
                     mark('concurrent')
         elif data[0] == 4 and data[1] == 1 and data[4:] == b'\x00\x00\xff\x1b':
             mark("rfb-esc")
+        elif data[0] == 4 and data[1] == 1 and data[4:] == b'\0\0\0x':
+            mark("rfb-external-key")
         elif data[0] == 6:
             length, = struct.unpack('>I', data[4:8])
             if length == len(data[8:]) and data[8:] == b'wire-clipboard':
@@ -93,6 +95,8 @@ async def terminal(ws, mark, connections):
             if value == b'\r':
                 mark("term-enter")
                 await ws.send_bytes(b'\r\n/home/wire\r\nlab$ ')
+            if value == b'y':
+                mark("term-external-key")
             if value.startswith(b'\x1b[M ') and len(value) == 6:
                 mark("term-mouse")
                 await ws.send_bytes('\x1b[?1000l已收到终端点击\r\nlab$ '.encode())

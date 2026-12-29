@@ -158,7 +158,11 @@ def preview(stage):
             break
     else:
         raise RuntimeError(f'{stage} did not pin the console task')
-    time.sleep(1)
+    # The task changes to pinned before the launcher's first frame is drawn.
+    # Wait for the emulator's software compositor to finish that animation.
+    time.sleep(5)
+    if b'mode=pinned' not in adb('shell', 'dumpsys', 'activity', 'activities').lower():
+        raise RuntimeError(f'{stage} closed before the Android transition finished')
     (out / (stage+'-pinned.png')).write_bytes(adb('exec-out', 'screencap', '-p'))
     print(f'{stage}-pinned OK · Android PiP', flush=True)
     adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN',
@@ -230,7 +234,13 @@ tap(search_fields[0])
 time.sleep(1)
 adb('shell', 'input', 'text', 'uptime')
 adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
-verify('07ka-match', ['1/1', '区分大小写', 'loadaverage'], '关闭')
+verify('07ka-match', ['1/1', '区分大小写', 'loadaverage'], '选择匹配行')
+verify('07ka1-anchor', ['复制选区', '送到编辑器', '点末行可多选'], 'loadaverage')
+verify('07ka2-range', ['再点可重选'], '复制选区')
+verify('07ka3-copy', ['已复制选区'], '送到编辑器')
+verify('07ka4-insert', ['发送文本', 'uptime', 'loadaverage'], '发送文本')
+verify('07ka5-review', ['核对发送内容', '确认发送', '末尾不加回车'], '返回编辑')
+verify('07ka6-cancel', ['输入并回车'], '关闭')
 if pip:
     verify('07kb-preview', ['终端设置'], '连接方式')
     preview('07kc-terminal')

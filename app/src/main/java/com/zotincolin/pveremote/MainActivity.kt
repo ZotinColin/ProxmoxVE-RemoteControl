@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -229,9 +230,16 @@ class MainActivity : ComponentActivity() {
     private fun enterConsolePreview(ratio: Double): Boolean {
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
         val width = (ratio.coerceIn(0.45, 2.35) * 1000).toInt()
-        val params = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(width, 1000)).build()
-        return enterPictureInPictureMode(params)
+        val params = PictureInPictureParams.Builder().setAspectRatio(Rational(width, 1000))
+        val source = Rect()
+        if (web.getGlobalVisibleRect(source)) {
+            // Match the local fit view. Exclude black bars before Android scales it down.
+            val fittedWidth = minOf(source.width(), source.height() * width / 1000)
+            val fittedHeight = minOf(source.height(), source.width() * 1000 / width)
+            source.inset((source.width() - fittedWidth) / 2, (source.height() - fittedHeight) / 2)
+            params.setSourceRectHint(source)
+        }
+        return enterPictureInPictureMode(params.build())
     }
 
     private fun setConsoleDisplay(full: Boolean, landscape: Boolean, awake: Boolean): Boolean {

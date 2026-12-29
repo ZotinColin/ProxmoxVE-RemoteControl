@@ -20,6 +20,7 @@ export function useDisplay(box:RefObject<HTMLElement|null>,full:boolean,landscap
     }
   },[])
   async function watch(){
+    if(!box.current?.querySelector('.console:not([hidden]) .console-dock'))throw Error('连接成功后才能打开画中画')
     const canvas=box.current?.querySelector<HTMLCanvasElement>('.console:not([hidden]) .vnc-surface canvas')
     const ratio=canvas?.width&&canvas.height?canvas.width/canvas.height:16/9
     show(true)

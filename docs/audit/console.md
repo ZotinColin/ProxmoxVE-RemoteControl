@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.10][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.11][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -145,7 +145,7 @@
 | C106 | [全屏切换并调整缩放][fullscreen] | 已覆盖 | 支持沉浸全屏、手动横屏及系统返回退出全屏。切换时保留原通道，可选择前台保持亮屏。 [实现](../../src/Floating.tsx) |
 | C107 | [切换本地光标][cursor] | 已覆盖 | 触控板显示本地指针，可启用移动放大镜。直接触摸可切换本地指针。 [实现](../../src/console/Desktop.tsx) |
 | C108 | [只读查看并禁用输入][deb] | 已覆盖 | 仅查看禁用键鼠输入，仍可平移缩放。 [实现](../../src/console/Desktop.tsx) |
-| C109 | [显示触摸键盘并向远端输入][deb] | 已覆盖 | 支持输入法、重复按键和带换行确认的分批文本输入。 [实现](../../src/console/Desktop.tsx) |
+| C109 | [显示触摸键盘并向远端输入][deb] | 已覆盖 | 支持输入法、重复按键和带换行确认的分批文本输入。关闭面板后恢复前台会话的物理键盘焦点。 [实现](../../src/console/Desktop.tsx) |
 | C110 | [发送 Tab、Esc 与 Ctrl+Alt+Del][deb] | 已覆盖 | 提供常用组合键、导航键、编辑键、F1 至 F12。桌面键盘及终端可分别[自定快捷键栏](../../src/console/KeyLayout.tsx)。 [实现](../../src/console/Desktop.tsx) |
 | C111 | [锁定 Ctrl、Alt、Windows 修饰键并组合后续输入][deb] | 已覆盖 | 单击修饰下一次输入，双击锁定，切后台或收起时释放。 [实现](../../src/console/Desktop.tsx) |
 | C112 | [向客户机发送剪贴板文本][clipboard] | 已覆盖 | 可预览文本，再按需写入支持剪贴板的客户机。中文等字符的传输取决于扩展剪贴板协商。 [实现](../../src/console/Desktop.tsx) |
@@ -159,9 +159,9 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| C118 | [终端认证、收发 UTF-8 字符并保持连接][xterm] | 已覆盖 | [连接](../../src/console/useTerminal.ts)识别分段 OK，按[字节长度][model]发送输入，保留二进制鼠标报告，每 30 秒保活。支持横滑光标、快捷键、[临时草稿及发送预览](../../src/console/Composer.tsx)、搜索和回看。 |
+| C118 | [终端认证、收发 UTF-8 字符并保持连接][xterm] | 已覆盖 | [连接](../../src/console/useTerminal.ts)识别分段 OK，按[字节长度][model]发送输入，保留二进制鼠标报告，每 30 秒保活。支持横滑光标、快捷键、[临时草稿及发送预览](../../src/console/Composer.tsx)、[搜索回看和按行复制](../../src/console/Output.tsx)。 |
 | C119 | [尺寸变化后调整终端行列并通知远端][xterm] | 已覆盖 | [终端](../../src/console/useTerminal.ts)根据可视区域调整行列，支持至少 80 列与横向查看，按 `1:` 帧通知远端。进入[画中画](../../src/console/TerminalPreview.tsx)时保留原终端尺寸。 |
-| C120 | [连接成功后自动聚焦终端][xterm] | 已覆盖 | 握手完成后聚焦终端。 [实现](../../src/console/Shell.tsx) |
+| C120 | [连接成功后自动聚焦终端][xterm] | 已覆盖 | 握手、切回已有会话及关闭回看等面板后，聚焦当前终端。浮窗和画中画不自动接管键盘。 [实现](../../src/console/Shell.tsx) |
 | C121 | [终端中启动停机客户机并重新连接][xterm] | 已覆盖 | 停机实例在当前页面启动并等待重新连接。 [实现](../../src/Console.tsx) |
 | C122 | [识别迁移锁、迁移目标或容器重启后重连][xterm] | 已覆盖 | 检测迁移锁与节点变化，支持容器重启后重连。异常断线触发自动重连时保留上次输出末尾 400 行供回看。 [实现](../../src/Console.tsx) |
 | C123 | [区分连接失败、会话关闭与重连中，显示错误码][xterm] | 已覆盖 | 反馈失败、重连或关闭状态并转发 WebSocket 关闭码。 [实现](../../src/Console.tsx) |

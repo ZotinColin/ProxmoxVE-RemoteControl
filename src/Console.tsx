@@ -138,10 +138,10 @@ export default function Console({resource,cmd,opts}:Props){
         <p>文件中包含短期访问凭据，请勿分享，用后删除。</p>
         <Button disabled={demo||saving} onClick={exportSpice}>{saving?'正在导出…':'保存 .vv 文件'}</Button>{result&&<small role="status">{result}</small>}</div>:
       viewer==='monitor'?<Monitor key={base} base={base}/>:
-      viewer==='html5'?<Desktop key={base+attempt} base={base} node={!guest}
+      viewer==='html5'?<Desktop key={base+attempt} base={base} node={!guest} menuOpen={!!panel}
         clipboard={demo||!vm||status.clipboard==='vnc'||/(^|,)clipboard=vnc(,|$)/.test(config.data?.vga??'')} cmd={cmd} opts={opts} reconnect={cmd?()=>show('restart'):reconnect}
         locate={()=>{if(guest&&!finding)seek(true)}} finding={finding}/>:<Shell key={base+viewer+attempt} base={base} node={!guest}
-        cmd={cmd} opts={opts} serial={isSerial(viewer)?viewer:undefined}
+        cmd={cmd} opts={opts} serial={isSerial(viewer)?viewer:undefined} menuOpen={!!panel}
         previous={priorOutput.current} remember={text=>{priorOutput.current=text}}
         reconnect={()=>{priorOutput.current='';reconnect()}}
         locate={()=>{if(guest&&!finding)seek(true)}} finding={finding}/>}

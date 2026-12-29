@@ -23,11 +23,11 @@ const hints={
 }
 const qualities={low:{name:'省流量',quality:3,compression:6},normal:{name:'均衡',quality:6,compression:2},high:{name:'清晰',quality:9,compression:1}}
 type Props={
-  base:string,node:boolean,clipboard:boolean,cmd?:string,opts?:string,
+  base:string,node:boolean,clipboard:boolean,cmd?:string,opts?:string,menuOpen:boolean,
   reconnect:()=>void,locate:()=>void,finding:boolean
 }
 type Modifiers=Record<string,'once'|'locked'>
-export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:Props){
+export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,menuOpen}:Props){
   const {demo}=useApp()
   const {mini,floating,full,session,peer,preview}=useFrame()
   const layout=useKeyLayout('vnc')
@@ -153,8 +153,10 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
     rfb.compressionLevel=qualities[quality].compression
   },[ready,mode,readonly,speed,visible,quality,info.remote,mini,split,lens,ratio,full,floating,typing,preview])
   useEffect(()=>{
-    if(ready&&!mini&&!floating&&!readonly&&!document.querySelector('dialog[open]'))client.current?.focus({preventScroll:true})
-  },[ready,mini,floating])
+    if(ready&&!panel&&!menuOpen&&!mini&&!floating&&!readonly&&document.activeElement!==ime.current&&!document.querySelector('dialog[open]')){
+      client.current?.focus({preventScroll:true})
+    }
+  },[ready,mini,floating,readonly,panel,menuOpen])
   useEffect(()=>{
     const target=container.current!,socket=new Channel()
     let closed=false,connected=false,lostOnce=false,timeout=0

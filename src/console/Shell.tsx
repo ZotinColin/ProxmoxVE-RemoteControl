@@ -18,7 +18,7 @@ import './terminal.css'
 const modifiers=['Ctrl','Alt','Shift']
 export function Shell(props:TerminalProps){
   const {demo,toast}=useApp()
-  const {mini,preview:watching}=useFrame()
+  const {mini,preview:watching,floating}=useFrame()
   const layout=useKeyLayout('shell')
   const target=useRef<HTMLDivElement>(null),ime=useRef<HTMLInputElement>(null)
   const [panel,show]=useState(''),[typing,type]=useState(false),[initial,stage]=useState('')
@@ -53,6 +53,11 @@ export function Shell(props:TerminalProps){
     font,palette,wide,blink,swipe,keyboard,paste:edit,read:()=>open('out'),resize:size=>style({...font,fontSize:size})
   })
   const active=ready&&!mini
+  useEffect(()=>{
+    if(active&&!panel&&!props.menuOpen&&!floating&&document.activeElement!==ime.current&&!document.querySelector('dialog[open]')){
+      term.current?.focus()
+    }
+  },[active,panel,props.menuOpen,floating])
   useEffect(()=>{if(!ready)saveDraft('')},[ready])
   useEffect(()=>{
     if(!active){

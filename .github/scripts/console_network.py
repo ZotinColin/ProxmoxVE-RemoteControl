@@ -49,6 +49,9 @@ def run(package, adb, hierarchy, tap, bounds, verify):
             verify('25a-local', ['已复制到手机'], '从手机粘贴')
             verify('25b-send', ['wire-clipboard'], '写入远端剪贴板')
             verify('25c-sent', ['已发送至远端剪贴板'], '关闭')
+            # No tap on the display or IME. Focus should return after a sheet is dismissed.
+            time.sleep(1)
+            adb('shell', 'input', 'keyevent', 'KEYCODE_X')
             verify('26-switch', ['连接方式', 'noVNC'], '连接方式')
             verify('27-serial', ['串口终端', '图形控制台', 'serial1', 'serial2'], 'serial1')
             verify('28-confirm', ['断开并切换'], '断开并切换')
@@ -57,6 +60,8 @@ def run(package, adb, hierarchy, tap, bounds, verify):
             verify('31-enter', ['pwd'], '输入并回车')
             verify('32-read', ['回看输出'], '回看输出')
             verify('33-echo', ['终端连接正常', '/home/wire'], '关闭')
+            time.sleep(1)
+            adb('shell', 'input', 'keyevent', 'KEYCODE_Y')
             # The same shell must continue receiving traffic while the new VNC
             # connection is in front. Its peer enables VT200 mouse reporting.
             verify('34-menu', ['连接方式', '回看输出'], '连接方式')
@@ -85,7 +90,7 @@ def run(package, adb, hierarchy, tap, bounds, verify):
             verify('54-result', ['VMstatus:running', '历史'], '历史')
             verify('55-history', ['本次会话', 'infostatus'])
             for name in ('rfb-password', 'rfb-ticket', 'rfb-click', 'rfb-esc', 'rfb-clipboard',
-                         'term-resize', 'term-paste', 'term-enter',
+                         'rfb-external-key', 'term-external-key', 'term-resize', 'term-paste', 'term-enter',
                          'term-serial1', 'concurrent', 'term-mouse', 'term-reconnect', 'monitor-status'):
                 if not (work/name).exists():
                     raise RuntimeError(f'Fixture never received {name}')

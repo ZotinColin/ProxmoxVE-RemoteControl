@@ -21,6 +21,8 @@
 
 [系统画中画](https://developer.android.com/develop/ui/views/picture-in-picture)只在用户主动选择时进入。应用隐藏操作键，暂停远端尺寸调整。图形会话本地缩放，终端按光标位置从现有缓冲区提取少量文本，不创建新的终端。支持画中画的云端模拟器会核对 Android 的 pinned 任务和展开后的原会话。[亮屏](https://developer.android.com/develop/background-work/background-tasks/awake/screen-on)使用当前活动视图的 `keepScreenOn`，不申请唤醒锁。
 
+回看输出的[行选区](../src/console/lines.ts)使用逻辑行号，前端只为当前页创建按钮。模拟器从搜索命中行开始选择，复制后送入编辑器，检查多行提示并取消。隔离服务还会分别核对关闭 VNC 剪贴板和终端回看面板后的 Android 按键事件。实体键盘布局和输入法差异仍需真机验证。
+
 [会话切换](../src/console/sessions.ts)保留两个有独立编号的通道。模拟器还会让一个 RFB 点击触发另一个通道的输出，切回终端后检查原有内容、后台消息及 VT200 鼠标上报。触摸长按使用 [Android 触感反馈](https://developer.android.com/develop/ui/views/haptics/haptics-apis)。仅控制台的 [OkHttp 客户端](https://github.com/square/okhttp/blob/parent-4.12.0/okhttp/src/main/kotlin/okhttp3/OkHttpClient.kt)启用 30 秒 WebSocket Ping，[PVE HTTP Server](https://github.com/proxmox/pve-http-server/blob/master/src/PVE/APIServer/AnyEvent.pm) 响应 Pong。终端保留应用层保活。
 
 ## 界面开发
