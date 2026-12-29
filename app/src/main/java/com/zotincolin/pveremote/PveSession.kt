@@ -72,7 +72,7 @@ internal fun HttpUrl.api(path: String, query: JSONObject? = null): HttpUrl {
 internal class PveSession(profile: Profile) : Closeable {
     var profile = profile
         private set
-    private val client = OkHttpClient.Builder()
+    private fun transport() = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
         .writeTimeout(90, TimeUnit.SECONDS)
@@ -87,11 +87,12 @@ internal class PveSession(profile: Profile) : Closeable {
             else response
         }
         .apply { configurePin(profile) }
-        .build()
-    // A partly stale keep-alive pool can affect just one panel. Retrying on a
-    // separate pool avoids reusing another stale socket or evicting active ones.
+    private val client = transport().build()
+    // newBuilder() also inherits failed routes. A reset after sending a GET
+    // can demote the working address in favour of an unreachable second IP.
+    // Keep cancellation shared, but start recovery with fresh routes and sockets.
     private val recovery by lazy {
-        client.newBuilder().connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+        transport().dispatcher(client.dispatcher).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
             .callTimeout(12, TimeUnit.SECONDS).build()
     }
     // An idle desktop can go quiet for minutes. Limit WebSocket heartbeats to
