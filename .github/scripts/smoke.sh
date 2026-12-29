@@ -83,11 +83,14 @@ def hierarchy():
     return ET.fromstring(xml)
 
 def dismiss_system_dialog(nodes):
+    # Android displays this tutorial on the first immersive session. Only click
+    # its own OK control when the system's full-screen title is present.
+    immersive = any(n.get('resource-id') == 'android:id/immersive_cling_title' for n in nodes)
     for n in nodes:
         if n.get('package') not in ('android', 'com.android.systemui', 'com.google.android.apps.nexuslauncher'):
             continue
         resource = n.get('resource-id', '')
-        if resource.endswith(':id/aerr_wait') or (
+        if (immersive and resource == 'android:id/ok') or resource.endswith(':id/aerr_wait') or (
             resource.endswith(':id/button1') and label(n).lower() in ('ok', 'got it', '确定', '知道了')
         ):
             if bounds(n):
