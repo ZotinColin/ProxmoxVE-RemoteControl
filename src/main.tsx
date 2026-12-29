@@ -54,15 +54,27 @@ function Details({page:p}:{page:Page}){
 function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void}){
   const {open,profile,demo,toast}=useApp()
   const version=useQuery('/version')
+  const [term,search]=useState('')
+  const keywords:Record<string,string>={
+    overview:'选项 集群 仲裁',storage:'NFS LVM PBS CIFS 目录',access:'API 令牌 用户组 角色 ACL 密码',backup:'定时 还原',
+    ha:'HA 规则 组',firewall:'安全组 IP 集合 规则 日志',disks:'ZFS LVM Thin 目录 磁盘',ceph:'OSD MDS CephFS 存储池',
+    sdn:'SDN VNet IPAM 子网 控制器 区域',mapping:'PCI USB 目录',auth:'ACME 订阅 双因素 LDAP 认证域',
+    notifications:'SMTP Webhook Gotify Sendmail',metrics:'Graphite InfluxDB OpenTelemetry',node:'节点 系统 网络 服务 磁盘 硬件 终端 DNS 日志 更新 硬件'
+  }
+  const matches=([key,[name]]:[string,[string,LucideIcon]])=>[name,key,keywords[key]].join(' ').toLowerCase().includes(term.trim().toLowerCase())
+  const groups=Object.entries(sections).filter(matches),advanced=Object.entries(categories).filter(matches)
+  const node=matches(['node',['节点与系统',HardDrive]])
   return <div className="stack">
     <Group><Row title={profile.name} sub={profile.user+' · '+(demo?'演示集群':profile.url)} icon={Server} onClick={settings} end={version.data?.version&&'PVE '+version.data.version}/></Group>
-    <Section title="集群"><Group>
-      <Row title="节点与系统" icon={HardDrive} onClick={()=>browse('node')}/>
-      {Object.entries(sections).map(([initial,[text,icon]])=><Row key={initial} icon={icon} title={text} onClick={()=>open({kind:'datacenter',initial})}/>)}
-    </Group></Section>
-    <Section title="高级管理"><Group>
-      {Object.entries(categories).map(([category,[text,icon]])=><Row key={category} icon={icon} title={text} onClick={()=>open({kind:'more',category})}/>)}
-    </Group></Section>
+    <input aria-label="搜索管理功能" type="search" placeholder="搜索管理功能" value={term} onChange={e=>search(e.target.value)}/>
+    {(node||!!groups.length)&&<Section title="集群"><Group>
+      {node&&<Row title="节点与系统" icon={HardDrive} onClick={()=>browse('node')}/>}
+      {groups.map(([initial,[text,icon]])=><Row key={initial} icon={icon} title={text} onClick={()=>open({kind:'datacenter',initial})}/>)}
+    </Group></Section>}
+    {!!advanced.length&&<Section title="高级管理"><Group>
+      {advanced.map(([category,[text,icon]])=><Row key={category} icon={icon} title={text} onClick={()=>open({kind:'more',category})}/>)}
+    </Group></Section>}
+    {!node&&!groups.length&&!advanced.length&&<div className="state">未找到管理功能</div>}
     <Group>
       {!demo&&<Row icon={ExternalLink} title="在浏览器打开 PVE" onClick={()=>native('openWeb').catch(e=>toast(e.message))}/>}
       <Row title="连接与外观" icon={Settings2} onClick={settings}/>
@@ -76,24 +88,27 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const [interval,auto]=usePreference('poll',15)
   const resources=useQuery<any[]>('/cluster/resources',undefined,interval*1000)
   const [tab,choose]=useState<Tab>('home'),[kind,filter]=useState('all'),[focus,find]=useState(false)
-  const [stack,pages]=useState<Page[]>([])
+  const [stack,pages]=useState<{page:Page,previousY:number}[]>([])
   const [modal,sheet]=useState(''),[pending,confirm]=useState<Pending>()
   const [pins,pin]=usePreference<string[]>('pins.'+profile.id,[])
   const [busy,working]=useState(false),[error,fail]=useState(''),[message,notify]=useState('')
   const [tick,redraw]=useState(0)
-  const timer=useRef<number>(0), positions=useRef<number[]>([])
-  const page=stack.at(-1)
+  const timer=useRef<number>(0),restore=useRef(0)
+  const page=stack.at(-1)?.page
   const target=page&&'resource' in page&&['guest','node','storage'].includes(page.kind)?page.resource:undefined
   const pinned=target&&pins.includes(target.id)
   function toast(text:string){notify(text);clearTimeout(timer.current);timer.current=window.setTimeout(()=>notify(''),3000)}
-  function go(t:Tab){find(false);choose(t);pages([]);positions.current=[];window.scrollTo(0,0)}
+  function go(t:Tab){find(false);choose(t);pages([]);restore.current=0;window.scrollTo(0,0)}
   function browse(k:string,search=false){go('inventory');filter(k);find(search)}
-  function open(p:Page){positions.current.push(window.scrollY);pages(s=>[...s,p]);sheet('')}
-  function back(){pages(s=>s.slice(0,-1))}
+  function open(p:Page){
+    const previousY=restore.current||window.scrollY
+    restore.current=0
+    pages(s=>[...s,{page:p,previousY}]);sheet('')
+  }
+  function back(){restore.current=stack.at(-1)?.previousY??0;pages(s=>s.slice(0,-1))}
   useLayoutEffect(()=>{
-    if(positions.current.length>stack.length) window.scrollTo(0,positions.current.pop()??0)
-    else window.scrollTo(0,0)
-  },[stack.length])
+    window.scrollTo(0,restore.current);restore.current=0
+  },[page])
   useEffect(()=>{
     window.appBack=()=>{if(closeSheet())return true;if(page)back();else if(tab!=='home')go('home');else return false;return true}
   })
@@ -136,7 +151,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
         {tab==='tasks'&&<TaskList/>}
         {tab==='manage'&&<Management key={tick} settings={()=>sheet('settings')} browse={browse}/>}
       </main>
-      {stack.map((p,index)=><main key={index} hidden={p!==page} className="details"><Details page={p}/></main>)}
+      {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Details page={p}/></main>)}
       {!page&&<nav>{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{name}</button>)}</nav>}
     </div>
     {modal==='create'&&<Sheet title="创建" onClose={()=>sheet('')}><Group>

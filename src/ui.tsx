@@ -1,5 +1,5 @@
 import {type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState} from 'react'
-import {ChevronRight, LoaderCircle, RefreshCw, X, type LucideIcon} from 'lucide-react'
+import {Check, ChevronDown, ChevronRight, LoaderCircle, RefreshCw, X, type LucideIcon} from 'lucide-react'
 import {bytes, clock, percent, resourcePath, useQuery, type Resource} from './core'
 export function Button({icon:Icon,variant='soft',children,className='',type='button',...rest}:ButtonHTMLAttributes<HTMLButtonElement>&{
   icon?:LucideIcon,variant?:'primary'|'danger'|'soft'|'plain'
@@ -18,12 +18,32 @@ export function Row({icon:Icon,title,sub,end,onClick,danger}:{icon?:LucideIcon,t
   </Tag>
 }
 export function Tabs({items,value,onChange}:{items:{value:string,label:string}[],value:string,onChange:(s:string)=>void}) {
+  const [all,expand]=useState(false)
   const ref=useRef<HTMLDivElement>(null)
+  const [room,resize]=useState(360)
   useEffect(()=>{
-    const box=ref.current!, btn=box.querySelector<HTMLElement>('[aria-pressed=true]')
-    if (btn && box.scrollWidth>box.clientWidth) box.scrollLeft=btn.offsetLeft-(box.clientWidth-btn.clientWidth)/2
-  },[value])
-  return <div className="tabs" ref={ref}>{items.map(i=><button key={i.value} type="button" aria-pressed={value===i.value} onClick={()=>onChange(i.value)}>{i.label}</button>)}</div>
+    const node=ref.current!
+    const observer=new ResizeObserver(entries=>{
+      const width=entries[0].contentRect.width
+      if(width)resize(width/parseFloat(getComputedStyle(node).fontSize)*16)
+    })
+    observer.observe(node)
+    return ()=>observer.disconnect()
+  },[])
+  const needed=items.reduce((w,i)=>w+Math.max(54,i.label.length*14+22),0)
+  const compact=items.length>2 && needed>room
+  const visible=compact?items.slice(0,room>=305?3:2):items
+  const current=items.find(i=>i.value===value)
+  if(compact&&current&&!visible.includes(current))visible[visible.length-1]=current
+  return <>
+    <div className="tabs" ref={ref}>
+      {visible.map(i=><button key={i.value} type="button" aria-pressed={value===i.value} onClick={()=>onChange(i.value)}>{i.label}</button>)}
+      {compact&&<button type="button" className="expand" aria-label="全部选项" onClick={()=>expand(true)}><ChevronDown size={18}/></button>}
+    </div>
+    {all&&<Sheet title="全部选项" onClose={()=>expand(false)}><Group>
+      {items.map(i=><Row key={i.value} title={i.label} end={i.value===value?<Check size={18}/>:null} onClick={()=>{onChange(i.value);expand(false)}}/>)}
+    </Group></Sheet>}
+  </>
 }
 export function Sheet({title,onClose,footer,children}:{title:string,onClose:()=>void,footer?:ReactNode,children?:ReactNode}) {
   const ref=useRef<HTMLDialogElement>(null), id=useId()
@@ -87,10 +107,14 @@ export function Metrics({resource:r}:{resource:Resource}) {
   const format=(v:number)=>metric==='cpu'?percent(v):bytes(v)+(/^(net|disk)/.test(metric)?'/s':'')
   const last=series.data?.filter(i=>i[metric]!=null).at(-1)?.[metric]
   return <div className="panel pad stack">
-    <div className="metric-head"><strong>{last==null?'—':format(last)}</strong><select aria-label="统计时段" value={timeframe} onChange={e=>period(e.target.value)}>
+    <div className="metric-head"><div><small>最近采样</small><strong>{last==null?'—':format(last)}</strong></div>
+    <div className="chart-select"><select aria-label="统计时段" value={timeframe} onChange={e=>period(e.target.value)}>
       {Object.entries({hour:'1 小时',day:'24 小时',week:'7 天',month:'1 个月',year:'1 年'}).map(([v,l])=><option key={v} value={v}>{l}</option>)}
-    </select></div>
-    <Tabs items={Object.entries(options).map(([value,label])=>({value,label}))} value={metric} onChange={show}/>
+    </select>
+      <select aria-label="性能指标" value={metric} onChange={e=>show(e.target.value)}>
+        {Object.entries(options).map(([v,l])=><option key={v} value={v}>{l}</option>)}
+      </select>
+    </div></div>
     {series.data?<Trend data={series.data} metric={metric} format={format}/>:<State {...series} retry={series.reload}/>}
   </div>
 }

@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Run inside android-emulator-runner with the already signed release APK.
+set -euo pipefail
+
+apk=output/PVE-Remote.apk
+package=com.zotincolin.pveremote
+out=/tmp/pve-smoke
+mkdir -p "$out"
+test -s "$apk"
+[[ "$(adb shell getprop ro.boot.qemu | tr -d '\r')" == 1 ||
+   "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || {
+  echo "Android smoke tests require an emulator." >&2
+  exit 1
+}
+
+finish_smoke() {
+  local status=$?
+  if (( status != 0 )); then
+    adb exec-out screencap -p > "$out/failure.png" || true
+    adb logcat -d -t 500 AndroidRuntime:E chromium:E ActivityManager:W '*:S' > "$out/logcat.txt" || true
+    tail -60 "$out/logcat.txt"
+  fi
+  adb shell am force-stop "$package" || true
+  exit "$status"
+}
+trap finish_smoke EXIT
+
+# Keep the demo button within reach on small default AVD profiles.
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell cmd statusbar collapse
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 0
+adb shell settings put system font_scale 1.0
+adb shell wm size 864x2016
+adb shell wm density 320
+adb install -r "$apk"
+adb shell am start -W -n "$package/.MainActivity"
+
+python3 - "$out" "$package" <<'PY'
+import pathlib
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+out = pathlib.Path(sys.argv[1])
+package = sys.argv[2]
+
+def adb(*args, timeout=15):
+    return subprocess.check_output(['adb', *args], timeout=timeout)
+
+def label(node):
+    return ''.join(node.get(key, '') for key in ('text', 'content-desc', 'hint'))
+
+def bounds(node):
+    coords = list(map(int, re.findall(r'-?\d+', node.get('bounds', ''))))
+    if len(coords) == 4:
+        left, top, right, bottom = coords
+        if right > left and bottom > top:
+            return (left + right) // 2, (top + bottom) // 2
+    return None
+
+def tap(point):
+    adb('shell', 'input', 'tap', *map(str, point))
+
+def hierarchy():
+    # A unique path avoids treating a stale dump as the next page after a failed command.
+    path = f'/data/local/tmp/pve-{time.monotonic_ns()}.xml'
+    raw = adb('shell', f'uiautomator dump {path} && cat {path} && rm {path}', timeout=20)
+    xml = raw[raw.find(b'<hierarchy'):raw.rfind(b'</hierarchy>') + len(b'</hierarchy>')]
+    (out / 'last.xml').write_bytes(xml)
+    return ET.fromstring(xml)
+
+def dismiss_system_dialog(nodes):
+    for n in nodes:
+        if n.get('package') not in ('android', 'com.android.systemui', 'com.google.android.apps.nexuslauncher'):
+            continue
+        resource = n.get('resource-id', '')
+        if resource.endswith(':id/aerr_wait') or (
+            resource.endswith(':id/button1') and label(n).lower() in ('ok', 'got it', '确定', '知道了')
+        ):
+            if bounds(n):
+                tap(bounds(n))
+                return True
+    return False
+
+def verify(stage, expected, target=None):
+    deadline = time.monotonic() + 60
+    context = 'No accessibility tree'
+    scrolled = False
+    while time.monotonic() < deadline:
+        time.sleep(1)
+        try:
+            tree = hierarchy()
+        except (ET.ParseError, subprocess.SubprocessError) as exc:
+            context = str(exc)
+            continue
+        nodes = list(tree.iter('node'))
+        if dismiss_system_dialog(nodes):
+            continue
+        # Chromium can merge child text into a button name or split it across virtual views.
+        if not any(n.get('package') == package for n in nodes):
+            context = 'Foreground packages ' + str({n.get('package') for n in nodes})
+            continue
+        visible = [n for n in nodes if bounds(n) and n.get('visible-to-user') != 'false']
+        text = re.sub(r'\s+', '', ' '.join(map(label, visible)))
+        context = text[:450]
+        # The markers may leave the viewport after scrolling down to find the button.
+        if not scrolled and not all(marker in text for marker in expected):
+            continue
+        point = None
+        if target:
+            matches = [n for n in visible if target in re.sub(r'\s+', '', label(n))]
+            if not matches:
+                if not scrolled:
+                    adb('shell', 'input', 'swipe', '430', '1420', '430', '890', '450')
+                    scrolled = True
+                continue
+            # Prefer the most specific virtual view to a container aggregating all text.
+            point = bounds(min(matches, key=lambda n: len(label(n))))
+        image = adb('exec-out', 'screencap', '-p')
+        if not image.startswith(b'\x89PNG\r\n\x1a\n'):
+            raise RuntimeError('Invalid screen capture')
+        (out / f'{stage}.png').write_bytes(image)
+        print(f'{stage} OK · {" / ".join(expected)}', flush=True)
+        if point:
+            tap(point)
+        return
+    raise RuntimeError(f'{stage} failed, expected {expected} and {target!r}. Last UI: {context}')
+
+verify('01-login', ['账号密码', 'API令牌'], '体验演示集群')
+verify('02-overview', ['HomeLab', 'pve-01'], 'OpenWrt')
+verify('03-openwrt', ['OpenWrt', 'QEMU100', '控制台', '快照'])
+PY

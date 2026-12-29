@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {CircleCheck, CircleX, Clock3, RefreshCw, Square} from 'lucide-react'
 import {clock, duration, enc, taskNode, timestamp, useApp, useQuery} from './core'
 import {Button, Facts, Group, Row, Section, State, Status, Tabs} from './ui'
@@ -33,7 +33,7 @@ export function TaskDetail({node,upid}:{node:string,upid:string}){
   const status=useQuery(base+'/status',undefined,finished?0:2500)
   const logs=useQuery<any[]>(base+'/log',{limit},finished?0:3000)
   const s=status.data
-  if (s?.status==='stopped'&&!finished){stop(true);queueMicrotask(refresh)}
+  useEffect(()=>{if(s?.status==='stopped'&&!finished){stop(true);refresh()}},[s?.status,finished,refresh])
   return <div className="stack">
     {s&&<Facts data={{操作:names[s.type]||s.type,节点:node,用户:s.user,状态:finished?s.exitstatus:<Status value={s.status}/>,开始时间:timestamp(s.starttime),耗时:duration((s.endtime??Date.now()/1000)-s.starttime)}}/>}
     <State loading={!s&&status.loading} error={status.error} retry={status.reload}/>
