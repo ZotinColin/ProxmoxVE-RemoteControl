@@ -196,8 +196,10 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
     .glass-optic::before {
       content:"";position:absolute;inset:0;
       background:var(--glass);
-      /* Displace before blurring so the map uses the original bar bounds. */
-      backdrop-filter:var(--refraction,brightness(1)) blur(3px) saturate(138%);
+      /* Keep the displacement filter local to the glass surface. Applying
+         the SVG graph directly to the backdrop can corrupt scrolling tiles. */
+      backdrop-filter:blur(3px) saturate(138%);
+      filter:var(--refraction,none);
     }
     .app-bar .glass-optic::before {bottom:calc(-1 * var(--overscan,0px))}
     nav .glass-optic::before {top:calc(-1 * var(--overscan,0px))}

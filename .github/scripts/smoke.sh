@@ -227,15 +227,20 @@ strip = (centre - 160, top - 30, centre + 160, top - 16)
 
 # A faulty GPU tile can repeat the top of the card over the gauges even
 # though both labels are still present in the accessibility tree.
-with Image.open(out / '02-overview.png') as image:
-    for name in ['内存', '根分区']:
-        position = next(rect(n) for n in overview if label(n).strip() == name and rect(n))
-        x, y = position[0], position[3]
-        gauge = image.crop((x, y, x + 100, y + 28)).convert('RGB')
-        fill = sum(count for count, (r, g, b) in gauge.getcolors(2800)
-                   if r > 215 and 85 < g < 185 and b < 135)
-        if fill < 100:
-            raise RuntimeError(f'{name} gauge is missing from the rendered overview at {position}')
+missing_gauges = []
+def check_gauges(stage):
+    nodes = list(ET.parse(out / 'last.xml').iter('node'))
+    with Image.open(out / (stage + '.png')) as image:
+        for name in ['内存', '根分区']:
+            position = next(rect(n) for n in nodes if label(n).strip() == name and rect(n))
+            x, y = position[0], position[3]
+            gauge = image.crop((x, y, x + 100, y + 28)).convert('RGB')
+            fill = sum(count for count, (r, g, b) in gauge.getcolors(2800)
+                       if r > 215 and 85 < g < 185 and b < 135)
+            if fill < 100:
+                missing_gauges.append((stage, name, position))
+
+check_gauges('02-overview')
 
 def edge_change(before, after):
     def band(stage):
@@ -261,9 +266,12 @@ for mode in ['solid', 'glass']:
     verify('02c-' + mode, ['连接与外观', '降低透明度'], '降低透明度')
     verify('02d-' + mode, ['连接与外观', '降低透明度'], '关闭')
     verify('02e-' + mode, ['HomeLab', 'pve-01'], 'HomeLab' if mode == 'solid' else 'OpenWrt')
+    check_gauges('02e-' + mode)
 solid = edge_change('02b-top', '02e-solid')
 restored = edge_change('02b-top', '02e-glass')
 print(f'WebView glass switch {solid:.2f}, restored {restored:.2f}', flush=True)
+if missing_gauges:
+    raise RuntimeError(f'Missing capacity gauges: {missing_gauges}')
 if solid <= 5 or restored >= solid / 3:
     raise RuntimeError('Transparency setting did not change and restore the rendered header')
 verify('03-openwrt', ['OpenWrt', 'QEMU100', '控制台', '快照'], '配置')
