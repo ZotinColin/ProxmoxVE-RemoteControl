@@ -166,5 +166,6 @@ def nav_point(name):
 start, end = nav_point('管理'), nav_point('任务')
 print(f'Navigation drag {start} to {end}', flush=True)
 adb('shell', 'input', 'swipe', *map(str, (*start, *end)), '500')
-verify('15-drag', ['任务记录', '集群日志', '集群最近任务'])
+# WebView exposes the collapsed node selector by its accessible name.
+verify('15-drag', ['任务记录', '集群日志', '任务节点', '刷新任务'])
 PY
