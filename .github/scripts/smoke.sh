@@ -60,6 +60,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+from PIL import Image, ImageChops, ImageStat
 
 out = pathlib.Path(sys.argv[1])
 package = sys.argv[2]
@@ -126,6 +127,8 @@ def verify(stage, expected, target=None):
     deadline = time.monotonic() + 60
     context = 'No accessibility tree'
     scrolled = False
+    available = next(s for s in pathlib.Path('/proc/meminfo').read_text().splitlines() if s.startswith('MemAvailable:'))
+    print(f'{stage} · runner {available}', flush=True)
     while time.monotonic() < deadline:
         time.sleep(1)
         try:
@@ -207,7 +210,29 @@ def preview(stage):
 
 pip = b'feature:android.software.picture_in_picture' in adb('shell', 'pm', 'list', 'features')
 verify('01-login', ['账号密码', 'API令牌'], '体验演示集群')
-verify('02-overview', ['HomeLab', 'pve-01'], 'OpenWrt')
+verify('02-overview', ['HomeLab', 'pve-01', 'CPU使用率'])
+
+# Compare the rendered WebView, including its actual display density and status
+# bar. The last 7 dp of glass sit above the 8 dp gap before the scrollport.
+left, top, right, bottom = scroll_area(ET.parse(out / 'last.xml').iter('node'), None)
+centre = (left + right) // 2
+strip = (centre - 160, top - 30, centre + 160, top - 16)
+def header_strip(stage):
+    with Image.open(out / (stage + '.png')) as image:
+        return image.crop(strip).convert('RGB')
+
+def scroll_demo(start, end):
+    adb('shell', 'input', 'swipe', str(centre), str(start), str(centre), str(end), '450')
+
+scroll_demo(bottom - 90, top + 90)
+verify('02a-scroll', ['HomeLab', '最近任务'])
+change = ImageChops.difference(header_strip('02-overview'), header_strip('02a-scroll'))
+edge = sum(ImageStat.Stat(change).mean) / 3
+print(f'WebView glass edge {edge:.2f} at {strip}', flush=True)
+if edge <= 2:
+    raise RuntimeError('Android header does not reflect the scrolling list')
+scroll_demo(top + 90, bottom - 90)
+verify('02b-top', ['HomeLab', 'CPU使用率'], 'OpenWrt')
 verify('03-openwrt', ['OpenWrt', 'QEMU100', '控制台', '快照'], '配置')
 verify('04-hardware', ['计算与内存', '启动顺序', 'Cloud-Init'], '控制台')
 verify('05-console', ['OpenWrt', '触控板', '离线练习', '组合键'])

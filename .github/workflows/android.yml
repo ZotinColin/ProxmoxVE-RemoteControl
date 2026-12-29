@@ -152,9 +152,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: 安装仅供隔离控制台验收使用的 HTTPS 服务
+      - name: 安装验收用的 HTTPS 服务和截图读取工具
         run: |
-          python3 -m pip install --disable-pip-version-check --only-binary=:all: aiohttp==3.14.5
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: aiohttp==3.14.5 Pillow==13.0.0
       - name: 验证覆盖安装、手机操作及控制台网络往返
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -163,11 +163,17 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          # Use GLES on the headless runner. The default indirect GPU backend
-          # dropped the emulator during WebView screenshots and rotation.
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
+          # Use ANGLE over SwiftShader for this headless runner, including
+          # hardware-accelerated WebView composition and screen rotation.
+          emulator-options: -no-window -gpu swangle -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: bash .github/scripts/smoke.sh
+      - name: 核查模拟器异常退出与运行器资源
+        if: failure()
+        run: |
+          free -h
+          df -h /tmp
+          sudo dmesg | grep -Ei 'out of memory|killed process .*qemu|qemu.*segfault|oom-kill:' | tail -12 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

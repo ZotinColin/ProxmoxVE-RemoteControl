@@ -75,6 +75,8 @@ function inspect(){
   for(const pane of all('.glass-optic')){
     inside(pane,bounds(pane.parentElement))
     check(getComputedStyle(pane).pointerEvents==='none','material intercepts taps')
+    const reflection=first('.glass-reflection',pane)
+    if(reflection)check(Math.abs(bounds(reflection).width-bounds(pane).width)<=1,'reflection does not span the bar')
   }
   for(const el of all('.tabs button,.button,.remote-key,.dock-button span,.guest-progress button,.app>nav button',root)){
     noOverflow(el)
@@ -117,7 +119,8 @@ const server=await preview({preview:{host:'127.0.0.1',port:4173}})
 let browser
 try {
   browser=await chromium.launch({channel:'chrome',headless:true})
-  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-CN',reducedMotion:'reduce'})
+  const phone={viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-CN',reducedMotion:'reduce'}
+  const page=await browser.newPage(phone)
   page.setDefaultTimeout(8000)
   const button=name=>page.getByRole('button',{name,exact:true}).last()
   const show=selector=>page.locator(selector).first().waitFor({state:'visible'})
@@ -153,13 +156,26 @@ try {
   const openwrt=page.locator('.overview .resource').filter({hasText:'OpenWrt'})
   await openwrt.waitFor()
   await capture('home')
-  const material=await checkGlass(page,capture,close,output)
-  const optics=[]
-  if(material.transmission<20||material.opaque>1)optics.push('background transmission or solid fallback')
-  if(material.rim<=Math.max(1,material.centre)||material.centre>5)optics.push('refraction should stay near the rim')
-  if(material.scrollEdge<=1)optics.push('header misses nearby scrolling colours')
-  if(optics.length)console.log('Layout issue glass',optics)
-  report.push({id:'glass',problems:optics})
+  function recordGlass(id,material){
+    const problems=[]
+    if(material.transmission<20||material.opaque>1)problems.push('background transmission or solid fallback')
+    if(material.rim<=Math.max(1,material.centre)||material.centre>5)problems.push('refraction should stay near the rim')
+    if(material.scrollEdge<=1)problems.push('header misses nearby scrolling colours')
+    if(problems.length)console.log('Layout issue',id,problems)
+    report.push({id,problems})
+  }
+  recordGlass('glass',await checkGlass(page,output,capture))
+  for(const deviceScaleFactor of [2,3]){
+    const id='glass-'+deviceScaleFactor+'x',folder=output+'/'+id
+    const dense=await browser.newPage({...phone,deviceScaleFactor})
+    dense.setDefaultTimeout(8000)
+    await mkdir(folder,{recursive:true})
+    await dense.goto(server.resolvedUrls.local[0])
+    await dense.locator('.demo-link').click()
+    await dense.locator('.overview .resource').first().waitFor()
+    recordGlass(id,await checkGlass(dense,folder))
+    await dense.close()
+  }
   await page.locator('.overview .node-link').first().click()
   await show('.app>.details .metrics-panel')
   await capture('node',['compact','large','tablet'])

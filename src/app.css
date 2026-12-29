@@ -27,7 +27,7 @@
 .app-bar .add {background:var(--text);color:var(--surface);margin-left:4px;width:48px;min-height:48px}
 .app nav {z-index:2;display:flex;flex:none;align-self:center;width:100%}
 .app nav button {min-height:56px;flex:1;display:grid;justify-items:center;gap:4px;color:var(--muted);font-size:.75rem;font-weight:550}
-.app nav span {display:grid;place-items:center;width:60px;height:34px;border-radius:26px}
+.app nav button span {display:grid;place-items:center;width:60px;height:34px;border-radius:26px}
 .app nav button[aria-current] {color:var(--accent)}
 .app nav button[aria-current] span {background:var(--tint)}
 .overview {display:grid;grid-template-columns:minmax(0,1fr);gap:24px}

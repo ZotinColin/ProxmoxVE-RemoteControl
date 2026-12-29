@@ -2,7 +2,7 @@ import {writeFile} from 'node:fs/promises'
 
 // Compare rendered pixels in the offline demo. Test backgrounds are temporary
 // and never shipped with the Android application.
-export async function checkGlass(page,capture,close,output){
+export async function checkGlass(page,output,capture){
   const nav=page.locator('.app>nav'),bar=page.locator('.app-bar')
   const panes=page.locator('.glass-optic')
   async function sample(el){
@@ -13,13 +13,13 @@ export async function checkGlass(page,capture,close,output){
     // Element screenshots clip out the very pixels the bevel samples. Render
     // the viewport first, then read the two bars from the completed frame.
     const box=await el.boundingBox()
-    const png=await page.screenshot({animations:'disabled',scale:'css'})
+    const png=await page.screenshot({animations:'disabled'})
     return {box,png:png.toString('base64')}
   }
   async function setSolid(enabled){
     await page.locator('.server-switch').click()
     await page.getByRole('checkbox',{name:'降低透明度'}).setChecked(enabled)
-    await close()
+    await page.locator('dialog[open] .sheet>header [aria-label="关闭"]').last().click()
     await page.waitForFunction(v=>document.documentElement.classList.contains('solid')===v,enabled)
   }
   async function color(css){
@@ -33,8 +33,8 @@ export async function checkGlass(page,capture,close,output){
   await page.waitForFunction(()=>document.querySelector('.app>nav')?.style.getPropertyValue('--refraction'))
   if(await panes.count()!==2)throw Error('Expected two optical surfaces')
   const top=await scroll(0),bottom=await scroll(4000)
-  await capture('scrolled',['phone'])
-  await scroll(0)
+  await capture?.('scrolled',['phone'])
+  await page.locator('.app>main:not([hidden])').evaluate(el=>{el.scrollTop=0})
   const a='#0b72c7',b='#ee5a14'
   const light=await color(a),warm=await color(b)
   const lens=await color('repeating-linear-gradient(116deg,'+a+' 0 32px,'+b+' 32px 64px)')
@@ -48,21 +48,23 @@ export async function checkGlass(page,capture,close,output){
   await color('')
   await setSolid(true)
   if(await panes.count())throw Error('Lower transparency still generated optical maps')
-  await capture('solid',['phone'])
+  await capture?.('solid',['phone'])
   const solidA=await color(a),solidB=await color(b)
   await color('')
   await setSolid(false)
-  await page.emulateMedia({reducedMotion:'no-preference'})
-  const box=await nav.boundingBox()
-  await page.mouse.move(box.x+box.width*.125,box.y+box.height/2)
-  await page.mouse.down()
-  await page.mouse.move(box.x+box.width*.57,box.y+box.height/2,{steps:7})
-  await page.waitForSelector('nav.tracking')
-  await capture('sliding',['phone'])
-  await page.mouse.move(box.x+box.width*.57,box.y-24)
-  await page.mouse.up()
-  await page.emulateMedia({reducedMotion:'reduce'})
-  await page.waitForSelector('.app>nav:not(.tracking) button:first-child[aria-current]')
+  if(capture){
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    const box=await nav.boundingBox()
+    await page.mouse.move(box.x+box.width*.125,box.y+box.height/2)
+    await page.mouse.down()
+    await page.mouse.move(box.x+box.width*.57,box.y+box.height/2,{steps:7})
+    await page.waitForSelector('nav.tracking')
+    await capture('sliding',['phone'])
+    await page.mouse.move(box.x+box.width*.57,box.y-24)
+    await page.mouse.up()
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.waitForSelector('.app>nav:not(.tracking) button:first-child[aria-current]')
+  }
 
   const {metrics,panels}=await page.evaluate(async frames=>{
     const panels={}
@@ -74,7 +76,8 @@ export async function checkGlass(page,capture,close,output){
       canvas.width=box.width
       canvas.height=box.height
       const ctx=canvas.getContext('2d')
-      ctx.drawImage(img,-Math.round(box.x),-Math.round(box.y))
+      if(img.width!==innerWidth*devicePixelRatio)throw Error('Unexpected device scale')
+      ctx.drawImage(img,-Math.round(box.x),-Math.round(box.y),innerWidth,innerHeight)
       if(name)panels[name]=canvas.toDataURL().split(',')[1]
       return ctx.getImageData(0,0,canvas.width,canvas.height)
     }
@@ -107,7 +110,7 @@ export async function checkGlass(page,capture,close,output){
   for(const [name,png] of Object.entries(panels)){
     await writeFile(output+'/'+name+'.png',Buffer.from(png,'base64'))
   }
-  console.log('Glass probe',JSON.stringify(metrics))
+  console.log('Glass probe',output,JSON.stringify(metrics))
   await writeFile(output+'/glass.json',JSON.stringify(metrics,null,2))
   return metrics
 }

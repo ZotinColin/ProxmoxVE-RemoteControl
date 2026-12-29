@@ -48,5 +48,5 @@ export function GlassOptic({bar}:{bar:'top'|'nav'}){
         <feDisplacementMap colorInterpolationFilters="sRGB" in="SourceGraphic" in2="offsets" scale={scale} xChannelSelector="R" yChannelSelector="G"/>
       </filter>
     </defs>
-  </svg></i>
+  </svg><span className="glass-reflection"/></i>
 }

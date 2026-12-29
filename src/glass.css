@@ -193,6 +193,20 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
     }
     .app-bar .glass-optic::before {bottom:calc(-1 * var(--overscan,0px))}
     nav .glass-optic::before {top:calc(-1 * var(--overscan,0px))}
+    /* Keep a narrow, soft reflection when WebView limits the range of SVG
+       displacement. Only this lip needs the larger sampling radius. */
+    .glass-reflection {
+      --direction:to bottom;
+      position:absolute;inset-inline:0;bottom:calc(-1 * var(--overscan,32px));
+      height:calc(10px + var(--overscan,32px));
+      backdrop-filter:blur(16px) saturate(130%);
+      -webkit-mask-image:linear-gradient(var(--direction),transparent,#000b 10px);
+      mask-image:linear-gradient(var(--direction),transparent,#000b 10px);
+    }
+    nav .glass-reflection {
+      --direction:to top;bottom:auto;top:calc(-1 * var(--overscan,32px));
+    }
+    @media(min-width:860px) {nav .glass-reflection {display:none}}
     .glass-optic::after {
       content:"";position:absolute;inset:0;border-radius:inherit;
       background:linear-gradient(135deg,var(--gleam),transparent 24%,transparent 75%,var(--gleam));
