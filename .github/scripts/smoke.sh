@@ -249,7 +249,11 @@ def edge_change(before, after):
     return sum(ImageStat.Stat(ImageChops.difference(band(before), band(after))).mean) / 3
 
 def scroll_demo(start, end):
-    adb('shell', 'input', 'swipe', str(centre), str(start), str(centre), str(end), '450')
+    # Start in the list gutter so slow frames cannot turn the swipe into
+    # selection of a button label or the interactive chart.
+    x = str(left + 24)
+    adb('shell', 'input', 'swipe', x, str(start), x, str(end), '320')
+    time.sleep(.8)
 
 scroll_demo(bottom - 90, top + 90)
 verify('02a-scroll', ['HomeLab', '最近任务'])

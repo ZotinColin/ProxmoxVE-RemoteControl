@@ -43,6 +43,9 @@
 .load-copy strong {font-size:2.375rem;line-height:1.16;letter-spacing:-.04em;font-weight:550;white-space:nowrap}
 .summary .trend>svg {height:74px}
 .summary .trend {margin:6px 1px 0}
+/* Keep the updating graph and the gauges in separate compositor layers.
+   Some Android renderers otherwise reuse the first tile of a tall card. */
+.summary>.trend,.summary>.gauge-pair {transform:translateZ(0)}
 .summary .chart-error {min-height:90px;display:grid;align-items:center;justify-items:center}
 .gauge-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:16px}
 .gauge-pair .between {flex-wrap:wrap;gap:2px 6px}
@@ -53,7 +56,7 @@
 .meter {height:5px;background:#ffffff24;border-radius:2px;overflow:hidden;margin:6px 0 3px}
 .meter span {display:block;height:100%;background:#ff925d}
 .totals {display:flex;padding:16px 0}
-.totals button {flex:1;display:grid;gap:4px;justify-items:center;position:relative}
+.totals button {flex:1;display:grid;gap:4px;justify-items:center;position:relative;user-select:none}
 .totals button+button:before {content:"";position:absolute;left:0;top:6px;bottom:6px;width:1px;background:var(--line)}
 .totals span {display:flex;gap:6px;align-items:center;font-size:.8125rem;color:var(--muted);min-width:0}
 .totals b {font-size:1.375rem;font-weight:600;line-height:1.3}
