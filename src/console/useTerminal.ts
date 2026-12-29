@@ -2,9 +2,9 @@ import {useEffect,useRef,useState,type RefObject} from 'react'
 import type {Terminal} from '@xterm/xterm'
 import {api,terminalFrame,useApp} from '../core'
 import {useFrame} from '../Floating'
-import type {monospace} from '../consoleModel'
+import type {monospace,SerialPort} from '../consoleModel'
 import {Channel} from './channel'
-import {TerminalHandshake} from './terminal'
+import {binaryInput,TerminalHandshake,transcript} from './terminal'
 import {terminalTouch} from './termTouch'
 
 export const palettes={
@@ -13,16 +13,17 @@ export const palettes={
   light:{name:'浅色',colors:{background:'#f6f8fb',foreground:'#172130',cursor:'#af3a07',black:'#1e2730',green:'#146537',blue:'#1859af',red:'#bf2020',yellow:'#956000',cyan:'#04696e'}}
 }
 export type TerminalProps={
-  base:string,node:boolean,cmd?:string,opts?:string,reconnect:()=>void,locate:()=>void,finding:boolean
+  base:string,node:boolean,cmd?:string,opts?:string,serial?:SerialPort,reconnect:()=>void,locate:()=>void,finding:boolean
+  previous:string,remember:(text:string)=>void
 }
 type Options={
-  font:typeof monospace,palette:keyof typeof palettes,wide:boolean,blink:boolean,
+  font:typeof monospace,palette:keyof typeof palettes,wide:boolean,blink:boolean,swipe:boolean,
   resize:(n:number)=>void,paste:(s:string)=>void,read:()=>void,keyboard:()=>void
 }
 export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|null>,options:Options){
-  const {base,cmd,opts,locate,node}=props
+  const {base,cmd,opts,serial,locate,node}=props
   const {demo,profile}=useApp()
-  const {mini}=useFrame()
+  const {mini,floating}=useFrame()
   const {font,palette,blink,wide}=options
   const term=useRef<Terminal|null>(null)
   const callbacks=useRef(options)
@@ -35,25 +36,32 @@ export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|
     const t=term.current
     if(!t)return
     if(mini)t.blur()
-    t.options={...font,cursorBlink:blink,theme:palettes[palette].colors}
+    t.options={...font,cursorBlink:blink&&!mini,theme:palettes[palette].colors,disableStdin:!ready||mini}
     fit.current()
   },[font,palette,wide,blink,mini,ready])
   useEffect(()=>{
+    if(ready&&!mini&&!floating&&!document.querySelector('dialog[open]'))term.current?.focus()
+  },[ready,mini,floating])
+  useEffect(()=>{
     const screen=target.current!
     const socket=new Channel()
-    let disposed=false,connected=false,failed=false,ping=0,cleanup=()=>{}
+    let disposed=false,connected=false,failed=false,ping=0,timeout=0,cleanup=()=>{}
     function lost(message:string,checkMigration=false){
       if(disposed||failed)return
-      failed=true;clearInterval(ping)
+      failed=true;clearInterval(ping);clearTimeout(timeout)
       online(false);fail(message)
       if(term.current){term.current.options.disableStdin=true;term.current.blur()}
       socket.close()
-      if(connected&&!node&&checkMigration&&!demo)locate()
+      if(connected&&!node&&checkMigration&&!demo){
+        const buffer=term.current?.buffer.active
+        if(buffer)props.remember(transcript(buffer,Math.max(0,buffer.length-400)))
+        locate()
+      }
     }
     async function connect(){
       const [{Terminal},{FitAddon}]=await Promise.all([import('@xterm/xterm'),import('@xterm/addon-fit')])
       if(disposed)return
-      const proxy=demo?{user:'demo',ticket:'offline'}:await api(base+'/termproxy','POST',{cmd,'cmd-opts':opts})
+      const proxy=demo?{user:'demo',ticket:'offline'}:await api(base+'/termproxy','POST',{cmd,'cmd-opts':opts,serial})
       if(disposed)return
       const t=term.current=new Terminal({...font,cursorBlink:blink,theme:palettes[palette].colors,scrollback:3000,
         cursorInactiveStyle:'outline',allowTransparency:false,minimumContrastRatio:4.5,scrollOnUserInput:true})
@@ -70,7 +78,7 @@ export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|
       }
       let frame=0,scrollFrame=0
       function resize(){
-        if(disposed||!screen.clientHeight||!screen.clientWidth||screen.closest('.mini'))return
+        if(disposed||!screen.clientHeight||!screen.clientWidth||screen.closest('.mini,.console[hidden]'))return
         const dims=addon.proposeDimensions()
         if(!dims||dims.cols<2||dims.rows<1)return
         const targetCols=callbacks.current.wide?Math.max(dims.cols,80):dims.cols
@@ -101,12 +109,14 @@ export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|
         if(callbacks.current.wide&&!scrollFrame)scrollFrame=requestAnimationFrame(follow)
       })
       t.onData(s=>{if(connected&&!failed&&s)socket.send(terminalFrame(s))})
+      t.onBinary(s=>{if(connected&&!failed&&s)socket.send(binaryInput(s))})
       const pasted=(e:ClipboardEvent)=>{
         e.preventDefault();e.stopPropagation()
         if(connected&&!failed)callbacks.current.paste(e.clipboardData?.getData('text/plain')||'')
       }
       screen.addEventListener('paste',pasted,true)
       const detach=terminalTouch(screen,t,{
+        swipe:()=>connected&&!failed&&callbacks.current.swipe,
         keyboard:()=>{if(connected&&!failed)callbacks.current.keyboard()},
         read:()=>callbacks.current.read(),resize:size=>callbacks.current.resize(size),preview:scale
       })
@@ -125,9 +135,9 @@ export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|
           let first:Uint8Array|undefined
           try{first=auth.receive(bytes)}catch(e){lost((e as Error).message);return}
           if(!first)return
+          clearTimeout(timeout)
           resize()
           connected=true;online(true);start(true);notify()
-          if(!screen.closest('.mini')&&!document.querySelector('dialog[open]'))t.focus()
           if(!demo)ping=window.setInterval(()=>socket.send('2'),30000)
           if(first.length)t.write(first)
         }else t.write(bytes)
@@ -137,13 +147,16 @@ export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|
       if(demo){
         const {practiceShell}=await import('./practiceShell')
         if(!disposed)practiceShell(socket,report)
-      }else await socket.connect(base+'/vncwebsocket',{port:proxy.port,vncticket:proxy.ticket})
+      }else{
+        timeout=window.setTimeout(()=>lost('终端握手超时，请检查网络后重试'),30000)
+        await socket.connect(base+'/vncwebsocket',{port:proxy.port,vncticket:proxy.ticket})
+      }
     }
     connect().catch(e=>lost(e.message))
     return ()=>{
-      disposed=true;clearInterval(ping)
+      disposed=true;clearInterval(ping);clearTimeout(timeout)
       cleanup();socket.close();screen.replaceChildren()
     }
-  },[base,node,cmd,opts,demo])
+  },[base,node,cmd,opts,serial,demo])
   return {term,error,ready,started,size,returning,preview,feedback}
 }

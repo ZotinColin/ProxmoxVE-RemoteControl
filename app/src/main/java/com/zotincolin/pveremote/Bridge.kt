@@ -1,8 +1,10 @@
 package com.zotincolin.pveremote
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
+import android.os.PersistableBundle
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,6 +25,7 @@ internal class Bridge(
     private val print: (String, String) -> Unit,
     private val setTheme: (Boolean) -> Unit,
     private val consoleDisplay: (Boolean, Boolean) -> Unit,
+    private val consoleHold: () -> Boolean,
     postConsoleFrame: ((ByteArray) -> Unit)?,
     private val pickFile: ((Uri?) -> Unit) -> Unit,
     private val createFile: (String, String, (Uri?) -> Unit) -> Unit,
@@ -251,8 +254,19 @@ internal class Bridge(
                 "cancelUpload" -> respond(id) { uploads.remove(message.getString("uploadId"))?.cancel(); true }
                 "wsOpen", "wsSend", "wsClose" -> respond(id) { sockets.handle(session(), message) }
                 "theme" -> respond(id) { setTheme(message.getBoolean("dark")) }
+                "consoleHold" -> respond(id) { consoleHold() }
                 "consoleDisplay" -> respond(id) {
                     consoleDisplay(message.getBoolean("full"), message.getBoolean("landscape"))
+                }
+                "copyConsoleText" -> respond(id) {
+                    val text = message.getString("text")
+                    require(text.length <= 262144) { "内容较长，请选择一部分复制或导出文本" }
+                    val manager = clipboard ?: error("系统剪贴板不可用")
+                    val data = ClipData.newPlainText("PVE Remote", text)
+                    data.description.extras = PersistableBundle().apply {
+                        putBoolean("android.content.extra.IS_SENSITIVE", true)
+                    }
+                    manager.setPrimaryClip(data)
                 }
                 "pasteText" -> respond(id) {
                     val clip = clipboard?.primaryClip

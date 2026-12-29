@@ -1,6 +1,8 @@
 import {useRef,useState} from 'react'
 import {ArrowRight,Bookmark,CornerDownLeft,Trash2} from 'lucide-react'
 import {useApp,usePreference} from '../core'
+import {useFrame} from '../Floating'
+import {sessionName} from '../consoleModel'
 import {Button,Sheet} from '../ui'
 import {PasteButton} from './Controls'
 import {prepareCommand,symbolKeys} from './terminal'
@@ -10,6 +12,7 @@ const nodeCommands=['pveversion -v','qm list','pct list','pvesm status']
 type ComposeProps={initial:string,node:boolean,close:()=>void,send:(s:string,enter:boolean)=>void,bracketed:boolean}
 export function Composer({initial,node,close,send,bracketed}:ComposeProps){
   const {profile}=useApp()
+  const {session,peer}=useFrame()
   const [value,edit]=useState(initial),[confirm,ask]=useState<'send'|'enter'|'save'|''>('')
   const [error,fail]=useState('')
   const [clips,store]=usePreference<string[]>('console.clips.'+profile.id,[])
@@ -18,6 +21,7 @@ export function Composer({initial,node,close,send,bracketed}:ComposeProps){
   const safe=cmd.value.length<=65536&&!!cmd.value
   function change(s:string){edit(s);ask('');fail('')}
   function add(s:string){
+    if(!field.current)return
     const el=field.current!,from=el.selectionStart,to=el.selectionEnd
     change(value.slice(0,from)+s+value.slice(to))
     el.focus()
@@ -35,25 +39,40 @@ export function Composer({initial,node,close,send,bracketed}:ComposeProps){
     try{store([cmd.value,...clips]);ask('')}catch{fail('手机存储空间不足')}
   }
   const pinned=clips.includes(cmd.value)
-  return <Sheet title="编辑命令" onClose={close} footer={<>
-    <Button icon={ArrowRight} disabled={!safe} onClick={()=>submit(false)}>{confirm==='send'?'确认发送':cmd.multiple?'发送文本':'仅输入'}</Button>
-    <Button variant={confirm==='enter'?'danger':'primary'} icon={CornerDownLeft} disabled={!safe} onClick={()=>submit(true)}>{confirm==='enter'?'确认执行':'输入并回车'}</Button>
+  const back=()=>{ask('');fail('')}
+  if(confirm)return <Sheet key="review" title={confirm==='save'?'收藏命令？':'核对发送内容'} onClose={back} footer={<>
+    <Button onClick={back}>返回编辑</Button>
+    {confirm==='save'?<Button variant="primary" onClick={bookmark}>确认保存</Button>:
+      <Button variant="danger" onClick={()=>submit(confirm==='enter')}>{confirm==='enter'?'确认执行':'确认发送'}</Button>}
+  </>}>
+    <div className="command-check stack">
+      <strong>{confirm==='save'?profile.name:sessionName(session)}</strong>
+      <pre dir="ltr">{cmd.value.replaceAll('\t','⇥')}</pre>
+      {confirm==='save'?<p>命令会以明文保存在这台手机，勿保存密码或令牌。</p>:<>
+        <small>{cmd.lines} 行 · {confirm==='enter'?'最后附加回车':'末尾不加回车'}{cmd.value.includes('\t')?' · ⇥ 代表 Tab':''}</small>
+        {cmd.removed&&<small>已过滤不可见控制字符。</small>}
+        {cmd.multiple&&<p className="danger-text">换行或 Tab 可能执行命令或触发补全。</p>}
+      </>}
+      {error&&<small role="alert" className="danger-text">{error}</small>}
+    </div>
+  </Sheet>
+  return <Sheet key="edit" title="编辑命令" onClose={close} footer={<>
+    <Button icon={ArrowRight} disabled={!safe} onClick={()=>submit(false)}>{cmd.multiple?'发送文本':'仅输入'}</Button>
+    <Button variant="primary" icon={CornerDownLeft} disabled={!safe} onClick={()=>submit(true)}>输入并回车</Button>
   </>}>
     <div className="composer">
+      {peer&&<small>{sessionName(session)}</small>}
       <textarea aria-label="待发送内容" ref={field} rows={4} value={value} placeholder="输入或粘贴命令" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onChange={e=>change(e.target.value)}/>
       <div className="key-row">{symbolKeys.map(k=><button key={k} className="remote-key" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>add(k)}>{k}</button>)}</div>
       {cmd.trimmed&&<small>已忽略末尾换行，回车由下方按钮控制。</small>}
       {cmd.removed&&<small>已过滤不可见控制字符。</small>}
       {cmd.multiple&&<small>{cmd.lines} 行 · {bracketed?'终端已启用括号粘贴。':'换行或 Tab 可能执行命令或触发补全。'}</small>}
       {cmd.value.length>65536&&<small role="alert">文本较长，请分段粘贴。</small>}
-      {confirm&&confirm!=='save'&&<div className="command-check"><p className="danger-text">核对实际发送内容{confirm==='enter'?'，最后会附加回车':''}</p>
-        <pre>{cmd.value.replaceAll('\t','⇥')}</pre></div>}
       <div className="between">
         <PasteButton onText={add} onError={fail}/>
         {pinned?<Button icon={Trash2} onClick={()=>store(clips.filter(s=>s!==cmd.value))}>移除收藏</Button>:
-          <Button icon={Bookmark} disabled={!safe||clips.length>=32||cmd.value.length>2048} onClick={bookmark}>{confirm==='save'?'确认保存':'收藏'}</Button>}
+          <Button icon={Bookmark} disabled={!safe||clips.length>=32||cmd.value.length>2048} onClick={bookmark}>收藏</Button>}
       </div>
-      {confirm==='save'&&<small>命令会以明文保存在这台手机，勿保存密码或令牌。</small>}
       {error&&<small role="alert" className="danger-text">{error}</small>}
       {clips.length>0&&<><b>本机收藏</b><div className="command-list">
         {clips.map((s,i)=><button key={i} onClick={()=>change(s)}>{s}</button>)}

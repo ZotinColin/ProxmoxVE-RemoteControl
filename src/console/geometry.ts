@@ -2,6 +2,7 @@ export type Point={x:number,y:number}
 export type Size={width:number,height:number}
 export type View=Point & {scale:number}
 export type PointerMode='pad'|'touch'|'pan'
+export const holdDelay=480
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max))
 export const center=(size:Size):Point=>({x:size.width/2,y:size.height/2})
 export const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -12,10 +13,10 @@ export const inside=(p:Point,frame:Size)=>p.x>=0&&p.y>=0&&p.x<frame.width&&p.y<f
 export const bound=(p:Point,frame:Size)=>({x:clamp(p.x,0,frame.width-1),y:clamp(p.y,0,frame.height-1)})
 
 // Share only unused portrait space with the trackpad. The fit scale must never shrink.
-export function desktopArea(frame:Size,box:Size,split:boolean):Size{
+export function desktopArea(frame:Size,box:Size,split:boolean,ratio=.48):Size{
   const fitHeight=Math.ceil(box.width*frame.height/frame.width)
   if(!split||box.height<=box.width||box.height-fitHeight<190)return box
-  return {width:box.width,height:Math.max(fitHeight+12,Math.round(box.height*.48))}
+  return {width:box.width,height:clamp(Math.round(box.height*ratio),fitHeight+12,box.height-154)}
 }
 
 // Both pinch and resize preserve a point in guest pixels under a point in the phone viewport.

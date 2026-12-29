@@ -20,11 +20,15 @@ export function Shell(props:TerminalProps){
   const {mini}=useFrame()
   const target=useRef<HTMLDivElement>(null),ime=useRef<HTMLInputElement>(null)
   const [panel,show]=useState(''),[typing,type]=useState(false),[initial,stage]=useState('')
+  // Freeze the previous connection's snapshot across ordinary renders. A new
+  // terminal is mounted only on a new connection, not when switching sessions.
+  const [previous]=useState(props.previous)
   const [font,style]=usePreference('console.font',monospace)
   const [palette,change]=usePreference<keyof typeof palettes>('console.theme','dark')
   const [top,move]=usePreference('console.top',false),[compact,hide]=usePreference('terminal.compact',false)
   const [wide,fix]=usePreference('terminal.wide',false),[blink,flash]=usePreference('terminal.blink',true)
   const [backspace,erase]=usePreference('terminal.bs',false)
+  const [swipe,allowSwipe]=usePreference('terminal.swipe',true)
   const [mods,mark]=useState<ToggleKeys>({}),[locks,keep]=useState<ToggleKeys>({})
   const history=useRef({name:'',at:0})
   const [symbols,special]=useState(false)
@@ -39,7 +43,7 @@ export function Shell(props:TerminalProps){
     ime.current?.blur();show(s)
   }
   const {term,error,ready,started,size,returning,preview,feedback}=useTerminal(props,target,{
-    font,palette,wide,blink,keyboard,paste:edit,read:()=>open('out'),resize:size=>style({...font,fontSize:size})
+    font,palette,wide,blink,swipe,keyboard,paste:edit,read:()=>open('out'),resize:size=>style({...font,fontSize:size})
   })
   const active=ready&&!mini
   useEffect(()=>{
@@ -58,13 +62,13 @@ export function Shell(props:TerminalProps){
     else {mark({...mods,[k]:!mods[k]});keep({...locks,[k]:false})}
     history.current={name:k,at:performance.now()}
   }
-  function press(name:string){
+  function press(name:string,hardware:string[]=[]){
     const t=term.current
-    if(!active||!t)return
+    if(!active||!t||['Caps','Num','Pause','PrtSc'].includes(name))return
     if(modifiers.includes(name)){toggle(name as keyof ToggleKeys);return}
     const pair=name.split(' ')
     const combining=pair.length===2&&modifiers.includes(pair[0])
-    const keys=combining?{[pair[0]]:true}:mods
+    const keys=combining?{[pair[0]]:true}:{...mods,...Object.fromEntries(hardware.map(k=>[k==='Win'?'Alt':k,true]))}
     t.input(terminalKey(combining?pair[1]:name,keys,t.modes.applicationCursorKeysMode,backspace),true)
     mark(locks)
   }
@@ -82,7 +86,7 @@ export function Shell(props:TerminalProps){
     close()
   }
   const t=term.current
-  const key=(k:string)=><Key key={k} name={k} press={press} pressed={modifiers.includes(k)?!!mods[k as keyof ToggleKeys]:undefined} locked={locks[k as keyof ToggleKeys]}/>
+  const key=(k:string)=><Key key={k} name={k} press={press} disabled={!active} pressed={modifiers.includes(k)?!!mods[k as keyof ToggleKeys]:undefined} locked={locks[k as keyof ToggleKeys]}/>
   const reopen=()=>{if(started||props.cmd)open('reconnect');else props.reconnect()}
   const held=Object.values(mods).some(Boolean)
   return <>
@@ -93,6 +97,7 @@ export function Shell(props:TerminalProps){
       {!started&&<State loading={!error||props.finding} error={props.finding?'':error} retry={reopen}/>}
     </div>
     <Ime input={ime} send={typeText} active={type} press={press} paste={edit} disabled={!active}/>
+    {!started&&previous&&<Button icon={ScrollText} onClick={()=>open('out')}>断线前输出</Button>}
     {started&&!ready&&<div className="remote-bar">
       <small role="status">{props.finding?'正在重新定位…':error}</small>
       <Button icon={ScrollText} onClick={()=>open('out')}>回看</Button>
@@ -113,7 +118,7 @@ export function Shell(props:TerminalProps){
       </div>
     </div>}
     {panel==='edit'&&<Composer initial={initial} node={props.node} bracketed={!!t?.modes.bracketedPasteMode} close={close} send={send}/>}
-    {panel==='out'&&<Output close={close} read={()=>t?transcript(t.buffer.active):''} insert={active?edit:undefined}/>}
+    {panel==='out'&&<Output close={close} previous={previous} started={started} read={()=>t?transcript(t.buffer.active):''} insert={active?edit:undefined}/>}
     {panel==='keys'&&<Sheet title="终端快捷键" onClose={close}>
       <div className="stack">
         <div className="key-grid">{[...modifiers,'Tab','Esc','空格','退格','回车',...arrows].map(key)}</div>
@@ -131,6 +136,7 @@ export function Shell(props:TerminalProps){
           items={Object.entries(palettes).map(([value,p])=>({value,label:p.name}))}/></Field>
         <Field label={'字号 · '+font.fontSize+'px'} hint="也可双指捏合调节字号。"><input type="range" min="10" max="28" value={font.fontSize} onChange={e=>style({...font,fontSize:+e.target.value})}/></Field>
         <Toggle value={wide} change={fix}>至少 80 列，左右滑动查看</Toggle>
+        <Toggle value={swipe} change={allowSwipe}>整行可见时，横滑移动光标</Toggle>
         <Orientation/>
         <Toggle value={top} change={move}>工具栏置顶</Toggle>
         <Toggle value={!compact} change={v=>hide(!v)}>显示快捷键栏</Toggle>
@@ -142,7 +148,7 @@ export function Shell(props:TerminalProps){
           <Toggle value={backspace} change={erase}>退格发送 Ctrl+H</Toggle>
         </div></details>
         <div className="actions">
-          <Button onClick={()=>{style(monospace);change('dark');fix(false);move(false);hide(false);erase(false);flash(true)}}>恢复默认</Button>
+          <Button onClick={()=>{style(monospace);change('dark');fix(false);move(false);hide(false);erase(false);flash(true);allowSwipe(true)}}>恢复默认</Button>
           <Button icon={RefreshCw} onClick={reopen}>重新连接</Button>
         </div>
       </div>

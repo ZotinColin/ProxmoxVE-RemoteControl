@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {terminalFrame} from '../src/model.ts'
-import {prepareCommand,searchText,terminalKey,TerminalHandshake,transcript} from '../src/console/terminal.ts'
+import {binaryInput,horizontalAction,prepareCommand,searchText,terminalKey,TerminalHandshake,transcript} from '../src/console/terminal.ts'
 import {practiceShell} from '../src/console/practiceShell.ts'
 import type {Channel} from '../src/console/channel.ts'
 
@@ -13,6 +13,14 @@ test('termproxy accepts fragmented OK, preserves the banner and rejects a failed
   assert.deepEqual(new TerminalHandshake().receive(Uint8Array.of(79,75)),new Uint8Array())
   assert.throws(()=>new TerminalHandshake().receive(Uint8Array.of(69,82)))
   assert.equal(terminalFrame('中🌐\r'),'0:8:中🌐\r')
+})
+test('mouse bytes keep their coordinates, only live unscrolled text can generate cursor steps',()=>{
+  assert.deepEqual([...binaryInput('\x1b[M \x9f\xff')],[48,58,54,58,27,91,77,32,159,255])
+  assert.equal(horizontalAction(false,true,false,true),'cursor')
+  assert.equal(horizontalAction(true,true,false,true),'pan')
+  assert.equal(horizontalAction(false,false,false,true),'none')
+  assert.equal(horizontalAction(false,true,true,true),'none')
+  assert.equal(horizontalAction(false,true,false,false),'none')
 })
 test('keypad respects cursor mode, escape sequences, control and alt',()=>{
   assert.equal(terminalKey('↑'),'\x1b[A')

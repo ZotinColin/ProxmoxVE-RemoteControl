@@ -14,6 +14,17 @@ export const named:Record<string,VncKey>={
   ...Object.fromEntries(functionKeys.map((name,n)=>[name,[0xffbe+n,name] as VncKey]))
 }
 export const physical:Record<string,string>=Object.fromEntries(Object.entries(named).map(([name,[,code]])=>[code,name]))
+type Hardware=Pick<KeyboardEvent,'code'|'key'|'ctrlKey'|'altKey'|'shiftKey'|'metaKey'>
+export function hardwareAction(e:Hardware){
+  const name=physical[e.code]||physical[e.key]
+  const combo=e.ctrlKey||e.altKey||e.metaKey
+  // Leave plain text and composition to the IME. Let the browser's plain-text
+  // paste shortcut enter the same review sheet as a mobile clipboard paste.
+  if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='v')return
+  if((!name||name==='空格')&&(!combo||e.key.length!==1))return
+  const mods=[e.ctrlKey&&'Ctrl',e.altKey&&'Alt',e.metaKey&&'Win',e.shiftKey&&'Shift'].filter(Boolean) as string[]
+  return {key:name||e.key,mods}
+}
 export function symbol(c:string):number {
   if(c==='\n'||c==='\r')return 0xff0d
   if(c==='\t')return 0xff09

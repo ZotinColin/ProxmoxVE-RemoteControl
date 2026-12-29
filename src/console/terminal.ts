@@ -25,6 +25,20 @@ export function terminalKey(name:string,mods:ToggleKeys={},app=false,backspace=f
   return (Alt?'\x1b':'')+key
 }
 
+// xterm's classic mouse reports may contain a single byte above 0x7f. The
+// websocket length and payload must not grow when the column exceeds 95.
+export function binaryInput(value:string){
+  const header='0:'+value.length+':'
+  const packet=new Uint8Array(header.length+value.length)
+  for(let i=0;i<header.length;i++)packet[i]=header.charCodeAt(i)
+  for(let i=0;i<value.length;i++)packet[header.length+i]=value.charCodeAt(i)
+  return packet
+}
+
+export function horizontalAction(overflow:boolean,atBottom:boolean,mouse:boolean,enabled:boolean){
+  return overflow?'pan':enabled&&atBottom&&!mouse?'cursor':'none'
+}
+
 // termproxy's OK and first output can share a message, or arrive in separate fragments.
 export class TerminalHandshake {
   private seen=0

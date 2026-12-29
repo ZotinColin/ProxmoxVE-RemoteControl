@@ -4,6 +4,7 @@
 .term-scroll::-webkit-scrollbar {display:none}
 .term-scroll .xterm .xterm-helper-textarea {padding:0;min-height:0;border:0;pointer-events:none}
 .term-scroll .xterm {overflow-wrap:normal}
+.terminal-stage .term-scroll .xterm-viewport {background-color:transparent}
 .font-preview,.bottom-jump.button {position:absolute;z-index:2;bottom:10px;right:12px;background:#202a3c;color:#fff;border:1px solid #fff4}
 .font-preview {padding:5px 12px;border-radius:22px}
 .term-details summary {cursor:pointer;min-height:44px;padding-top:9px}

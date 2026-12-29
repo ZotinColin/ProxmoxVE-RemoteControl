@@ -42,7 +42,7 @@ export function Preferences({close,refresh,language,setLanguage}:{close:()=>void
   const me=profile.user
   const realm=realms.data?.find(i=>i.realm===me.split('@').at(-1))?.type
   function reset(){
-    Object.keys(localStorage).filter(k=>/^(inventory\.|console\.|rrd\.|tasks\.view)/.test(k)).forEach(k=>localStorage.removeItem(k))
+    Object.keys(localStorage).filter(k=>/^(inventory\.|console\.(?!clips\.)|terminal\.|rrd\.|tasks\.view)/.test(k)).forEach(k=>localStorage.removeItem(k))
     layout('auto');resize(84);setLog(0);setColumn(150);fold('auto');enable(true);choose([])
     refresh();close();toast(t('已恢复默认布局'))
   }

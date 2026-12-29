@@ -1,6 +1,8 @@
 import {t} from './locale'
 import {Preferences,ServerVersion} from './Preferences'
 import {Floating} from './Floating'
+import {openSession,selectMode,type Session as ConsoleSession,type ConsolePage} from './console/sessions'
+import {sessionName,type Viewer} from './consoleModel'
 import {locationFor,pageFor} from './routes'
 import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -109,7 +111,8 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
 type Pending={op:Operation,resolve:(ok:boolean)=>void}
 function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boolean,logout:()=>void,theme:string,onTheme:(s:string)=>void}){
   const [language,setLanguage]=usePreference('login-language','zh')
-  const [remote,connect]=useState<Extract<Page,{kind:'console'}>>()
+  const [sessions,connect]=useState<ConsoleSession[]>([])
+  const remote=sessions.at(-1)
   const [floating,setFloat]=useState(false)
   const [future,forward]=useState<Page[]>([])
   const [generation,remount]=useState(0)
@@ -156,21 +159,20 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     window.addEventListener('keydown',shortcut)
     return ()=>window.removeEventListener('keydown',shortcut)
   })
+  function startConsole(page:ConsolePage,mode?:Viewer){
+    const next=openSession(sessions,page,mode)
+    if(!next){toast('已打开两个会话。请先关闭其中一个。');return}
+    sheet('');setFloat(false);connect(next)
+  }
   function open(p:Page,redo=false){
-    if(p.kind==='console'){
-      if(remote){
-        if(remote.resource.id!==p.resource.id||p.cmd!==remote.cmd)toast('请先断开当前会话')
-        setFloat(false);return
-      }
-      sheet('');setFloat(false);connect(p);return
-    }
+    if(p.kind==='console'){startConsole(p);return}
     if(!redo)forward([])
     const previousY=restore.current??window.scrollY
     restore.current=null
     pages(s=>[...s,{page:p,previousY}]);sheet('')
   }
   function back(){if(page)forward(v=>[page,...v]);popPage()}
-  function closeRemote(){leave(false);connect(undefined);setFloat(false)}
+  function closeRemote(){leave(false);connect(list=>list.slice(0,-1));setFloat(false)}
   function requestClose(){if(demo)closeRemote();else leave(true)}
   function updateView(id:string,section:string){
     pages(list=>list.map((entry,i)=>{
@@ -271,14 +273,19 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
       {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Suspense fallback={<State loading/>}><Details page={p}/></Suspense></main>)}
       {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{t(name)}</button>)}</nav>}
     </div>
-    {remote&&<Floating floating={floating} setFloat={setFloat} close={requestClose} name={label(remote.resource)}><Details page={remote}/></Floating>}
+    {remote&&<Floating floating={floating} setFloat={setFloat} close={requestClose} sessions={sessions}
+      start={startConsole} swap={()=>connect(list=>[...list].reverse())}
+      choose={(key,mode)=>connect(list=>selectMode(list,key,mode))}>
+      {item=><Details page={item.page}/>}
+    </Floating>}
     {dock>0&&(tab!=='tasks'||!!page)&&<aside className="panel activity-dock" style={{height:dock}}>
       <div className="between"><strong>{t('任务与日志')}</strong><Button variant="plain" icon={Collapse} aria-label="收起日志" onClick={()=>hideDock(true)}/></div>
       <Activity/>
     </aside>}
     {!remote&&<ServerVersion reload={()=>{remount(v=>v+1);resources.reload();rights.reload()}}/>}
     {leaving&&<Sheet title="断开控制台连接？" onClose={()=>leave(false)} footer={<><Button onClick={()=>leave(false)}>继续使用</Button><Button variant="danger" onClick={closeRemote}>断开连接</Button></>}>
-      <p>退出后将关闭当前通道。终端中的前台进程可能随会话结束。</p>
+      <p>{remote&&sessionName(remote)}<br/>终端中的前台进程可能随连接结束。</p>
+      {sessions.length>1&&<small>另一个会话会保留。</small>}
     </Sheet>}
     {modal==='activity'&&<Sheet title="任务与日志" onClose={()=>sheet('')}><Activity/></Sheet>}
     {modal==='create'&&<Sheet title="创建" onClose={()=>sheet('')}><Group>

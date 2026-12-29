@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.print.PrintManager
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -172,6 +173,7 @@ class MainActivity : ComponentActivity() {
             print = ::printText,
             setTheme = ::setPalette,
             consoleDisplay = ::setConsoleDisplay,
+            consoleHold = { web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) },
             postConsoleFrame = if (binary) ::postConsoleFrame else null,
             pickFile = { callback ->
                 check(upload == null) { "正在选择文件" }

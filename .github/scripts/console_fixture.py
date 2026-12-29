@@ -14,7 +14,7 @@ BASE = "/nodes/lab/qemu/201"
 TICKET = "mock:+/="
 
 
-async def desktop(ws, mark):
+async def desktop(ws, mark, connections):
     # RFB 3.8, None inside the test TLS channel. Raw pixels cross the native bridge.
     await ws.send_bytes(b'RFB 003.008\n')
     assert await ws.receive_bytes() == b'RFB 003.008\n'
@@ -45,14 +45,27 @@ async def desktop(ws, mark):
             _, mask, x, y = struct.unpack('>BBHH', data)
             if (mask, x, y) == (1, 320, 200):
                 mark("rfb-click")
+                term = connections.get("terminal")
+                if term is not None and not term.closed:
+                    await term.send_bytes('\r\n收到后台输出\r\n\x1b[?1000h'.encode())
+                    mark('concurrent')
         elif data[0] == 4 and data[1] == 1 and data[4:] == b'\x00\x00\xff\x1b':
             mark("rfb-esc")
+        elif data[0] == 6:
+            length, = struct.unpack('>I', data[4:8])
+            if length == len(data[8:]) and data[8:] == b'wire-clipboard':
+                mark('rfb-clipboard')
 
 
-async def terminal(ws, mark):
+async def terminal(ws, mark, connections):
     assert await ws.receive_bytes() == f'root@pam:{TICKET}\n'.encode()
+    resumed = 'terminal' in connections
+    connections["terminal"] = ws
     await ws.send_bytes(b'O')
-    await ws.send_bytes(b'K\x1b[?2004h' + '终端连接正常\r\nlab$ '.encode())
+    banner = '终端已重新连接' if resumed else '终端连接正常'
+    await ws.send_bytes(b'K\x1b[?2004h' + (banner+'\r\nlab$ ').encode())
+    if resumed:
+        mark('term-reconnect')
     async for packet in ws:
         assert packet.type == WSMsgType.BINARY
         frame = packet.data
@@ -69,6 +82,13 @@ async def terminal(ws, mark):
             if value == b'\r':
                 mark("term-enter")
                 await ws.send_bytes(b'\r\n/home/wire\r\nlab$ ')
+            if value.startswith(b'\x1b[M ') and len(value) == 6:
+                mark("term-mouse")
+                await ws.send_bytes('\x1b[?1000l已收到终端点击\r\nlab$ '.encode())
+            # Ctrl+C here only triggers an intentional test-server interruption.
+            if value == b'\x03':
+                await ws.close(code=1011, message=b'fixture interruption')
+                break
 
 
 async def api(request):
@@ -90,10 +110,17 @@ async def api(request):
         raise web.HTTPUnauthorized()
     if request.method == 'POST':
         assert request.headers.get('CSRFPreventionToken') == 'fixture-csrf'
+        if path == BASE+'/monitor':
+            assert (await request.post()).get('command') == 'info status'
+            mark('monitor-status')
+            return reply('VM status: running')
         if path in (BASE+'/vncproxy', BASE+'/termproxy'):
             vnc = path.endswith('/vncproxy')
             if vnc:
                 assert (await request.post()).get('websocket') == '1'
+            else:
+                assert (await request.post()).get('serial') == 'serial1'
+                mark('term-serial1')
             return reply(dict(port=5900 if vnc else 5901, ticket=TICKET, user='root@pam'))
         raise web.HTTPMethodNotAllowed('POST', ['GET'])
     if path == BASE+'/vncwebsocket':
@@ -101,7 +128,7 @@ async def api(request):
         ws = web.WebSocketResponse(protocols=('binary',), compress=False)
         await ws.prepare(request)
         assert ws.ws_protocol == 'binary'
-        await (desktop if request.query['port'] == '5900' else terminal)(ws, mark)
+        await (desktop if request.query['port'] == '5900' else terminal)(ws, mark, request.app[clients])
         return ws
     payloads = {
         '/nodes/localhost/subscription': {'status': 'active'},
@@ -110,7 +137,8 @@ async def api(request):
         '/cluster/options': {'console': 'html5'},
         '/nodes/lab/version': {'version': '9.1'},
         BASE+'/status/current': GUEST,
-        BASE+'/config': {'name': 'WireTest', 'cores': 2, 'memory': 4096, 'serial0': 'socket'},
+        BASE+'/config': {'name': 'WireTest', 'cores': 2, 'memory': 4096,
+                         'serial0': '/dev/ttyS0', 'serial1': 'socket', 'serial2': 'socket'},
     }
     return reply(payloads.get(path, []))
 
@@ -122,7 +150,9 @@ if __name__ == '__main__':
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(work/'cert.pem', work/'key.pem')
     results = web.AppKey("results", Path)
+    clients = web.AppKey("clients", dict)
     app = web.Application()
     app[results] = work
+    app[clients] = {}
     app.router.add_route('*', '/{any:.*}', api)
     web.run_app(app, host='127.0.0.1', port=18006, ssl_context=tls, access_log=None, shutdown_timeout=2)

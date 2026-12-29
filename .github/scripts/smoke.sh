@@ -49,6 +49,7 @@ adb shell am start -W -n "$package/.MainActivity"
 python3 - "$out" "$package" <<'PY'
 import pathlib
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -158,11 +159,22 @@ verify('05c-right', ['右键·384,240'], '组合键')
 verify('05d-chords', ['Ctrl', 'Alt', 'Shift'], 'Ctrl+Shift+Esc')
 verify('05e-key', ['收到按键·Esc'], '画面缩放')
 verify('05f-zoom', ['768×480', '适应屏幕'], '原始尺寸')
-verify('05g-pixels', ['画面缩放·100%'], '全屏')
+verify('05g-pixels', ['画面缩放·100%'], '画面缩放')
+verify('05ga-rotate', ['横屏显示'], '横屏显示')
+verify('05gb-zoom', ['画面缩放'], '关闭')
+verify('05gc-wide', ['画面缩放·100%', '触控板'], '全屏')
 verify('05h-full', ['展开会话工具'], '展开会话工具')
+with (out / '05h-full.png').open('rb') as capture:
+    w, h = struct.unpack('>II', capture.read(24)[16:])
+    if w <= h:
+        raise RuntimeError('The remote desktop did not rotate into landscape')
 verify('05i-tools', ['隐藏会话工具', '退出全屏', '触控板'], '退出全屏')
 verify('05j-restored', ['悬浮窗口', '触控板'], '悬浮窗口')
 verify('06-floating', ['OpenWrt', '返回全屏会话', '收起'], '收起')
+with (out / '06-floating.png').open('rb') as capture:
+    w, h = struct.unpack('>II', capture.read(24)[16:])
+    if w >= h:
+        raise RuntimeError('Floating mode did not restore the original orientation')
 verify('07-minimized', ['展开', '计算与内存', '启动顺序'], '展开')
 verify('07b-resume', ['触控板', '返回全屏会话'], '返回全屏会话')
 verify('07c-modes', ['连接方式', 'noVNC'], '连接方式')
@@ -194,7 +206,13 @@ verify('07ka-match', ['1/1', '区分大小写', 'loadaverage'], '关闭')
 verify('07l-settings', ['终端设置', '编辑命令'], '终端设置')
 verify('07m-layout', ['横屏显示', '80列', '配色'], '80列')
 verify('07n-wide', ['80×'], '关闭')
-verify('07o-ready', ['80×', '终端设置'], '断开并返回')
+verify('07o-ready', ['80×', '终端设置'], '连接方式')
+verify('07p-open', ['另开节点终端', '保留当前会话'], '另开节点终端')
+verify('07q-node', ['pve-01', '切换到OpenWrt', '编辑命令'], '切换到OpenWrt')
+verify('07r-swap', ['切换到pve-01', '收到回车'], '回看输出')
+verify('07s-kept', ['/home/demo', 'loadaverage'], '关闭')
+verify('07t-close', ['切换到pve-01', '终端设置'], '断开并返回')
+verify('07u-last', ['pve-01', '编辑命令', '终端设置'], '断开并返回')
 verify('08-restored', ['计算与内存', '启动顺序'], '返回')
 verify('09-home', ['HomeLab', 'pve-01'], '管理')
 verify('10-management', ['数据中心', '存储配置'], '存储配置')

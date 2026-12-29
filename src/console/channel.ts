@@ -16,6 +16,7 @@ export class Channel {
   readyState=0
   binaryType='arraybuffer'
   protocol='binary'
+  failure=''
   onmessage=(_e:{data:ArrayBuffer})=>{}
   onerror=(_e:{message:string})=>{}
   onclose=(_e:{code:number,reason:string})=>{}
@@ -46,10 +47,11 @@ export class Channel {
       for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
       this.push(bytes)
     }
-    if(event==='error')this.onerror({message:data})
+    if(event==='error'){this.failure=data;this.onerror({message:data})}
     if(event==='close'){
       this.readyState=3;sockets.delete(this.socket)
       const [code,...reason]=data.split('\n')
+      if(!this.failure&&code&&code!=='1000')this.failure='连接已关闭 · '+code
       this.onclose({code:Number(code)||1006,reason:reason.join(' ')})
     }
   }

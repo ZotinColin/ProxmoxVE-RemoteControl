@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.8][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.9][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -116,11 +116,11 @@
 | C82 | [从 VM 的 Console 页打开内嵌 noVNC][vm] | 已覆盖 | [实例][guest]调用 `vncproxy` 并经[原生 WebSocket][sockets]传输 RFB。支持 ArrayBuffer 的 WebView 直接传二进制帧，旧版保留文本通道。 |
 | C83 | [从 CT 的 Console 页打开 xterm.js][ct] | 已覆盖 | [控制台][console]对运行中的 LXC 调用 `termproxy`，使用 xterm.js 交互。 |
 | C84 | [从节点 Shell 页打开 xterm.js][wnode] | 已覆盖 | [节点概况与更新页][node]都提供[节点终端][console]。 |
-| C85 | [通过分裂按钮切换可用的控制台类型][split] | 已覆盖 | 会话顶部下拉切换当前可用的连接方式。 [实现](../../src/Console.tsx) |
+| C85 | [通过分裂按钮切换可用的控制台类型][split] | 已覆盖 | 点顶部名称选择连接方式，可保留原连接另开会话，或直接另开当前节点的 Shell。 [实现](../../src/Console.tsx) |
 | C86 | [按数据中心默认值、实例 SPICE 和串口能力回退选择][viewer] | 已覆盖 | 依据集群偏好、串口与 SPICE 能力选择，缺失时回退。 [实现](../../src/Console.tsx) |
-| C87 | [将 noVNC 或 xterm.js 弹出为独立窗口][viewer] | 部分覆盖 | 可将会话切到应用内独立浮窗并继续管理其他对象，支持移动与收起。无法作为独立 Android 任务窗口。 [实现](../../src/Floating.tsx) |
+| C87 | [将 noVNC 或 xterm.js 弹出为独立窗口][viewer] | 部分覆盖 | 可保留两个应用内会话，切换时只在前台接受输入。可将当前会话移至浮窗、移动与收起。无法作为独立 Android 任务窗口。 [实现](../../src/Floating.tsx) |
 | C88 | [按 VM.Console 和 Sys.Console 权限隐藏或禁用入口][vm] | 已覆盖 | 按 VM.Console 或 Sys.Console 控制入口和连接方式。 [实现](../../src/Console.tsx) |
-| C89 | [有串口能力时打开 QEMU 的 xterm.js 串口终端][vm] | 已覆盖 | 有串口时可使用 QEMU 的 termproxy。 [实现](../../src/Console.tsx) |
+| C89 | [有串口能力时打开 QEMU 的 xterm.js 串口终端][vm] | 已覆盖 | 按当前配置列出 serial0 至 serial3 的 socket 端口，优先选用显示设备指定的串口。无法读取配置时按运行状态使用 PVE 默认串口。 [实现](../../src/Console.tsx) |
 | C90 | [为支持 SPICE 的 QEMU 生成 virt-viewer 连接文件][viewer] | 已覆盖 | 可为配置 SPICE 的 QEMU 保存 .vv 文件。 [实现](../../src/Console.tsx) |
 | C91 | [为 LXC 生成 SPICE 连接文件][viewer] | 已覆盖 | 可为容器保存 SPICE 连接文件。 [实现](../../src/Console.tsx) |
 | C92 | [为节点 Shell 生成 SPICE 连接文件][viewer] | 已覆盖 | 节点 Shell 使用 spiceshell 获取连接文件。 [实现](../../src/Console.tsx) |
@@ -139,8 +139,8 @@
 | C100 | [在未运行实例的控制台内启动并重新加载][vstart] | 已覆盖 | 停机时可在控制台启动，轮询运行状态后重连。 [实现](../../src/Console.tsx) |
 | C101 | [收起及移动 noVNC 控制条][deb] | 已覆盖 | 工具栏可置顶，按键栏可收起。全屏可隐藏工具栏，通过右侧把手重新展开。 [实现](../../src/Floating.tsx) |
 | C102 | [用本地缩放适应窗口或恢复原尺寸][vbase] | 已覆盖 | 支持双指捏合、缩放滑块、适应屏幕及原始尺寸。 [实现](../../src/console/Desktop.tsx) |
-| C103 | [裁剪到窗口并单独控制拖动画面][deb] | 已覆盖 | 移动画面模式只平移视口。也可直接触摸、双击拖动与锁定拖动。竖屏可在留白处显示触控板与独立滚动区。 [实现](../../src/console/surface.ts) |
-| C104 | [请求远端桌面跟随窗口调整分辨率][settings] | 已覆盖 | 可请求远端分辨率跟随手机窗口，依赖服务器支持。 [实现](../../src/console/Desktop.tsx) |
+| C103 | [裁剪到窗口并单独控制拖动画面][deb] | 已覆盖 | 移动画面模式只平移视口。也可直接触摸、双击拖动与锁定拖动。竖屏可在留白处显示可调高度的触控板与独立滚动区，双指可横向或纵向滚动。 [实现](../../src/console/surface.ts) |
+| C104 | [请求远端桌面跟随窗口调整分辨率][settings] | 已覆盖 | 在本次连接中主动开启，需远端支持。软键盘、后台会话与浮窗暂停调整。 [实现](../../src/console/Desktop.tsx) |
 | C105 | [按远端帧缓冲变化自动调整弹窗尺寸][vbase] | 已覆盖 | 应用内浮窗可跟随远端帧缓冲尺寸变化，限制在设备可用范围。 [实现](../../src/Floating.tsx) |
 | C106 | [全屏切换并调整缩放][fullscreen] | 已覆盖 | 支持沉浸全屏、手动横屏及系统返回退出全屏。切换时保留原通道。 [实现](../../src/Floating.tsx) |
 | C107 | [切换本地光标][cursor] | 已覆盖 | 触控板显示本地指针，可启用移动放大镜。直接触摸可切换本地指针。 [实现](../../src/console/Desktop.tsx) |
@@ -148,8 +148,8 @@
 | C109 | [显示触摸键盘并向远端输入][deb] | 已覆盖 | 支持输入法、重复按键和带换行确认的分批文本输入。 [实现](../../src/console/Desktop.tsx) |
 | C110 | [发送 Tab、Esc 与 Ctrl+Alt+Del][deb] | 已覆盖 | 提供常用组合键、导航键、编辑键、F1 至 F12。 [实现](../../src/console/Desktop.tsx) |
 | C111 | [锁定 Ctrl、Alt、Windows 修饰键并组合后续输入][deb] | 已覆盖 | 单击修饰下一次输入，双击锁定，切后台或收起时释放。 [实现](../../src/console/Desktop.tsx) |
-| C112 | [向客户机发送剪贴板文本][clipboard] | 已覆盖 | 可预览文本，再按需写入支持剪贴板的客户机。 [实现](../../src/console/Desktop.tsx) |
-| C113 | [在剪贴板面板接收远端文本][clipboard] | 已覆盖 | 可查看远端剪贴板并手动复制至手机。 [实现](../../src/console/Desktop.tsx) |
+| C112 | [向客户机发送剪贴板文本][clipboard] | 已覆盖 | 可预览文本，再按需写入支持剪贴板的客户机。中文等字符的传输取决于扩展剪贴板协商。 [实现](../../src/console/Desktop.tsx) |
+| C113 | [在剪贴板面板接收远端文本][clipboard] | 已覆盖 | 可查看远端剪贴板并手动复制至手机。[原生层][bridge]为手动复制的内容设置敏感文本标记。 |
 | C114 | [在 PVE 命令面板启动、关机或强制停止 VM 和 CT][commands] | 已覆盖 | 电源菜单按状态提供启动、关机和强制停止。 [实现](../../src/Console.tsx) |
 | C115 | [在会话内强制重置、暂停或恢复 QEMU][vbase] | 已覆盖 | QEMU 电源菜单提供重置、暂停与恢复。 [实现](../../src/Console.tsx) |
 | C116 | [手动重载 noVNC][commands] | 已覆盖 | 可手动重建当前图形连接。 [实现](../../src/Console.tsx) |
@@ -159,13 +159,13 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| C118 | [终端认证、收发 UTF-8 字符并保持连接][xterm] | 已覆盖 | [连接](../../src/console/useTerminal.ts) 识别分段 OK，按[字节长度][model]发送输入，每 30 秒保活。支持组合键、命令预览与回看。 |
+| C118 | [终端认证、收发 UTF-8 字符并保持连接][xterm] | 已覆盖 | [连接](../../src/console/useTerminal.ts) 识别分段 OK，按[字节长度][model]发送输入，保留二进制鼠标报告，每 30 秒保活。支持横滑光标、组合键、命令预览与回看。 |
 | C119 | [尺寸变化后调整终端行列并通知远端][xterm] | 已覆盖 | [终端](../../src/console/useTerminal.ts) 根据可视区域调整行列，支持至少 80 列与横向查看，按 `1:` 帧通知远端。 |
 | C120 | [连接成功后自动聚焦终端][xterm] | 已覆盖 | 握手完成后聚焦终端。 [实现](../../src/console/Shell.tsx) |
 | C121 | [终端中启动停机客户机并重新连接][xterm] | 已覆盖 | 停机实例在当前页面启动并等待重新连接。 [实现](../../src/Console.tsx) |
-| C122 | [识别迁移锁、迁移目标或容器重启后重连][xterm] | 已覆盖 | 检测迁移锁与节点变化，支持容器重启后重连。 [实现](../../src/Console.tsx) |
+| C122 | [识别迁移锁、迁移目标或容器重启后重连][xterm] | 已覆盖 | 检测迁移锁与节点变化，支持容器重启后重连。异常断线触发自动重连时保留上次输出末尾 400 行供回看。 [实现](../../src/Console.tsx) |
 | C123 | [区分连接失败、会话关闭与重连中，显示错误码][xterm] | 已覆盖 | 反馈失败、重连或关闭状态并转发 WebSocket 关闭码。 [实现](../../src/Console.tsx) |
-| C124 | [离开活动终端前请求确认][xterm] | 已覆盖 | 返回时弹出断开确认，可取消并继续使用。 [实现](../../src/main.tsx) |
+| C124 | [离开活动终端前请求确认][xterm] | 已覆盖 | 确认框显示目标与连接方式，只断开当前会话。切换到另一个已打开的会话保留原终端。 [实现](../../src/main.tsx) |
 
 [password]: https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/src/window/PasswordEdit.js#L25-L62
 [manager]: https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog#L1

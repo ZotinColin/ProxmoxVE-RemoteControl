@@ -69,6 +69,9 @@ internal class PveSession(profile: Profile) : Closeable {
         .retryOnConnectionFailure(false)
         .apply { configurePin(profile) }
         .build()
+    // An idle desktop can go quiet for minutes. Limit WebSocket heartbeats to
+    // console connections and share the session's certificate pin and dispatcher.
+    private val consoleClient by lazy { client.newBuilder().pingInterval(30, TimeUnit.SECONDS).build() }
     private var authorization: String? = null
     @Volatile private var ticket: JSONObject? = null
     @Volatile private var closed = false
@@ -202,7 +205,7 @@ internal class PveSession(profile: Profile) : Closeable {
         require(path.endsWith("/vncwebsocket")) { "无效控制台路径" }
         val request = authenticated(profile.url.api(path, params), false)
             .header("Sec-WebSocket-Protocol", "binary").build()
-        return client.newWebSocket(request, listener)
+        return consoleClient.newWebSocket(request, listener)
     }
 
     private fun execute(request: Request, preview: Boolean = false, started: ((Call) -> Unit)? = null): Any {

@@ -3,7 +3,7 @@ import {ClipboardPaste,RotateCw,type LucideIcon} from 'lucide-react'
 import {native} from '../core'
 import {Button} from '../ui'
 import {useFrame} from '../Floating'
-import {namesForKey,physical,repeatKeys} from './keys'
+import {hardwareAction,namesForKey,repeatKeys} from './keys'
 
 export function DockButton({icon:Icon,label,title,pressed,onClick,disabled}:{icon:LucideIcon,label:string,title?:string,pressed?:boolean,onClick:()=>void,disabled?:boolean}){
   return <button type="button" className="dock-button" aria-label={title||label} aria-pressed={pressed}
@@ -42,7 +42,7 @@ export function Key({name,press,pressed,locked,disabled}:{name:string,press:(s:s
 const mark='\u200b'
 export function Ime({input,active,send,press,paste,disabled}:{
   input:RefObject<HTMLInputElement|null>,active:(on:boolean)=>void,send:(text:string)=>void,
-  press:(key:string)=>void,paste:(text:string)=>void,disabled:boolean
+  press:(key:string,hardware?:string[])=>void,paste:(text:string)=>void,disabled:boolean
 }){
   const composing=useRef(false)
   const commit=(field:HTMLInputElement)=>{
@@ -63,14 +63,18 @@ export function Ime({input,active,send,press,paste,disabled}:{
     onCompositionEnd={e=>{composing.current=false;commit(e.currentTarget)}}
     onInput={e=>{if(!(e.nativeEvent as InputEvent).isComposing)commit(e.currentTarget)}}
     onKeyDown={e=>{
-      if(composing.current||e.nativeEvent.isComposing||e.keyCode===229)return
-      const key=physical[e.code]||physical[e.key]
-      if(key&&key!=='空格'){e.preventDefault();press(key)}
+      if(composing.current||e.nativeEvent.isComposing||e.keyCode===229||e.getModifierState('AltGraph'))return
+      const action=hardwareAction(e)
+      if(action){e.preventDefault();press(action.key,action.mods)}
     }}/>
 }
 
 export async function readClipboard():Promise<string>{
   return window.Native?native<string>('pasteText'):navigator.clipboard.readText()
+}
+export async function copyConsoleText(text:string){
+  if(window.Native)await native('copyConsoleText',{text})
+  else await navigator.clipboard.writeText(text)
 }
 export function PasteButton({onText,onError}:{onText:(s:string)=>void,onError:(s:string)=>void}){
   return <Button icon={ClipboardPaste} onClick={async()=>{

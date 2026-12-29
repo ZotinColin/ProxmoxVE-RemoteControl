@@ -1,4 +1,24 @@
-export type Viewer='html5'|'xtermjs'|'vv'|'monitor'
+import {label} from './model.ts'
+import type {Session} from './console/sessions.ts'
+const ports=['serial0','serial1','serial2','serial3'] as const
+export type SerialPort=typeof ports[number]
+export type Viewer='html5'|'xtermjs'|'vv'|'monitor'|SerialPort
+export const names:Record<Viewer,string>={
+  html5:'noVNC',xtermjs:'终端',vv:'SPICE',monitor:'Monitor',
+  serial0:'串口 0',serial1:'串口 1',serial2:'串口 2',serial3:'串口 3'
+}
+export const isSerial=(mode?:Viewer):mode is SerialPort=>!!mode&&mode.startsWith('serial')
+export function serialPorts(config?:Record<string,unknown>){
+  const available=ports.filter(k=>config?.[k]==='socket')
+  const display=String(config?.vga??'').match(/(?:^|,)\s*(?:type=)?(serial[0-3])(?:,|$)/)?.[1]
+  return available.sort((a,b)=>Number(b===display)-Number(a===display))
+}
+export function sessionName({page:{resource,cmd},mode}:Session){
+  const name=label(resource)
+  const action=cmd==='ceph_install'?'Ceph 安装':cmd==='upgrade'?'系统升级':
+    mode==='xtermjs'&&resource.type==='qemu'?'串口':mode?names[mode]:'控制台'
+  return [name,resource.name&&resource.vmid,action].filter(Boolean).join(' · ')
+}
 export function chooseViewer(preferred:string,vm:boolean,serial:boolean,spice:boolean):Viewer {
   if(preferred==='html5')return 'html5'
   if(preferred==='xtermjs'||(!preferred&&!vm))return serial?'xtermjs':spice?'vv':'html5'

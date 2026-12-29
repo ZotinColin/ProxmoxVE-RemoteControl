@@ -190,6 +190,8 @@ jobs:
 
           同版本 Web 功能对照表见下方 web-comparison.html，可离线筛选。
 
+          [手机控制台操作指南](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/console.md) · [功能对照与更新记录](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/audit/README.md)
+
           SHA-256 \`$(cut -d' ' -f1 SHA256SUMS)\`
           END
           gh release create "v$VERSION" PVE-Remote.apk SHA256SUMS web-comparison.html \

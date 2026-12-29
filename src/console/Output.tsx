@@ -1,12 +1,15 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowDown,ArrowUp,CaseSensitive,Copy,Download,RefreshCw} from 'lucide-react'
 import {native,useApp} from '../core'
-import {Button,Sheet} from '../ui'
+import {Button,Sheet,Tabs} from '../ui'
+import {copyConsoleText} from './Controls'
 import {searchText} from './terminal'
 
-export function Output({read,close,insert}:{read:()=>string,close:()=>void,insert?:(s:string)=>void}){
+type Props={read:()=>string,close:()=>void,insert?:(s:string)=>void,previous?:string,started?:boolean}
+export function Output({read,close,insert,previous='',started=true}:Props){
   const {demo}=useApp()
-  const [text,capture]=useState(read)
+  const [before,prior]=useState(!!previous&&!started)
+  const [text,capture]=useState(()=>before?previous:read())
   const [query,search]=useState(''),[sensitive,exact]=useState(false)
   const [index,navigate]=useState(0),[message,report]=useState(''),[selected,select]=useState('')
   const [saving,save]=useState(false)
@@ -30,8 +33,8 @@ export function Output({read,close,insert}:{read:()=>string,close:()=>void,inser
     select('');report('');navigate(0)
   }
   async function copy(){
-    try{await navigator.clipboard.writeText(selected||text);report(selected?'已复制选区':'已复制全部内容')}
-    catch{report('请长按文本复制')}
+    try{await copyConsoleText(selected||text);report(selected?'已复制选区':'已复制全部内容')}
+    catch(e){report((e as Error).message||'请长按文本复制')}
   }
   async function exportLog(){
     save(true)
@@ -45,6 +48,9 @@ export function Output({read,close,insert}:{read:()=>string,close:()=>void,inser
     {!demo&&<Button icon={Download} aria-label="导出文本" disabled={saving||!text} onClick={exportLog}/>}
   </>}>
     <div className="output-search">
+      {!!previous&&<Tabs value={before?'previous':'current'} items={[
+        {value:'current',label:'本次连接'},{value:'previous',label:'断线前输出'}
+      ]} onChange={v=>{prior(v==='previous');capture(v==='previous'?previous:read());reset()}}/>}
       <div className="remote-bar">
         <input type="search" aria-label="搜索输出" placeholder="搜索输出" enterKeyHint="search" value={query} autoCapitalize="off" autoComplete="off" spellCheck={false}
           onChange={e=>{search(e.target.value);reset()}} onKeyDown={e=>{if(e.key==='Enter'){navigate(current+1);e.currentTarget.blur()}}}/>
@@ -55,7 +61,8 @@ export function Output({read,close,insert}:{read:()=>string,close:()=>void,inser
       <div className="between">
         <small role="status">{query?(hits.length?current+1+' / '+hits.length:'没有匹配结果'):selected?'已选 '+selected.length+' 个字符':'长按选择文本'}</small>
         {message&&<small role="status">{message}</small>}
-        <Button variant="plain" icon={RefreshCw} aria-label="刷新输出快照" onClick={()=>{capture(read());reset()}}/>
+        {before?<small>最多保留末尾 400 行</small>:
+          <Button variant="plain" icon={RefreshCw} aria-label="刷新输出快照" onClick={()=>{capture(read());reset()}}/>}
       </div>
       <pre className="log" ref={area}>{pos==null?text||'暂无输出':<>{text.slice(0,pos)}<mark ref={mark}>{text.slice(pos,pos+query.length)}</mark>{text.slice(pos+query.length)}</>}</pre>
     </div>

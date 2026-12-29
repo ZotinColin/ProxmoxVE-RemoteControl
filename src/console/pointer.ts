@@ -1,8 +1,8 @@
-import {align,bound,center,clamp,distance,fitScale,followPointer,inside,mouseButtons,pointerFrame,toGuest,toScreen,
+import {align,bound,center,clamp,distance,fitScale,followPointer,holdDelay,inside,mouseButtons,pointerFrame,toGuest,toScreen,
   type Point,type PointerMode,type Size,type View} from './geometry.ts'
 
 type Start={at:Point,last:Point,time:number,moved:boolean,double:boolean,clickable:boolean}
-type Pair={gap:number,mid:Point,zoom:number,anchor:Point,fromPad:boolean,action?:'wheel'|'zoom'}
+type Pair={a:Point,b:Point,gap:number,mid:Point,zoom:number,anchor:Point,fromPad:boolean,tap:boolean,action?:'x'|'y'|'zoom'|'ignore'}
 type Display='fit'|'clip'|'remote'|'custom'
 
 export class PointerController {
@@ -113,34 +113,48 @@ export class PointerController {
   }
   down(id:number,at:Point,time:number){
     this.touches.set(id,at)
+    if(this.pair){this.pair.action='ignore';return}
     if(this.touches.size===1){
       const double=!!this.tap&&time-this.tap.time<=320&&distance(this.tap.at,at)<22
       this.start={at,last:at,time,moved:false,double,clickable:inside(toGuest(at,this.view),this.frame)}
     }else if(this.touches.size===2){
       this.up();this.held=false;this.start=this.tap=undefined;this.scroll=0
-      const {mid,gap}=this.fingers()
+      const {a,b,mid,gap}=this.fingers()
       const fromPad=this.mode==='pad'&&mid.y>=this.box.height
-      this.pair={mid,gap:Math.max(1,gap),zoom:this.view.scale,fromPad,anchor:fromPad?this.position:toGuest(mid,this.view)}
+      const anchor=fromPad?this.position:toGuest(mid,this.view)
+      this.pair={a,b,mid,gap:Math.max(1,gap),zoom:this.view.scale,fromPad,anchor,
+        tap:this.mode==='pad'||inside(anchor,this.frame)}
       this.changed()
     }
   }
   private fingers(){
     const [a,b]=this.touches.values()
-    return {mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},gap:distance(a,b)}
+    return {a,b,mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},gap:distance(a,b)}
   }
   private multi(pair:Pair){
-    const {mid,gap}=this.fingers()
-    if(Math.abs(gap-pair.gap)>Math.max(10,pair.gap*.09))pair.action='zoom'
-    if(!pair.action&&distance(pair.mid,mid)>8){
-      pair.action=this.mode==='pad'&&!this.readOnly?'wheel':'zoom'
+    if(pair.action==='ignore')return
+    const {a,b,mid,gap}=this.fingers()
+    if(!pair.action){
+      const first=distance(a,pair.a),second=distance(b,pair.b)
+      if(Math.max(first,second)<8)return
+      pair.tap=false
+      // Android reports each contact separately. Let the second finger catch up
+      // before deciding whether parallel motion is a swipe or a pinch.
+      if(Math.min(first,second)<3&&Math.max(first,second)<44)return
+      const spread=Math.abs(gap-pair.gap),travel=distance(mid,pair.mid)
+      if(spread>Math.max(10,pair.gap*.09,travel))pair.action='zoom'
+      else if(travel>8){
+        pair.action=this.mode==='pad'&&!this.readOnly
+          ?(Math.abs(pair.mid.x-mid.x)>Math.abs(pair.mid.y-mid.y)?'x':'y'):'zoom'
+      }
     }
     if(pair.action==='zoom'){
       this.display='custom'
       this.view=align(this.frame,this.box,pair.zoom*gap/pair.gap,pair.anchor,pair.fromPad?center(this.box):mid)
       this.changed()
-    }else if(pair.action==='wheel'){
-      this.scroll+=pair.mid.y-mid.y;pair.mid=mid
-      if(Math.abs(this.scroll)>=24){this.wheel(this.scroll);this.scroll%=24}
+    }else if(pair.action){
+      this.scroll+=pair.mid[pair.action]-mid[pair.action];pair.mid=mid
+      if(Math.abs(this.scroll)>=24){this.wheel(this.scroll,pair.action==='x');this.scroll%=24}
     }
   }
   move(id:number,at:Point){
@@ -171,11 +185,11 @@ export class PointerController {
   }
   end(id:number,at:Point,time:number){
     if(!this.touches.has(id))return
-    if(this.start&&distance(this.start.last,at)>0)this.move(id,at)
+    if(this.pair||this.start&&distance(this.start.last,at)>0)this.move(id,at)
     this.touches.delete(id)
     if(this.pair){
       if(this.touches.size===0){
-        if(!this.pair.action&&!this.readOnly&&this.mode!=='pan'){
+        if(this.pair.tap&&!this.pair.action&&!this.readOnly&&this.mode!=='pan'){
           if(this.mode==='touch')this.position=bound(this.pair.anchor,this.frame)
           this.click(4)
         }
@@ -192,10 +206,14 @@ export class PointerController {
       if(!s.clickable)return
       if(!s.double)this.position=bound(toGuest(s.at,this.view),this.frame)
     }
-    const right=time-s.time>=480
+    const right=time-s.time>=holdDelay
     if(!right&&!this.held)this.tap={at,time}
     this.click(right?4:1)
     this.changed()
   }
   get cursor(){return toScreen(this.position,this.view)}
+  get canHold(){
+    return !!this.start&&!this.start.moved&&!this.held&&!this.readOnly&&
+      (this.mode==='pad'||this.mode==='touch'&&this.start.clickable)
+  }
 }
