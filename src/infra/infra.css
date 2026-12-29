@@ -1,0 +1,12 @@
+.infra-log-tools {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px}
+.infra-log {font-size:.8125rem;line-height:1.65;margin:0;user-select:text}
+.infra-capacity {display:flex;flex-direction:column;gap:8px}
+.infra-capacity strong {font-size:1.375rem}
+.infra-capacity meter {display:block;width:100%;height:12px;background:none}
+.infra-capacity meter::-webkit-meter-bar {background:var(--soft);border:0}
+.infra-capacity meter::-webkit-meter-optimum-value {background:var(--accent);border-radius:8px}
+.infra-capacity meter::-webkit-meter-suboptimum-value {background:var(--danger)}
+.infra-capacity meter::-webkit-meter-even-less-good-value {background:var(--danger)}
+.infra-actions>.button {flex:auto}
+.infra-alert {font-size:.875rem;color:var(--accent)}
+select.infra-content {min-height:48px;width:auto;padding:8px 12px}

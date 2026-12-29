@@ -1,0 +1,65 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: 检查并构建界面
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 准备 Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: 运行原生测试并签名
+        env:
+          STORE_BASE64: ${{ secrets.PVE_KEYSTORE_BASE64 }}
+          PVE_SIGN_PASSWORD: ${{ secrets.PVE_SIGN_PASSWORD }}
+          PVE_SIGN_ALIAS: ${{ secrets.PVE_SIGN_ALIAS }}
+          PVE_SIGN_STORE: ${{ runner.temp }}/release.p12
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$PVE_SIGN_STORE"' EXIT
+          if [[ -n "$STORE_BASE64" ]]; then
+            printf '%s' "$STORE_BASE64" | base64 --decode > "$PVE_SIGN_STORE"
+            test -n "$PVE_SIGN_PASSWORD" && test -n "$PVE_SIGN_ALIAS" || exit 1
+          else
+            echo "本次使用一次性签名，跨构建安装需卸载旧版。" >> "$GITHUB_STEP_SUMMARY"
+            export PVE_SIGN_PASSWORD="$(openssl rand -hex 28)"
+            echo "::add-mask::$PVE_SIGN_PASSWORD"
+            export PVE_SIGN_ALIAS=preview
+            keytool -genkeypair -storetype PKCS12 -keystore "$PVE_SIGN_STORE" -alias "$PVE_SIGN_ALIAS" -storepass:env PVE_SIGN_PASSWORD -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=PVE Remote Preview'
+          fi
+          unset STORE_BASE64
+          ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+          mkdir output
+          cp app/build/outputs/apk/release/app-release.apk output/PVE-Remote.apk
+          cd output
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs PVE-Remote.apk
+          unzip -tq PVE-Remote.apk assets/www/index.html
+          sha256sum PVE-Remote.apk | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PVE-Remote-Android
+          path: output/
+          if-no-files-found: error
+          retention-days: 30

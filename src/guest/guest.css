@@ -1,0 +1,12 @@
+.guest-pair,.guest-usage {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.guest-check {display:flex;align-items:center;gap:8px;min-height:48px}
+.guest-check input {flex:none;margin:0}
+.guest-quick {display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+.guest-quick button:not(.icon) {flex:1 1 auto;padding-inline:12px}
+.guest-usage {gap:20px}
+.guest-usage strong {display:block;font-size:1.375rem;font-weight:600}
+.guest-usage>div>div {margin:6px 0;height:5px;background:var(--soft);border-radius:4px}
+.guest-usage span {display:block;height:100%;background:var(--brand);border-radius:inherit}
+.guest-usage small svg {margin-right:4px}
+.guest-usage small {display:block}
+@media(max-width:340px) {.guest-pair {grid-template-columns:1fr}}

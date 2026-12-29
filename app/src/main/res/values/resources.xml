@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PVE Remote</string>
+    <string name="update_webview">请更新 Android System WebView 或 Chrome 后重试</string>
+    <color name="launcher_bg">#191B1E</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5F6F7</item>
+        <item name="android:colorAccent">#EA5C1D</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

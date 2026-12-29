@@ -1,0 +1,143 @@
+package com.zotincolin.pveremote
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+
+private const val ORIGIN = "https://appassets.androidplatform.net"
+private const val ENTRY = "$ORIGIN/assets/www/index.html"
+private const val CONTENT_POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+class MainActivity : ComponentActivity() {
+    private lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    private lateinit var bridge: Bridge
+    private var upload: ((Uri?) -> Unit)? = null
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val callback = upload
+        upload = null
+        callback?.invoke(uri)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+        val chrome = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull()
+        if ((chrome != null && chrome < 105) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            setContentView(TextView(this).apply {
+                setText(R.string.update_webview)
+                gravity = Gravity.CENTER
+            })
+            return
+        }
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        root = FrameLayout(this)
+        web = WebView(this)
+        root.addView(web)
+        setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(root)
+
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowContentAccess = false
+            allowFileAccess = false
+            setSupportMultipleWindows(false)
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                val uri = request.url
+                if (uri.toString().startsWith("$ORIGIN/assets/www/")) {
+                    loader.shouldInterceptRequest(uri)?.let { local ->
+                        if (uri.toString() == ENTRY) {
+                            local.responseHeaders = mapOf("Content-Security-Policy" to CONTENT_POLICY)
+                        }
+                        return local
+                    }
+                }
+                return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
+            }
+        }
+
+        bridge = Bridge(
+            applicationContext, ::evaluate,
+            openWeb = { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+            setTheme = ::setPalette,
+            pickFile = { callback ->
+                check(upload == null) { "正在选择文件" }
+                picker.launch(arrayOf("*/*"))
+                upload = callback
+            }
+        )
+        WebViewCompat.addWebMessageListener(web, "Native", setOf(ORIGIN)) { _, message, _, main, _ ->
+            if (main) message.data?.let { bridge.receive(it) }
+        }
+        onBackPressedDispatcher.addCallback(this) {
+            web.evaluateJavascript("window.appBack?.() === true") { handled ->
+                if (handled != "true") finish()
+            }
+        }
+        web.loadUrl(ENTRY)
+    }
+
+    private fun setPalette(dark: Boolean) {
+        root.setBackgroundColor(Color.parseColor(if (dark) "#101113" else "#F4F5F6"))
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+
+    private fun evaluate(source: String) {
+        runOnUiThread {
+            if (!isDestroyed && !isFinishing) web.evaluateJavascript(source, null)
+        }
+    }
+
+    override fun onDestroy() {
+        upload = null
+        if (::bridge.isInitialized) {
+            bridge.close()
+            root.removeView(web)
+            web.destroy()
+        }
+        super.onDestroy()
+    }
+}

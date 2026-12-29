@@ -1,0 +1,92 @@
+import {useState} from 'react'
+import {Box, Check, ChevronDown, ChevronRight, Cpu, HardDrive, Monitor, MonitorDot, Pin, Search, Server, SlidersHorizontal, X, type LucideIcon} from 'lucide-react'
+import {bytes, duration, isGuest, isOn, label, percent, resourcePath, useApp, usePreference, useQuery, type Resource} from './core'
+import {Button, Field, Group, Row, Section, Sheet, State, Status, Tabs, Trend} from './ui'
+import {TaskList} from './Tasks'
+
+export const resourceKinds:Record<string,string>={node:'节点',qemu:'虚拟机',lxc:'容器',storage:'存储'}
+const icons:Record<string,LucideIcon>={node:Server,qemu:Monitor,lxc:Box,storage:HardDrive}
+export const resourceKind=(r:Resource)=>isGuest(r)?'guest':r.type as 'node'|'storage'
+function Summary({node,choose}:{node:Resource,choose:()=>void}){
+  const {open}=useApp()
+  const history=useQuery<any[]>(isOn(node)?resourcePath(node)+'/rrddata':'',{timeframe:'hour'},60000)
+  return <section className="summary">
+    <div className="between">
+      <button className="choose" onClick={choose}><Server size={20}/>{node.node}<ChevronDown size={17}/></button>
+      <button className="node-link" onClick={()=>open({kind:'node',resource:node})}><Status value={node.status}/><ChevronRight size={16}/></button>
+    </div>
+    <div className="load-copy"><div><small>CPU 使用率</small><strong>{percent(node.cpu)}</strong></div>
+      <div><small>过去 1 小时</small><small>{isOn(node)&&node.uptime?'运行 '+duration(node.uptime):''}</small></div></div>
+    {history.data&&!history.error?<Trend data={history.data}/>:<div className="chart-error">{isOn(node)?<State {...history} retry={history.reload}/>:<small>节点离线</small>}</div>}
+    <div className="gauge-pair"><Gauge name="内存" current={node.mem} max={node.maxmem}/><Gauge name="根分区" current={node.disk} max={node.maxdisk}/></div>
+  </section>
+}
+function Gauge({name,current,max}:{name:string,current:number,max:number}){
+  const n=current/max
+  return <div><div className="between"><small>{name}</small><b>{percent(n)}</b></div><div className="meter"><span style={{width:(!Number.isFinite(n)?0:Math.min(100,n*100))+'%'}}/></div><small>{bytes(current)} / {bytes(max)}</small></div>
+}
+function ResourceList({items,pins}:{items:Resource[],pins:string[]}){
+  const {open}=useApp()
+  return <Group>{items.map(r=>{
+    const Icon=r.template?MonitorDot:icons[r.type]
+    return <button type="button" key={r.id} className="row resource" onClick={()=>open({kind:resourceKind(r),resource:r})}>
+      <span className="tile"><Icon size={21}/></span><span className="row-copy"><span>{label(r)}{pins.includes(r.id)&&<Pin size={13}/>}</span>
+        <small>{r.type==='node'?r.maxcpu+' 核 · '+bytes(r.maxmem):[r.vmid||r.plugintype,r.node].filter(Boolean).join(' · ')}</small></span>
+      {r.template?<small>模板</small>:<Status value={r.status}/>}<ChevronRight size={16} className="chev"/>
+    </button>
+  })}</Group>
+}
+export function Overview({browse,pins}:{browse:(kind:string)=>void,pins:string[]}){
+  const {resources,profile}=useApp()
+  const [pick,show]=useState(false)
+  const [selected,select]=usePreference('node.'+profile.id,'')
+  const nodes=resources.filter(r=>r.type==='node')
+  const node=nodes.find(n=>n.node===selected)??nodes.find(isOn)??nodes[0]
+  const pinned=resources.filter(r=>pins.includes(r.id))
+  const items=pinned.length?pinned:resources.filter(isGuest).sort((a,b)=>Number(isOn(b))-Number(isOn(a))).slice(0,4)
+  return <div className="overview">
+    <div className="stack">
+      {node&&<Summary node={node} choose={()=>show(true)}/>}
+      <div className="totals panel">{['qemu','lxc','storage'].map(k=>{
+        const Icon=icons[k], all=resources.filter(r=>r.type===k&&!r.template)
+        return <button key={k} onClick={()=>browse(k)}><span><Icon size={17}/>{resourceKinds[k]}</span>
+        <b>{all.filter(isOn).length}<small> / {all.length}</small></b></button>
+      })}</div>
+    </div>
+    <div className="stack">
+      {!!items.length&&<Section title={pinned.length?'已置顶':'实例'} action={<Button variant="plain" onClick={()=>browse('all')}>全部资源 <ChevronRight size={15}/></Button>}>
+        <ResourceList items={items} pins={pins}/></Section>}
+      <Section title="最近任务"><TaskList short/></Section>
+    </div>
+    {pick&&<Sheet title="切换节点" onClose={()=>show(false)}><Group>
+      {nodes.map(r=><Row key={r.id} icon={Server} title={r.node} sub={<Status value={r.status}/>} end={r.id===node.id?<Check/>:percent(r.cpu)} onClick={()=>{select(r.node);show(false)}}/>)}
+    </Group></Sheet>}
+  </div>
+}
+
+export function Inventory({kind,change,pins,focus}:{kind:string,change:(k:string)=>void,pins:string[],focus:boolean}){
+  const {resources}=useApp()
+  const [query,search]=useState(''),[node,host]=useState(''),[state,status]=useState(''),[sort,order]=useState('id'),[filter,show]=useState(false)
+  const [limit,more]=useState(60)
+  const list=resources.filter(r=>resourceKinds[r.type]&&(kind==='all'||r.type===kind)&&(!node||node===r.node)
+    &&(!state||(state==='on'?isOn(r):state==='off'?!isOn(r):state==='template'?r.template:pins.includes(r.id)))
+    &&[r.name,r.node,r.vmid,r.tags,r.storage,r.pool,r.type,r.plugintype].join(' ').toLowerCase().includes(query.toLowerCase().trim()))
+  list.sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id))||
+    (sort==='name'?label(a).localeCompare(label(b)):sort==='id'?(a.vmid??0)-(b.vmid??0):(b[sort]??0)-(a[sort]??0)))
+  return <div className="stack">
+    <div className="search-line"><div><Search size={19}/><input aria-label="搜索资源" autoFocus={focus} type="search" value={query} onChange={e=>search(e.target.value)} placeholder="名称、ID、节点或标签"/></div>
+      <Button icon={SlidersHorizontal} aria-label="筛选" variant={node||state||sort!=='id'?'primary':'soft'} onClick={()=>show(true)}/></div>
+    <Tabs items={Object.entries({all:'全部',...resourceKinds}).map(([value,label])=>({value,label}))} value={kind} onChange={change}/>
+    <div className="between"><small>{list.length} 项资源{node?' · '+node:''}</small>{(query||node||state)&&<Button icon={X} variant="plain" onClick={()=>{host('');status('');search('')}}>清除筛选</Button>}</div>
+    <ResourceList items={list.slice(0,limit)} pins={pins}/>
+    {limit<list.length&&<Button onClick={()=>more(limit+60)}>加载更多</Button>}
+    {!list.length&&<div className="state">未找到匹配的资源</div>}
+    {filter&&<Sheet title="筛选与排序" onClose={()=>show(false)} footer={<><Button onClick={()=>{host('');status('');order('id')}}>重置</Button><Button variant="primary" onClick={()=>show(false)}>查看 {list.length} 项</Button></>}>
+      <div className="stack">
+        <Field label="节点"><select value={node} onChange={e=>host(e.target.value)}><option value="">全部节点</option>{[...new Set(resources.map(r=>r.node).filter(Boolean))].map(n=><option key={n}>{n}</option>)}</select></Field>
+        <Field label="状态"><select value={state} onChange={e=>status(e.target.value)}><option value="">全部</option><option value="on">在线 / 运行中</option><option value="off">离线 / 已停止</option><option value="template">模板</option><option value="pin">已置顶</option></select></Field>
+        <Field label="排序"><select value={sort} onChange={e=>order(e.target.value)}><option value="id">ID</option><option value="name">名称</option><option value="cpu">CPU 从高到低</option><option value="mem">内存从高到低</option><option value="disk">磁盘从高到低</option></select></Field>
+      </div>
+    </Sheet>}
+  </div>
+}

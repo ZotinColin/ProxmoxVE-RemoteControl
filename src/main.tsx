@@ -1,0 +1,182 @@
+import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {
+  ArrowLeft, Archive, Box, Boxes, ChevronDown, ClipboardList, Database, ExternalLink, FileClock,
+  HardDrive, HeartPulse, LayoutDashboard, LogOut, Monitor, Pin, PinOff, Plus, RefreshCw,
+  Repeat2, Search, Server, Settings2, ShieldCheck, Users, type LucideIcon
+} from 'lucide-react'
+import {api, clock, Context, label, native, setDemo, taskNode, useApp, usePreference, useQuery, type Operation, type Page, type Profile} from './core'
+import {Button, Field, Group, Row, Section, Sheet, State, Tabs} from './ui'
+import {closeSheet, Login, Logo} from './Login'
+import {Inventory, Overview} from './Overview'
+import {TaskDetail, TaskList} from './Tasks'
+import {Guest, CreateGuest, Restore} from './guest'
+import {Datacenter, NodeDetail, StorageDetail, Firewall} from './infra'
+import {Extensions, categories} from './Extensions'
+import './theme.css'
+import './app.css'
+const Console=lazy(()=>import('./Console'))
+
+const destinations=[
+  ['home','概览',LayoutDashboard],['inventory','资源',Boxes],['tasks','任务',ClipboardList],['manage','管理',Settings2]
+] as const
+type Tab=typeof destinations[number][0]
+const sections:Record<string,[string,LucideIcon]>={
+  overview:['数据中心',Server],storage:['存储配置',Database],backup:['备份计划',Archive],replication:['复制计划',Repeat2],ha:['高可用',HeartPulse],
+  pools:['资源池',Boxes],access:['用户与权限',Users],firewall:['防火墙',ShieldCheck],log:['集群日志',FileClock],
+}
+function title(page:Page){
+  switch(page.kind){
+    case 'datacenter':return sections[page.initial||'overview'][0]
+    case 'more':return categories[page.category][0]
+    case 'task':return '任务详情'
+    case 'create':return page.type==='qemu'?'创建虚拟机':'创建容器'
+    case 'restore':return '恢复备份'
+    case 'console':return '控制台 · '+label(page.resource)
+    case 'firewall':return '防火墙 · '+label(page.resource)
+    default:return label(page.resource)
+  }
+}
+function Details({page:p}:{page:Page}){
+  switch(p.kind){
+    case 'guest':return <Guest resource={p.resource}/>
+    case 'firewall':return <Firewall resource={p.resource}/>
+    case 'storage':return <StorageDetail resource={p.resource}/>
+    case 'node':return <NodeDetail resource={p.resource}/>
+    case 'create':return <CreateGuest type={p.type} node={p.node}/>
+    case 'restore':return <Restore type={p.type} node={p.node} volume={p.volume}/>
+    case 'task':return <TaskDetail node={p.node} upid={p.upid}/>
+    case 'console':return <Suspense fallback={<State loading/>}><Console resource={p.resource}/></Suspense>
+    case 'datacenter':return <Datacenter initial={p.initial}/>
+    case 'more':return <Extensions category={p.category}/>
+  }
+}
+function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void}){
+  const {open,profile,demo,toast}=useApp()
+  const version=useQuery('/version')
+  return <div className="stack">
+    <Group><Row title={profile.name} sub={profile.user+' · '+(demo?'演示集群':profile.url)} icon={Server} onClick={settings} end={version.data?.version&&'PVE '+version.data.version}/></Group>
+    <Section title="集群"><Group>
+      <Row title="节点与系统" icon={HardDrive} onClick={()=>browse('node')}/>
+      {Object.entries(sections).map(([initial,[text,icon]])=><Row key={initial} icon={icon} title={text} onClick={()=>open({kind:'datacenter',initial})}/>)}
+    </Group></Section>
+    <Section title="高级管理"><Group>
+      {Object.entries(categories).map(([category,[text,icon]])=><Row key={category} icon={icon} title={text} onClick={()=>open({kind:'more',category})}/>)}
+    </Group></Section>
+    <Group>
+      {!demo&&<Row icon={ExternalLink} title="在浏览器打开 PVE" onClick={()=>native('openWeb').catch(e=>toast(e.message))}/>}
+      <Row title="连接与外观" icon={Settings2} onClick={settings}/>
+    </Group>
+    <small className="version">PVE Remote · 0.1.0</small>
+  </div>
+}
+
+type Pending={op:Operation,resolve:(ok:boolean)=>void}
+function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boolean,logout:()=>void,theme:string,onTheme:(s:string)=>void}){
+  const [interval,auto]=usePreference('poll',15)
+  const resources=useQuery<any[]>('/cluster/resources',undefined,interval*1000)
+  const [tab,choose]=useState<Tab>('home'),[kind,filter]=useState('all'),[focus,find]=useState(false)
+  const [stack,pages]=useState<Page[]>([])
+  const [modal,sheet]=useState(''),[pending,confirm]=useState<Pending>()
+  const [pins,pin]=usePreference<string[]>('pins.'+profile.id,[])
+  const [busy,working]=useState(false),[error,fail]=useState(''),[message,notify]=useState('')
+  const [tick,redraw]=useState(0)
+  const timer=useRef<number>(0), positions=useRef<number[]>([])
+  const page=stack.at(-1)
+  const target=page&&'resource' in page&&['guest','node','storage'].includes(page.kind)?page.resource:undefined
+  const pinned=target&&pins.includes(target.id)
+  function toast(text:string){notify(text);clearTimeout(timer.current);timer.current=window.setTimeout(()=>notify(''),3000)}
+  function go(t:Tab){find(false);choose(t);pages([]);positions.current=[];window.scrollTo(0,0)}
+  function browse(k:string,search=false){go('inventory');filter(k);find(search)}
+  function open(p:Page){positions.current.push(window.scrollY);pages(s=>[...s,p]);sheet('')}
+  function back(){pages(s=>s.slice(0,-1))}
+  useLayoutEffect(()=>{
+    if(positions.current.length>stack.length) window.scrollTo(0,positions.current.pop()??0)
+    else window.scrollTo(0,0)
+  },[stack.length])
+  useEffect(()=>{
+    window.appBack=()=>{if(closeSheet())return true;if(page)back();else if(tab!=='home')go('home');else return false;return true}
+  })
+  const run=(op:Operation)=>new Promise<boolean>(resolve=>{fail('');confirm({op,resolve})})
+  function cancel(){if(!busy){pending?.resolve(false);confirm(undefined)}}
+  async function execute(){
+    if(!pending||busy)return
+    const {op,resolve}=pending
+    working(true);fail('')
+    try{
+      const result=await api(op.path,op.method??'POST',op.params)
+      confirm(undefined);resolve(true);resources.reload();op.after?.()
+      if(typeof result==='string'&&result.startsWith('UPID:'))open({kind:'task',node:taskNode(result),upid:result})
+      else toast('操作已提交')
+    }catch(err){fail((err as Error).message)}
+    finally{working(false)}
+  }
+  const {data=[],loading,updated}=resources
+  const ctx={profile,demo,open,back,toast,resources:data,refresh:resources.reload,run}
+  const rootTitle=destinations.find(([k])=>k===tab)![1]
+  return <Context.Provider value={ctx}>
+    <div className={'app'+(page?.kind==='console'?' full':'')}>
+      <header className="app-bar">
+        {page?<><Button variant="plain" aria-label="返回" icon={ArrowLeft} onClick={back}/><h1>{title(page)}</h1>
+          {target&&<Button variant="plain" aria-label={pinned?'取消置顶':'置顶'} icon={pinned?PinOff:Pin} onClick={()=>{pin(pinned?pins.filter(k=>k!==target.id):[...pins,target.id]);toast(pinned?'已取消置顶':'已置顶到概览')}}/>}</>:<>
+          {tab==='home'?<button className="server-switch" onClick={()=>sheet('settings')}><Logo/><span>
+            <strong>{profile.name} <ChevronDown size={16}/></strong>
+            <small><i className={'dot'+(resources.error?' bad':'')}/>{demo?'演示集群':resources.error?'更新失败':updated?'已连接':'连接中'}{updated?' · '+clock(updated,true):''}</small>
+          </span></button>:<h1>{rootTitle}</h1>}
+          {tab==='home'&&<Button variant="plain" icon={Search} aria-label="搜索" onClick={()=>browse('all',true)}/>}
+          {tab!=='tasks'&&<Button variant="plain" className={loading?'spin':''} icon={RefreshCw} aria-label="刷新" onClick={()=>{resources.reload();redraw(t=>t+1)}}/>}
+          {(tab==='home'||tab==='inventory')&&<Button className="add" icon={Plus} aria-label="创建" onClick={()=>sheet('create')}/>}
+        </>}
+      </header>
+      <main hidden={!!page}>
+        <State loading={loading&&!resources.data} error={resources.error} retry={resources.reload}/>
+        {resources.error&&<Button icon={Server} onClick={()=>sheet('settings')}>连接设置</Button>}
+        {tab==='home'&&resources.data&&<Overview key={tick} browse={browse} pins={pins}/>}
+        {tab==='inventory'&&<Inventory kind={kind} change={filter} pins={pins} focus={focus}/>}
+        {tab==='tasks'&&<TaskList/>}
+        {tab==='manage'&&<Management key={tick} settings={()=>sheet('settings')} browse={browse}/>}
+      </main>
+      {stack.map((p,index)=><main key={index} hidden={p!==page} className="details"><Details page={p}/></main>)}
+      {!page&&<nav>{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{name}</button>)}</nav>}
+    </div>
+    {modal==='create'&&<Sheet title="创建" onClose={()=>sheet('')}><Group>
+      <Row icon={Monitor} title="虚拟机" sub="QEMU / KVM" onClick={()=>open({kind:'create',type:'qemu'})}/>
+      <Row icon={Box} title="容器" sub="LXC" onClick={()=>open({kind:'create',type:'lxc'})}/>
+    </Group></Sheet>}
+    {modal==='settings'&&<Sheet title="连接与外观" onClose={()=>sheet('')}><div className="stack">
+      <div><strong>{profile.name}</strong><p className="muted">{profile.user} · {demo?'演示集群':profile.url}</p></div>
+      <Field label="主题"><Tabs value={theme} onChange={onTheme} items={[{value:'auto',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]}/></Field>
+      <Field label="资源自动刷新"><select value={interval} onChange={e=>auto(+e.target.value)}>{[0,5,15,30,60].map(n=><option key={n} value={n}>{n?n+' 秒':'手动'}</option>)}</select></Field>
+      <Button icon={LogOut} onClick={logout}>{demo?'退出演示':'断开并切换服务器'}</Button>
+    </div></Sheet>}
+    {pending&&<Sheet title={pending.op.title} onClose={cancel} footer={<>
+      <Button disabled={busy} onClick={cancel}>取消</Button><Button variant={pending.op.danger?'danger':'primary'} disabled={busy||demo} onClick={execute}>{busy?'提交中…':'确认执行'}</Button>
+    </>}><div className="stack">
+      <p style={{whiteSpace:'pre-line'}}>{pending.op.detail||profile.name}</p>
+      {pending.op.detail&&<small>{profile.name} · {profile.user}</small>}
+      {demo&&<p className="muted">演示集群仅供查看，未提交更改。</p>}
+      {error&&<p role="alert" className="danger-text">{error}</p>}
+    </div></Sheet>}
+    {message&&<div role="status" className="toast">{message}</div>}
+  </Context.Provider>
+}
+function App(){
+  const [active,connect]=useState<{profile:Profile,demo:boolean}>()
+  const [theme,onTheme]=usePreference('theme','auto')
+  useLayoutEffect(()=>{
+    const system=matchMedia('(prefers-color-scheme:dark)')
+    function sync(){
+      const dark=theme==='auto'?system.matches:theme==='dark'
+      document.documentElement.classList.toggle('dark',dark)
+      if(window.Native)void native('theme',{dark})
+    }
+    sync();system.addEventListener('change',sync)
+    return ()=>system.removeEventListener('change',sync)
+  },[theme])
+  function logout(){
+    if(!active?.demo)void native('logout')
+    connect(undefined);setDemo(false);window.scrollTo(0,0)
+  }
+  return active?<Session {...active} logout={logout} theme={theme} onTheme={onTheme}/>:<Login connected={(profile,demo)=>{setDemo(demo);connect({profile,demo});window.scrollTo(0,0)}}/>
+}
+createRoot(document.getElementById('root')!).render(<App/>)

@@ -1,0 +1,177 @@
+package com.zotincolin.pveremote
+
+import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.Closeable
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+
+internal class PveError(
+    message: String,
+    val status: Int? = null,
+    val fingerprint: String? = null,
+    val challenge: String? = null
+) : Exception(message)
+
+private fun form(params: JSONObject, add: (String, String) -> Unit) {
+    fun field(key: String, item: Any) {
+        val value = when (item) {
+            true -> "1"
+            false -> "0"
+            else -> item.toString()
+        }
+        add(key, value)
+    }
+    params.keys().forEach { key ->
+        val item = params.get(key)
+        if (item is JSONArray) {
+            for (i in 0 until item.length()) if (!item.isNull(i)) field(key, item.get(i))
+        } else if (!params.isNull(key)) {
+            field(key, item)
+        }
+    }
+}
+
+/** Paths arrive with each segment already escaped. Query and form values arrive unescaped. */
+internal fun HttpUrl.api(path: String, query: JSONObject? = null): HttpUrl {
+    require(path.startsWith('/') && !path.startsWith("//") && path.none { it in "?#\\\r\n" })
+    val builder = newBuilder().addPathSegments("api2/json")
+    path.drop(1).split('/').forEach { part ->
+        val name = part.replace("%2e", ".", ignoreCase = true)
+        require(name != "." && name != "..") { "无效接口路径" }
+        builder.addEncodedPathSegment(part)
+    }
+    if (query != null) form(query) { key, value -> builder.addQueryParameter(key, value) }
+    return builder.build()
+}
+
+/** The client, its pool, cookies and optional pin are exclusive to this login. */
+internal class PveSession(val profile: Profile) : Closeable {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .writeTimeout(90, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .retryOnConnectionFailure(false)
+        .apply { configurePin(profile) }
+        .build()
+    private var authorization: String? = null
+    private var cookie: String? = null
+    private var csrf: String? = null
+    @Volatile private var closed = false
+
+    fun login(secret: String, otp: String, challenge: String) {
+        require(secret.isNotEmpty()) { "请输入密码或令牌密钥" }
+        try {
+            if (profile.token) {
+                require(profile.user.all { it.code in 33..126 } && secret.all { it.code in 33..126 }) {
+                    "请检查令牌 ID 与密钥，不能包含空格或非 ASCII 字符"
+                }
+                authorization = "PVEAPIToken=${profile.user}=$secret"
+                request("GET", "/cluster/resources", JSONObject().put("type", "node"))
+                return
+            }
+            val params = JSONObject().put("username", profile.user)
+            if (challenge.isNotBlank()) {
+                if (otp.isBlank()) throw PveError("请输入动态口令", challenge = challenge)
+                params.put("tfa-challenge", challenge).put("password", "totp:$otp")
+            } else {
+                params.put("password", secret)
+                if (otp.isNotBlank()) params.put("otp", otp)
+            }
+            val result = try {
+                request("POST", "/access/ticket", params) as? JSONObject
+                    ?: throw PveError("服务器未返回登录凭据")
+            } catch (error: PveError) {
+                if (challenge.isNotEmpty() && error.status == 401) {
+                    throw PveError("动态口令错误或已过期", 401, challenge = challenge)
+                }
+                throw error
+            }
+            val ticket = result.getString("ticket")
+            if (result.optInt("NeedTFA") == 1 || result.optBoolean("NeedTFA") || ticket.contains("!tfa!")) {
+                throw PveError("请输入动态口令", challenge = ticket)
+            }
+            csrf = result.getString("CSRFPreventionToken")
+            cookie = "PVEAuthCookie=" + URLEncoder.encode(ticket, "UTF-8").replace("+", "%20")
+        } catch (error: SSLException) {
+            if (profile.fingerprint != null) throw PveError("已固定的服务器证书不匹配或已失效，请核实后重新添加连接")
+            val pin = probeFingerprint(profile.url) ?: throw error
+            throw PveError("系统无法验证此服务器证书，请核对 SHA-256 指纹", fingerprint = pin)
+        }
+    }
+
+    private fun authenticated(url: HttpUrl, write: Boolean): Request.Builder {
+        check(!closed) { "连接已关闭" }
+        return Request.Builder().url(url).header("Accept", "application/json").apply {
+            authorization?.let { header("Authorization", it) }
+            cookie?.let { header("Cookie", it) }
+            if (write) csrf?.let { header("CSRFPreventionToken", it) }
+        }
+    }
+
+    fun request(method: String, path: String, params: JSONObject): Any {
+        require(method in setOf("GET", "POST", "PUT", "DELETE")) { "无效请求方法" }
+        val inBody = method == "POST" || method == "PUT"
+        val url = profile.url.api(path, if (inBody) null else params)
+        val body = if (inBody) FormBody.Builder().apply {
+            form(params) { key, value -> add(key, value) }
+        }.build() else null
+        return execute(authenticated(url, method != "GET").method(method, body).build())
+    }
+
+    fun upload(path: String, body: RequestBody): Any {
+        require(path.matches(Regex("/nodes/[^/]+/storage/[^/]+/upload"))) { "无效的上传路径" }
+        return execute(authenticated(profile.url.api(path), true).post(body).build())
+    }
+
+    fun openSocket(path: String, params: JSONObject, listener: WebSocketListener): WebSocket {
+        require(path.endsWith("/vncwebsocket")) { "无效控制台路径" }
+        val request = authenticated(profile.url.api(path, params), false)
+            .header("Sec-WebSocket-Protocol", "binary").build()
+        return client.newWebSocket(request, listener)
+    }
+
+    private fun execute(request: Request): Any {
+        return client.newCall(request).execute().use { response ->
+            val payload = try {
+                JSONObject(response.body?.string().orEmpty())
+            } catch (_: JSONException) { null }
+            if (!response.isSuccessful) {
+                val fields = payload?.optJSONObject("errors")?.let { details ->
+                    details.keys().asSequence().joinToString("\n") { "$it · ${details.optString(it)}" }
+                }
+                val reason = when (response.code) {
+                    401 -> if (request.url.encodedPath.endsWith("/access/ticket") || profile.token)
+                        "身份验证失败，请检查账户和凭据" else "会话已过期，请重新登录"
+                    403 -> "当前账户没有操作权限"
+                    404 -> "接口或资源不存在"
+                    in 300..399 -> "请直接填写 PVE 服务地址，无法跟随重定向"
+                    else -> response.message.ifBlank { "请求失败" }
+                }
+                val message = payload?.optString("message")?.takeIf { it.isNotBlank() } ?: reason
+                throw PveError(listOfNotNull("${response.code} · $message", fields).joinToString("\n"), response.code)
+            }
+            if (payload == null || !payload.has("data")) throw PveError("返回格式错误，请检查 PVE 服务地址")
+            payload.get("data")
+        }
+    }
+
+    override fun close() {
+        closed = true
+        client.dispatcher.cancelAll()
+        client.connectionPool.evictAll()
+        csrf = null
+        cookie = null
+        authorization = null
+    }
+}
