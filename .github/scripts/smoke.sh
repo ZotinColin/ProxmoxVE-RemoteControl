@@ -13,14 +13,19 @@ test -s "$apk"
   exit 1
 }
 
+# Keep a filtered log on the runner even if the emulator drops off ADB.
+adb logcat -T 1 AndroidRuntime:E chromium:E ActivityManager:W SurfaceFlinger:E \
+  OpenGLRenderer:E HWUI:E libEGL:E Watchdog:E libc:F '*:S' > "$out/logcat.txt" &
+log_pid=$!
 finish_smoke() {
   local status=$?
   if (( status != 0 )); then
-    adb exec-out screencap -p > "$out/failure.png" || true
-    adb logcat -d -t 500 AndroidRuntime:E chromium:E ActivityManager:W '*:S' > "$out/logcat.txt" || true
+    timeout 3s adb devices -l || true
+    timeout 8s adb exec-out screencap -p > "$out/failure.png" || true
     tail -60 "$out/logcat.txt"
   fi
-  adb shell am force-stop "$package" || true
+  kill "$log_pid" 2>/dev/null || true
+  timeout 5s adb shell am force-stop "$package" || true
   exit "$status"
 }
 trap finish_smoke EXIT
