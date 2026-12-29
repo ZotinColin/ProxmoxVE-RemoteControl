@@ -57,3 +57,20 @@ dialog:has(.composer) .sheet footer .button {min-width:0;padding-inline:5px;whit
   dialog:has(.composer,.output-search) .sheet-body {padding-top:4px}
   dialog:has(.composer,.output-search) .sheet footer {padding-block:4px}
 }
+/* In a short landscape WebView share one toolbar, leaving room for the
+   editable text and symbol strip, or the search controls and matching lines. */
+@media(min-width:580px) and (max-height:320px) {
+  dialog:has(.composer,.output-search) .sheet {
+    display:grid;grid-template-columns:minmax(0,1fr) auto 56px;grid-template-rows:auto minmax(0,1fr)
+  }
+  dialog:has(.composer,.output-search) .sheet>header {display:contents}
+  dialog:has(.composer,.output-search) .sheet>header h2 {grid-area:1/1;align-self:center;margin-left:var(--inset)}
+  dialog:has(.composer,.output-search) .sheet>header .button {grid-area:1/3;align-self:center}
+  dialog:has(.composer,.output-search) .sheet>footer {grid-area:1/2;border:0;padding:4px 14px;align-items:center}
+  dialog:has(.composer,.output-search) .sheet>footer .button {padding-inline:14px}
+  dialog:has(.composer,.output-search) .sheet>.sheet-body {grid-area:2/1/3/-1;min-height:0;overflow:auto;padding-block:4px 8px}
+  .composer textarea {max-height:clamp(50px,94dvh - 120px,8rem)}
+  .output-search {display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:5px 12px}
+  .output-search>:not(.remote-bar) {grid-column:1/-1}
+  .output-search .log {padding-block:5px;max-height:max(48px,94dvh - 125px)}
+}

@@ -81,7 +81,7 @@ export function Composer({initial,node,close,send,bracketed,draft,saveDraft}:Com
         {symbolKeys.map(k=><button key={k} className="remote-key" type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>add(k)}>{k}</button>)}
       </div>
       {undo&&<Button variant="plain" icon={Undo2} onClick={()=>change(undo)}>撤销替换</Button>}
-      {cmd.trimmed&&<small>已忽略末尾换行，回车由下方按钮控制。</small>}
+      {cmd.trimmed&&<small>已忽略末尾换行。需要回车时选「输入并回车」。</small>}
       {cmd.removed&&<small>已过滤不可见控制字符。</small>}
       {cmd.multiple&&<small>{cmd.lines} 行 · {bracketed?'终端已启用括号粘贴。':'换行或 Tab 可能执行命令或触发补全。'}</small>}
       {cmd.value.length>65536&&<small role="alert">文本较长，请分段粘贴。</small>}

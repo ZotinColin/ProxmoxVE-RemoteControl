@@ -12,12 +12,18 @@
 .app-bar h1 {flex:1;min-width:0;font-size:1.5rem}
 .app:has(.details) .app-bar h1 {font-size:1.1875rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .server-switch {display:flex;align-items:center;gap:12px;text-align:left;flex:1;min-width:0}
-.server-switch>span:last-child {min-width:0}
+.server-switch>span:last-child {min-width:0;flex:1;container:server-name / inline-size}
 .server-switch strong {display:flex;align-items:center;gap:5px;font-size:1.125rem;line-height:1.35;letter-spacing:-.035em}
 .server-switch strong span,.server-switch small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .server-switch small {font-size:.75rem}
 .server-switch .dot {color:var(--good);margin-right:6px;vertical-align:1px}
 .server-switch .dot.bad {color:var(--danger)}
+@container server-name (width < max(164px,8.5rem)) {
+  .refresh-time span {display:none}
+}
+@container server-name (width < max(132px,7rem)) {
+  .refresh-time {display:none}
+}
 .app-bar .add {background:var(--text);color:var(--surface);margin-left:4px;width:48px;min-height:48px}
 .app nav {z-index:2;display:flex;flex:none;align-self:center;width:100%}
 .app nav button {min-height:56px;flex:1;display:grid;justify-items:center;gap:4px;color:var(--muted);font-size:.75rem;font-weight:550}

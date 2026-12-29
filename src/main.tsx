@@ -8,7 +8,7 @@ import {lazy, Suspense, useEffect, useLayoutEffect, useRef, useState} from 'reac
 import {createRoot} from 'react-dom/client'
 import {
   ArrowLeft, ChevronDown as Collapse, Archive, Box, Boxes, ChevronDown, ClipboardList, Database, ExternalLink, FileClock,
-  HardDrive, HeartPulse, LayoutDashboard, LogOut, Monitor, Pin, PinOff, Plus, RefreshCw,
+  HardDrive, HeartPulse, LayoutDashboard, LogOut, Maximize2, Monitor, Pin, PinOff, Plus, RefreshCw,
   Repeat2, Search, Server, Settings2, ShieldCheck, Users, type LucideIcon
 } from 'lucide-react'
 import {api, clock, Context, label, native, setDemo, taskNode, useApp, usePreference, useQuery, type Operation, type Page, type Profile} from './core'
@@ -252,6 +252,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     finally{working(false)}
   }
   const {data=[],loading,updated}=resources
+  const refreshed=updated?clock(updated,true):''
   const ctx={profile,demo,permissions,updateView,open,back,toast,resources:data,refresh:resources.reload,run}
   const rootTitle=destinations.find(([k])=>k===tab)![1]
   return <Context.Provider value={ctx}>
@@ -262,7 +263,9 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
           {target&&<Button variant="plain" aria-label={pinned?'取消置顶':'置顶'} icon={pinned?PinOff:Pin} onClick={()=>{pin(pinned?pins.filter(k=>k!==target.id):[...pins,target.id]);toast(pinned?'已取消置顶':'已置顶到概览')}}/>}</>:<>
           {tab==='home'?<button className="server-switch" onClick={()=>sheet('settings')}><Logo/><span>
             <strong><span>{profile.name}</span><ChevronDown size={16}/></strong>
-            <small><i className={'dot'+(resources.error?' bad':'')}/>{demo?t('演示集群'):t(resources.error?'更新失败':updated?'已连接':'连接中')}{updated?' · '+clock(updated,true):''}</small>
+            <small><i className={'dot'+(resources.error?' bad':'')}/>{demo?t('演示集群'):t(resources.error?'更新失败':updated?'已连接':'连接中')}
+              {refreshed&&<span className="refresh-time"> · {refreshed.slice(0,5)}<span>{refreshed.slice(5)}</span></span>}
+            </small>
           </span></button>:<h1>{t(rootTitle)}</h1>}
           {tab==='home'&&<Button variant="plain" icon={Search} aria-label="搜索" onClick={()=>browse('all',true)}/>}
           {tab!=='tasks'&&<Button variant="plain" className={loading?'spin':''} icon={RefreshCw} aria-label="刷新" onClick={()=>{resources.reload();redraw(t=>t+1)}}/>}
@@ -279,7 +282,12 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
       </main>
       {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Suspense fallback={<State loading/>}><Details page={p}/></Suspense></main>)}
       {dock>0&&(tab!=='tasks'||!!page)&&<aside className="panel activity-dock" style={{height:dock}}>
-        <div className="between"><strong>{t('任务与日志')}</strong><Button variant="plain" icon={Collapse} aria-label="收起日志" onClick={()=>hideDock(true)}/></div>
+        <div className="between">
+          <button className="dock-open" aria-haspopup="dialog" onClick={()=>sheet('activity')}>
+            <strong>{t('任务与日志')}</strong><Maximize2 size={16}/>
+          </button>
+          <Button variant="plain" icon={Collapse} aria-label="收起日志" onClick={()=>hideDock(true)}/>
+        </div>
         <Activity/>
       </aside>}
       {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{t(name)}</button>)}</nav>}

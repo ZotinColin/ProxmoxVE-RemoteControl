@@ -119,6 +119,15 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
   box-shadow:var(--depth);overscroll-behavior:contain;scroll-padding-top:52px
 }
 .activity-dock>.between {position:sticky;top:0;background:var(--surface);z-index:1}
+.dock-open {display:flex;align-items:center;gap:10px;flex:1;text-align:left}
+.dock-open svg {color:var(--muted)}
+@media(max-height:380px){
+  .activity-dock {padding-bottom:0;max-height:50px;overflow:hidden}
+  .activity-dock:not(:has(>.stack:focus-within))>.stack {display:none}
+  /* Keep a focused filter reachable if opening the keyboard made the window short. */
+  .activity-dock:has(>.stack:focus-within) {max-height:calc(100dvh - 136px);overflow:auto;scroll-padding:4px}
+  .activity-dock>.between {position:static}
+}
 @media(min-width:860px){
   html[data-columns="1"] .overview {grid-template-columns:minmax(0,1fr)}
   .overview>.stack:nth-child(2) {grid-row:span 2}

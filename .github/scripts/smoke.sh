@@ -65,13 +65,30 @@ def adb(*args, timeout=15):
 def label(node):
     return ''.join(node.get(key, '') for key in ('text', 'content-desc', 'hint'))
 
-def bounds(node):
+def rect(node):
     coords = list(map(int, re.findall(r'-?\d+', node.get('bounds', ''))))
     if len(coords) == 4:
         left, top, right, bottom = coords
         if right > left and bottom > top:
-            return (left + right) // 2, (top + bottom) // 2
+            return left, top, right, bottom
     return None
+
+def bounds(node):
+    box = rect(node)
+    if box:
+        left, top, right, bottom = box
+        return (left + right) // 2, (top + bottom) // 2
+
+def scroll_area(nodes, target):
+    # WebView may expose a row beneath the navigation bar as visible.
+    # Its clickable centre must also lie inside the nearest scrolling parent.
+    boxes = [rect(n) for n in nodes if n.get('scrollable') == 'true' and rect(n)
+             and (target is None or (n is not target and target in n.iter('node')))]
+    if not boxes:
+        return None
+    if target is not None:
+        return boxes[-1]
+    return max(boxes, key=lambda r: r[3] - r[1])
 
 def tap(point):
     adb('shell', 'input', 'tap', *map(str, point))
@@ -129,13 +146,26 @@ def verify(stage, expected, target=None):
         point = None
         if target:
             matches = [n for n in visible if target in re.sub(r'\s+', '', label(n))]
-            if not matches:
+            # Prefer the most specific virtual view to a container aggregating all text.
+            match = min(matches, key=lambda n: len(label(n)), default=None)
+            point = bounds(match) if match is not None else None
+            area = scroll_area(visible, match)
+            if not point or (area and not area[1] < point[1] < area[3]):
                 if not scrolled:
-                    adb('shell', 'input', 'swipe', '430', '1420', '430', '890', '450')
+                    if area:
+                        left, top, right, bottom = area
+                        x, step = (left + right) // 2, (bottom - top) // 4
+                        start, end = bottom - step, top + step
+                        if point and point[1] < top:
+                            start, end = end, start
+                        if stage == '15b-compact':
+                            (out / '15b-header.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+                        print(f'{stage} scrolling in {area} for {target}', flush=True)
+                        adb('shell', 'input', 'swipe', str(x), str(start), str(x), str(end), '550')
+                    else:
+                        adb('shell', 'input', 'swipe', '430', '1420', '430', '890', '450')
                     scrolled = True
                 continue
-            # Prefer the most specific virtual view to a container aggregating all text.
-            point = bounds(min(matches, key=lambda n: len(label(n))))
         # The WebView accessibility tree can lead the emulator's software compositor.
         time.sleep(2)
         image = adb('exec-out', 'screencap', '-p')

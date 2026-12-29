@@ -6,6 +6,7 @@ import {preview} from 'vite'
 const output='dist/layout'
 const sizes={
   compact:[320,568,16],
+  narrow:[320,640,20],
   large:[360,740,20],
   phone:[390,844,16],
   landscape:[736,320,16],
@@ -58,14 +59,26 @@ function inspect(){
   const viewport={left:0,top:0,right:w,bottom:h}
   for(const el of all('.app-bar,.app>main,.app>nav,.activity-dock,dialog[open],.viewer-window,.viewer-window>header,.full-tools'))inside(el,viewport)
   if(h>=195)for(const el of all('dialog[open] .sheet>footer,.monitor-input,.monitor-tools'))inside(el,viewport)
-  for(const el of all('main,.sheet,.sheet-body,.tabs,.app-bar,.console-dock,.remote-bar,.guest-quick,.section-head,.actions,.key-grid',root))noOverflow(el)
+  for(const sheet of all('dialog[open] .sheet')){
+    separate(all(':scope>header h2,:scope>header .button,:scope>footer',sheet))
+    if(w>=580&&h>=195&&h<=320){
+      const body=first('.sheet-body',sheet)
+      for(const el of all('.composer textarea,.composer .key-row,.output-search .remote-bar,.output-search pre',sheet))inside(el,bounds(body))
+    }
+  }
+  for(const el of all('.activity-dock .dock-open'))inside(el,bounds(el.closest('.activity-dock')))
+  for(const el of all('main,.sheet,.sheet-body,.tabs,.app-bar,.server-switch small,.console-dock,.remote-bar,.guest-quick,.section-head,.actions,.key-grid',root))noOverflow(el)
   for(const group of all('.app-bar,.app>nav,.tabs,.section-head,.actions,.sheet>footer,.guest-quick,.guest-power,.key-grid,.console-dock,.remote-bar',root)){
     separate(Array.from(group.children).filter(el=>active(el)&&!el.classList.contains('tab-sizes')))
   }
   for(const el of all('.tabs button,.button,.remote-key,.dock-button span,.guest-progress button,.app>nav button',root)){
     noOverflow(el)
-    if(el.matches('.tabs button,.guest-progress button')){
-      check(el.clientHeight<parseFloat(getComputedStyle(el).lineHeight)*2+10||el.clientHeight<=48,'wrapped label '+el.textContent)
+    if(el.matches('.tabs button,.guest-progress button,.app>nav button')){
+      for(const node of el.childNodes)if(node.nodeType===Node.TEXT_NODE&&node.textContent.trim()){
+        const range=document.createRange()
+        range.selectNodeContents(node)
+        check(range.getBoundingClientRect().height<parseFloat(getComputedStyle(el).lineHeight)*1.5,'wrapped label '+el.textContent)
+      }
     }
   }
   for(const el of all('.viewer-window.floating .screen,.viewer-window.floating .console-dock,dialog .sheet-body')){
@@ -125,7 +138,7 @@ try {
   }
   await page.goto(server.resolvedUrls.local[0])
   await show('.demo-link')
-  await capture('login',['compact','large','phone'])
+  await capture('login',['compact','narrow','large','phone'])
   await page.locator('.demo-link').click()
   const openwrt=page.locator('.overview .resource').filter({hasText:'OpenWrt'})
   await openwrt.waitFor()
@@ -146,12 +159,25 @@ try {
   await go(1)
   await show('.inventory-item')
   await capture('inventory')
+  await button('筛选').click()
+  await show('dialog[open] select')
+  await capture('filter',['narrow','landscape'])
+  await close()
+  await page.locator('.inventory-item .row').filter({hasText:'local'}).first().click()
+  await show('.storage-sort')
+  await capture('storage',['compact','narrow','landscape'])
+  await button('返回').click()
   await button('横向比较').click()
   await show('.compare')
   await capture('table',['compact','large','tablet'])
   await go(2)
   await show('[aria-label="搜索任务"]')
   await capture('tasks',['compact','large','phone'])
+  await page.locator('[aria-label="任务节点"]').selectOption('pve-01')
+  await button('筛选任务').click()
+  await show('dialog[open] input[type=date]')
+  await capture('dates',['narrow','large','landscape'])
+  await close()
   await go(3)
   await show('main:not([hidden]) .row')
   await capture('manage',['compact','large','phone'])
@@ -165,6 +191,10 @@ try {
   await openwrt.click()
   await show('.guest-quick')
   await capture('guest')
+  await button('更多电源选项').click()
+  await show('dialog[open] .row')
+  await capture('power',['narrow','landscape'])
+  await close()
   await page.locator('.guest-quick .primary').click()
   await show('.vnc-surface canvas')
   await show('.console-dock')
@@ -177,7 +207,7 @@ try {
   await page.locator('dialog .row').filter({hasText:'原始尺寸'}).click()
   await button('悬浮窗口').click()
   await show('.drag-handle')
-  await capture('floating')
+  await capture('floating',['compact','narrow','large','landscape','tablet','phone'])
   const grip=await page.locator('.drag-handle').boundingBox()
   await page.mouse.move(grip.x+12,grip.y+12)
   await page.mouse.down()
@@ -192,13 +222,29 @@ try {
   await page.locator('.session-title').click()
   await page.locator('dialog .row').filter({hasText:'串口终端'}).click()
   await show('.xterm-screen')
-  await capture('terminal',['compact','large','landscape','keyboard'])
+  await capture('terminal',['compact','narrow','large','landscape','keyboard'])
+  await button('悬浮窗口').click()
+  await show('.drag-handle')
+  await capture('shellfloat',['narrow','landscape','keyboard'])
+  await button('返回全屏会话').click()
+  await button('终端设置').click()
+  await button('自定快捷键栏').click()
+  await show('.key-layout')
+  await capture('keymap',['compact','narrow','landscape'])
+  await close()
+  await close()
   await button('编辑命令').click()
   await show('.composer')
   await capture('composer',['compact','large','landscape','keyboard'])
   await close()
   await button('回看输出').click()
   await capture('output',['compact','large','landscape','keyboard'])
+  await page.locator('.output-search input').fill('HomeLab')
+  await show('.output-search mark')
+  await capture('match',['keyboard','narrow'])
+  await button('选择匹配行').click()
+  await show('.line-choices')
+  await capture('lines',['compact','narrow','landscape'])
   await close()
   await page.locator('.session-title').click()
   await page.locator('dialog .row').filter({hasText:'QEMU 命令行'}).click()
@@ -226,7 +272,12 @@ try {
   await page.locator('.demo-link').click()
   await show('.activity-dock')
   await openwrt.waitFor()
-  await capture('logs')
+  await capture('logs',['compact','narrow','large','landscape','tablet','phone'])
+  await size('landscape')
+  await page.locator('.activity-dock .dock-open').click()
+  await show('dialog[open] [aria-label="搜索任务"]')
+  await capture('logsheet',['landscape','narrow'])
+  await close()
   await button('收起日志').click()
   await openwrt.click()
   await show('.guest-quick')
