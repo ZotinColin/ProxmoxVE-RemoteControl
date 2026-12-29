@@ -78,7 +78,7 @@ export function useTerminal(props:TerminalProps,target:RefObject<HTMLDivElement|
       }
       let frame=0,scrollFrame=0
       function resize(){
-        if(disposed||!screen.clientHeight||!screen.clientWidth||screen.closest('.mini,.console[hidden]'))return
+        if(disposed||!screen.clientHeight||!screen.clientWidth||screen.closest('.mini,.watching,.console[hidden]'))return
         const dims=addon.proposeDimensions()
         if(!dims||dims.cols<2||dims.rows<1)return
         const targetCols=callbacks.current.wide?Math.max(dims.cols,80):dims.cols

@@ -84,7 +84,8 @@ def run(package, adb, hierarchy, tap, bounds, verify):
             verify('53-run', ['infostatus', '执行命令'], '执行命令')
             verify('54-result', ['VMstatus:running', '历史'], '历史')
             verify('55-history', ['本次会话', 'infostatus'])
-            for name in ('rfb-click', 'rfb-esc', 'rfb-clipboard', 'term-resize', 'term-paste', 'term-enter',
+            for name in ('rfb-password', 'rfb-ticket', 'rfb-click', 'rfb-esc', 'rfb-clipboard',
+                         'term-resize', 'term-paste', 'term-enter',
                          'term-serial1', 'concurrent', 'term-mouse', 'term-reconnect', 'monitor-status'):
                 if not (work/name).exists():
                     raise RuntimeError(f'Fixture never received {name}')

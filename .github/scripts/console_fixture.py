@@ -12,14 +12,25 @@ GUEST = dict(type="qemu", id="qemu/201", vmid=201, name="WireTest", node="lab", 
              serial=1, clipboard="vnc", mem=1024**3, maxmem=4*1024**3, maxcpu=2, cpu=.02)
 BASE = "/nodes/lab/qemu/201"
 TICKET = "mock:+/="
+# Fixed interoperability vectors for the two dummy values below, with a
+# deterministic test challenge. No credentials or traffic from a PVE node.
+PASSWORD = "WireTest"
+RESPONSES = {
+    PASSWORD: bytes.fromhex('a23a034f62769a102552212be394d330'),
+    TICKET: bytes.fromhex('9aeb54d1a167ae4a3bc2ecacf3ef98ff'),
+}
 
 
 async def desktop(ws, mark, connections):
-    # RFB 3.8, None inside the test TLS channel. Raw pixels cross the native bridge.
+    # RFB 3.8 type 2. Test the separate password first, then ticket fallback.
     await ws.send_bytes(b'RFB 003.008\n')
     assert await ws.receive_bytes() == b'RFB 003.008\n'
-    await ws.send_bytes(b'\1\1')
-    assert await ws.receive_bytes() == b'\1'
+    await ws.send_bytes(b'\1\2')
+    assert await ws.receive_bytes() == b'\2'
+    await ws.send_bytes(bytes(range(16)))
+    password = connections['desktop_password']
+    assert await ws.receive_bytes() == RESPONSES[password]
+    mark('rfb-password' if password == PASSWORD else 'rfb-ticket')
     await ws.send_bytes(b'\0\0\0\0')
     assert len(await ws.receive_bytes()) == 1
     w, h = 640, 400
@@ -118,6 +129,10 @@ async def api(request):
             vnc = path.endswith('/vncproxy')
             if vnc:
                 assert (await request.post()).get('websocket') == '1'
+                peers = request.app[clients]
+                peers['desktop_password'] = TICKET if 'terminal' in peers else PASSWORD
+                if peers['desktop_password'] == PASSWORD:
+                    return reply(dict(port=5900, ticket=TICKET, password=PASSWORD, user='root@pam'))
             else:
                 assert (await request.post()).get('serial') == 'serial1'
                 mark('term-serial1')

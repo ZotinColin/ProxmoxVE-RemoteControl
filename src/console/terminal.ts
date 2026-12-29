@@ -59,6 +59,14 @@ export function prepareCommand(input:string){
   return {value,removed:safe!==normalized,trimmed:safe!==value,lines:value.split('\n').length,multiple:/[\n\t]/.test(value)}
 }
 
+const grapheme=new Intl.Segmenter(undefined,{granularity:'grapheme'})
+export function moveCaret(value:string,start:number,end:number,left:boolean){
+  if(start!==end)return left?start:end
+  const piece=grapheme.segment(value).containing(left?start-1:end)
+  if(!piece)return start
+  return left?piece.index:piece.index+piece.segment.length
+}
+
 interface BufferView {
   length:number
   getLine:(i:number)=>{isWrapped:boolean,translateToString:(trim?:boolean)=>string}|undefined

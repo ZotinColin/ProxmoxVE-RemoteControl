@@ -1,6 +1,6 @@
 # PVE Remote 与 Web 前台逐项对照
 
-对照 [PVE Remote v0.1.9](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.9) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **0 项未覆盖，8 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
+对照 [PVE Remote v0.1.10](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.10) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **0 项未覆盖，8 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
 
 | 逐项清单 | 编号 | 已覆盖 | 部分覆盖 | 未覆盖 | 合计 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -15,6 +15,11 @@
 在 [GitHub Releases](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases) 下载对应版本的 `web-comparison.html`，或在项目根目录执行 `python3 docs/audit/build.py`，[生成器](build.py)会写入 `dist/web-comparison.html`。浏览器打开后默认列出 **8 项缺口**，可按模块、覆盖状态、编号和关键字检索。查看外部源码链接需要联网。
 
 ## 发布记录
+
+### v0.1.10 · 画中画、快捷键与命令草稿
+
+- [C87、C99、C106、C109–C111、C118–C119](console.md) 增加只读系统画中画和可选的前台亮屏。VNC 和终端可分别自定前八个按键。终端可暂存命令、逐字移动编辑光标与撤销替换。画中画不能独立操作，C87 仍按部分覆盖计算。
+- [模拟器脚本](../../.github/scripts/smoke.sh)检查按键布局、跨会话草稿及设备支持时的系统画中画。[网络验收](../../.github/scripts/console_network.py)使用两组固定样例核对 VNC 密码和票据兼容。可按[操作指南](../console.md)在手机上练习。
 
 ### v0.1.9 · 双会话与终端手势
 

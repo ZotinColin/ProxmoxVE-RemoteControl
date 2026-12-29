@@ -13,6 +13,7 @@ import {attachSurface,type ViewInfo} from './surface'
 import {clamp,type PointerMode} from './geometry'
 import {arrows,cleanText,combinations,functionKeys,keyEvent,navigation,riskyPaste,shortcut,symbol,type SendKey} from './keys'
 import {copyConsoleText,DockButton,Ime,Key,Orientation,PasteButton,Toggle} from './Controls'
+import {KeyLayout,LayoutButton,useKeyLayout} from './KeyLayout'
 
 const inputs={pad:'触控板',touch:'直接触摸',pan:'移动画面'}
 const hints={
@@ -28,7 +29,8 @@ type Props={
 type Modifiers=Record<string,'once'|'locked'>
 export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:Props){
   const {demo}=useApp()
-  const {mini,floating,full,session,peer}=useFrame()
+  const {mini,floating,full,session,peer,preview}=useFrame()
+  const layout=useKeyLayout('vnc')
   const container=useRef<HTMLDivElement>(null),cursor=useRef<HTMLDivElement>(null),ime=useRef<HTMLInputElement>(null)
   const client=useRef<RFB|null>(null),surface=useRef<ReturnType<typeof attachSurface>|null>(null)
   const [error,fail]=useState(''),[ready,online]=useState(false),[panel,show]=useState('')
@@ -48,7 +50,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
   const [held,mark]=useState<Modifiers>({}),mods=useRef<Modifiers>({})
   const previous=useRef({time:0,key:''})
   const pending=useRef(0)
-  const settings={mode,readOnly:readonly,showCursor:visible,speed,lens,ratio,split:split&&!floating&&!full&&!info.remote}
+  const settings={mode,readOnly:readonly,showCursor:visible,speed,lens,ratio,preview,split:split&&!floating&&!full&&!info.remote}
   const send:SendKey=(sym,code,down)=>client.current?.sendKey(sym,code,down)
   function release(all=true){
     const next={...mods.current}
@@ -149,7 +151,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
     if(rfb.resizeSession!==resize)rfb.resizeSession=resize
     rfb.qualityLevel=qualities[quality].quality
     rfb.compressionLevel=qualities[quality].compression
-  },[ready,mode,readonly,speed,visible,quality,info.remote,mini,split,lens,ratio,full,floating,typing])
+  },[ready,mode,readonly,speed,visible,quality,info.remote,mini,split,lens,ratio,full,floating,typing,preview])
   useEffect(()=>{
     if(ready&&!mini&&!floating&&!readonly&&!document.querySelector('dialog[open]'))client.current?.focus({preventScroll:true})
   },[ready,mini,floating])
@@ -244,9 +246,9 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
       {demo&&<small className="practice-caption" role="status">{feedback}</small>}
       {!!remaining?<button className="remote-notice" onClick={stopText}>停止输入 · 还剩 {remaining} 字符</button>:
         readonly?<button className="remote-notice" onClick={()=>openPanel('settings')}><Lock size={15}/> 仅查看</button>:
-        (!compact||typing||keysActive||info.drag)&&<div className={'key-row'+(pad&&!keysActive?'':' shortcut-strip')} role="group" aria-label={pad&&!keysActive?'鼠标按键':'快捷按键'}>
+        (!compact||typing||keysActive||info.drag)&&<div key={pad&&!keysActive?'mouse':layout.keys.join()} className={'key-row'+(pad&&!keysActive?'':' shortcut-strip')} role="group" aria-label={pad&&!keysActive?'鼠标按键':'快捷按键'}>
           {pad&&!keysActive?<MouseKeys drag={info.drag} click={mask=>pointer?.click(mask)} toggle={()=>pointer?.toggleDrag()} wheel={n=>pointer?.wheel(n)}/>:
-            ['Ctrl','Alt','Esc','Tab',...arrows,'Shift','Win','退格','回车'].map(key)}
+            layout.strip.map(key)}
         </div>}
       <div className="console-dock">
         {!readonly&&<>
@@ -331,6 +333,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
         </>}
       </div>
     </Sheet>}
+    {panel==='layout'&&<KeyLayout layout={layout} back={()=>show('settings')} done={()=>{hide(false);close()}}/>}
     {panel==='settings'&&<Sheet title="会话设置" onClose={close}>
       <div className="stack">
         <Toggle value={readonly} change={v=>{releaseAll();view(v)}}>仅查看，禁止键鼠输入</Toggle>
@@ -338,7 +341,8 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
         <Orientation/>
         <Toggle value={top} change={move}>工具栏置顶</Toggle>
         <Toggle value={!compact} change={v=>hide(!v)}>显示按键栏</Toggle>
-        <div className="actions"><Button onClick={()=>{reset('fit');setMode('pad');adjust(1);display(true);divide(true);saveRatio(.48);magnify(true);move(false);hide(false);setQuality('normal')}}>恢复默认显示</Button>
+        <LayoutButton open={()=>show('layout')}/>
+        <div className="actions"><Button onClick={()=>{reset('fit');setMode('pad');adjust(1);display(true);divide(true);saveRatio(.48);magnify(true);move(false);hide(false);setQuality('normal');layout.reset()}}>恢复默认显示</Button>
           <Button icon={RefreshCw} onClick={()=>{close();reconnect()}}>重新连接</Button></div>
       </div>
     </Sheet>}

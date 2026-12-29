@@ -146,6 +146,25 @@ def verify(stage, expected, target=None):
         return
     raise RuntimeError(f'{stage} failed, expected {expected} and {target!r}. Last UI: {context}')
 
+def preview(stage):
+    verify(stage+'-menu', ['系统画中画'], '系统画中画')
+    # Verify the system's pinned task, independently of the WebView labels.
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        time.sleep(1)
+        tasks = adb('shell', 'dumpsys', 'activity', 'activities').decode(errors='replace')
+        pinned = re.finditer(r'^.*mode=pinned', tasks, re.IGNORECASE | re.MULTILINE)
+        if any(package in tasks[m.start():m.end()+1800] for m in pinned):
+            break
+    else:
+        raise RuntimeError(f'{stage} did not pin the console task')
+    time.sleep(1)
+    (out / (stage+'-pinned.png')).write_bytes(adb('exec-out', 'screencap', '-p'))
+    print(f'{stage}-pinned OK · Android PiP', flush=True)
+    adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN',
+        '-c', 'android.intent.category.LAUNCHER', '-n', package+'/.MainActivity')
+
+pip = b'feature:android.software.picture_in_picture' in adb('shell', 'pm', 'list', 'features')
 verify('01-login', ['账号密码', 'API令牌'], '体验演示集群')
 verify('02-overview', ['HomeLab', 'pve-01'], 'OpenWrt')
 verify('03-openwrt', ['OpenWrt', 'QEMU100', '控制台', '快照'], '配置')
@@ -158,6 +177,9 @@ verify('05b-pointer', ['左键·384,240'])
 adb('shell', 'input', 'swipe', '432', '810', '432', '810', '620')
 verify('05c-right', ['右键·384,240'], '组合键')
 verify('05d-chords', ['Ctrl', 'Alt', 'Shift'], 'Ctrl+Shift+Esc')
+if pip:
+    verify('05da-preview', ['收到按键·Esc'], '连接方式')
+    preview('05db-desktop')
 verify('05e-key', ['收到按键·Esc'], '画面缩放')
 verify('05f-zoom', ['768×480', '适应屏幕'], '原始尺寸')
 verify('05g-pixels', ['画面缩放·100%'], '画面缩放')
@@ -209,14 +231,30 @@ time.sleep(1)
 adb('shell', 'input', 'text', 'uptime')
 adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
 verify('07ka-match', ['1/1', '区分大小写', 'loadaverage'], '关闭')
+if pip:
+    verify('07kb-preview', ['终端设置'], '连接方式')
+    preview('07kc-terminal')
 verify('07l-settings', ['终端设置', '编辑命令'], '终端设置')
 verify('07m-layout', ['横屏显示', '80列', '配色'], '80列')
 verify('07n-wide', ['80×'], '关闭')
-verify('07o-ready', ['80×', '终端设置'], '连接方式')
+verify('07o-ready', ['80×', '终端设置'], '编辑命令')
+verify('07oa-draft', ['暂存', '方向左', '方向右'], 'df-h')
+verify('07ob-stage', ['df-h', '仅输入'], '暂存')
+verify('07oc-unsent', ['有草稿', '收到回车'], '连接方式')
 verify('07p-open', ['另开节点终端', '保留当前会话'], '另开节点终端')
 verify('07q-node', ['pve-01', '切换到OpenWrt', '编辑命令'], '切换到OpenWrt')
-verify('07r-swap', ['切换到pve-01', '收到回车'], '回看输出')
+verify('07r-swap', ['切换到pve-01', '收到回车', '有草稿'], '回看输出')
 verify('07s-kept', ['/home/demo', 'loadaverage'], '关闭')
+verify('07s1-resume', ['有草稿'], '有草稿')
+verify('07s2-erase', ['df-h', '清除草稿'], '清除草稿')
+verify('07sa-config', ['终端设置'], '终端设置')
+verify('07sb-awake', ['前台会话保持亮屏'], '前台会话保持亮屏')
+verify('07sc-custom', ['终端设置'], '自定快捷键栏')
+verify('07sd-preset', ['编辑布局', '位置1·Esc'], '编辑布局')
+verify('07se-key', ['位置1·Esc', '位置6·CtrlR'], '选用退格')
+verify('07sf-save', ['位置1·退格', '位置6·CtrlR'], '保存布局')
+verify('07sg-chord', ['CtrlR', 'CtrlW'], 'CtrlC')
+verify('07sh-result', ['收到Ctrl+C', 'CtrlW'])
 verify('07t-close', ['切换到pve-01', '终端设置'], '断开并返回')
 verify('07u-last', ['pve-01', '编辑命令', '终端设置'], '断开并返回')
 verify('08-restored', ['计算与内存', '启动顺序'], '返回')

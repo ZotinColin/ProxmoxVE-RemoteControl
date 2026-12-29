@@ -28,6 +28,12 @@
 .viewer-window.immersive .console:not(:has(.screen)) {background:var(--bg);padding-top:52px}
 .console {min-width:0;gap:4px;position:relative}
 .viewer-window>.console[hidden] {display:none}
+.viewer-window.watching {padding:0;gap:0;background:#101419;pointer-events:none}
+.viewer-window.watching .screen {border-radius:0}
+.watching :is(.remote-controls,.remote-bar,.bottom-jump,.font-preview,.state .button),
+.watching .console>small,.watching .console>.button {display:none}
+html.android-pip #root>:not(.viewer-window) {display:none}
+html.android-pip #root:not(:has(.viewer-window))::after {content:'会话已结束';position:fixed;inset:0;display:grid;place-items:center;color:#e3e7ef;background:#101419}
 .console .state {flex:1;min-height:0;overflow:auto}
 .console .screen[data-hold]::after {content:attr(data-hold);position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;background:#141b24ed;color:white;box-shadow:0 2px 8px #0005;border:1px solid #ffffff40;font-size:.875rem;border-radius:24px;padding:7px 14px;pointer-events:none;white-space:nowrap}
 .remote-controls {display:flex;flex-direction:column;gap:4px;flex:none;min-width:0;padding:0 0 4px}
@@ -43,6 +49,10 @@
 .key-row .remote-key {flex:1 0 auto}
 .remote-key[aria-pressed=true] {background:var(--tint);color:var(--accent);outline:1px solid var(--accent);outline-offset:-2px}
 .remote-key.held {box-shadow:inset 0 -4px var(--accent)}
+.key-layout .actions .button {padding-inline:6px;white-space:nowrap;flex:1}
+.key-layout .actions {gap:5px}
+.key-layout .key-grid .remote-key[aria-pressed=true] {box-shadow:inset 0 -3px var(--accent)}
+.key-layout .remote-key {overflow:hidden}
 .remote-key:active,.quick-chords button:active,.dock-button:active {background-color:var(--tint);opacity:1}
 .key-grid,.quick-chords {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .key-grid.functions {grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
@@ -50,7 +60,16 @@
 .quick-chords button {font-size:.8125rem}
 dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 .session-switch {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
-.session-switch input {flex:none}
+.session-switch input[type=checkbox] {appearance:none;flex:none;width:48px;height:29px;background:var(--grid);margin:0;border-radius:18px;box-shadow:inset 0 1px 3px #0002;padding:3px;transition:background-color .16s}
+.session-switch input::before {content:"";display:block;background:linear-gradient(#fff,#f8f9fa);width:23px;height:23px;border-radius:50%;box-shadow:inset 0 1px #fff,0 2px 5px #0003;transition:transform .18s ease}
+.session-switch input:checked {background:var(--accent)}
+.session-switch input:checked::before {transform:translateX(19px)}
+.console input[type=range] {width:100%;min-height:36px;accent-color:var(--accent)}
+.session-switch:has(+ .session-switch) {border-bottom:1px solid var(--rim);padding-bottom:6px;margin-bottom:-9px}
+@media(forced-colors:active) {
+  .session-switch input[type=checkbox] {appearance:auto}
+  .session-switch input::before {display:none}
+}
 .session-switch span {display:flex;align-items:center;gap:8px}
 .session-ime[type=password] {position:absolute;width:1px!important;height:1px;min-height:0!important;max-height:1px;padding:0!important;opacity:0;pointer-events:none;bottom:0;left:4px;border:0!important}
 .remote-notice {color:var(--accent);font-size:.875rem;min-height:42px;border-radius:14px;background:var(--tint)}
@@ -116,6 +135,7 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 .vnc-screen:has(.pointer-lens:not([hidden])) .touch-zone>span {opacity:0}
 .shortcut-strip {scroll-snap-type:x proximity}
 .shortcut-strip .remote-key {flex:0 0 clamp(36px,calc((100% - 28px)/8),56px);padding-inline:1px;min-width:36px;scroll-snap-align:start}
+.shortcut-strip .remote-key[aria-label=Shift] {font-size:.75rem}
 @media(max-width:380px){
   .shortcut-strip {gap:2px}
   .shortcut-strip .remote-key {flex-basis:calc((100% - 14px)/8);font-size:.8rem}

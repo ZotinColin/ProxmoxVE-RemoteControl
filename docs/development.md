@@ -15,7 +15,11 @@
 
 [Android 消息桥](https://developer.android.com/develop/ui/views/layout/webapps/native-api-access-jsbridge)支持 ArrayBuffer 时，[原生层](../app/src/main/java/com/zotincolin/pveremote/ConsoleSockets.kt)按顺序发送二进制消息。开头四字节是大端通道编号，再用一个字节区分连接、数据、失败和关闭。前端写入仅带通道编号。旧 WebView 使用原 JSON 与 Base64 通道。两种方式都沿用当前登录的原生 HTTPS 与 WebSocket 会话。
 
-模拟器完成演示检查后，对[隔离服务](../.github/scripts/console_fixture.py)运行[网络验收](../.github/scripts/console_network.py)。夹具只绑定运行器的回环地址，经 adb reverse 连接，临时密钥存放在截图目录之外。测试校对临时证书指纹、Cookie、CSRF、WebSocket 子协议和票据，再验证 RFB 分段画面、按键、剪贴板及终端粘贴和回显。夹具使用 TLS 内的 RFB None，未模拟真实 VNC 密码挑战、来宾驱动或终端进程。
+模拟器完成演示检查后，对[隔离服务](../.github/scripts/console_fixture.py)运行[网络验收](../.github/scripts/console_network.py)。夹具只绑定运行器的回环地址，经 adb reverse 连接，临时密钥存放在截图目录之外。测试校对临时证书指纹、Cookie、CSRF、WebSocket 子协议和票据，再验证 RFB 分段画面、按键、剪贴板及终端粘贴和回显。
+
+测试端在 TLS 内执行 [RFB 3.8 类型 2 握手](https://www.rfc-editor.org/rfc/rfc6143.html#section-7.2.2)，分别校对 [QEMU vncproxy](https://github.com/proxmox/qemu-server/blob/master/src/PVE/API2/Qemu.pm#L2994-L3078) 返回独立密码和仅返回票据时 noVNC 的响应。两组固定向量只供模拟器验证互操作性。离线练习仍使用内存中的 RFB None。两者均未连接真实 QEMU、来宾驱动或终端进程。
+
+[系统画中画](https://developer.android.com/develop/ui/views/picture-in-picture)只在用户主动选择时进入。应用隐藏操作键，暂停远端尺寸调整。图形会话本地缩放，终端按光标位置从现有缓冲区提取少量文本，不创建新的终端。支持画中画的云端模拟器会核对 Android 的 pinned 任务和展开后的原会话。[亮屏](https://developer.android.com/develop/background-work/background-tasks/awake/screen-on)使用当前活动视图的 `keepScreenOn`，不申请唤醒锁。
 
 [会话切换](../src/console/sessions.ts)保留两个有独立编号的通道。模拟器还会让一个 RFB 点击触发另一个通道的输出，切回终端后检查原有内容、后台消息及 VT200 鼠标上报。触摸长按使用 [Android 触感反馈](https://developer.android.com/develop/ui/views/haptics/haptics-apis)。仅控制台的 [OkHttp 客户端](https://github.com/square/okhttp/blob/parent-4.12.0/okhttp/src/main/kotlin/okhttp3/OkHttpClient.kt)启用 30 秒 WebSocket Ping，[PVE HTTP Server](https://github.com/proxmox/pve-http-server/blob/master/src/PVE/APIServer/AnyEvent.pm) 响应 Pong。终端保留应用层保活。
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {terminalFrame} from '../src/model.ts'
-import {binaryInput,horizontalAction,prepareCommand,searchText,terminalKey,TerminalHandshake,transcript} from '../src/console/terminal.ts'
+import {binaryInput,horizontalAction,moveCaret,prepareCommand,searchText,terminalKey,TerminalHandshake,transcript} from '../src/console/terminal.ts'
 import {practiceShell} from '../src/console/practiceShell.ts'
 import type {Channel} from '../src/console/channel.ts'
 
@@ -36,6 +36,17 @@ test('keypad respects cursor mode, escape sequences, control and alt',()=>{
   assert.equal(terminalKey('b',{Alt:true}),'\x1bb')
   assert.equal(terminalKey('3',{Shift:true}),'#')
   assert.equal(terminalKey('\\',{Shift:true}),'|')
+})
+test('local cursor handles selection edges, emoji and combining characters as single steps',()=>{
+  const s='中👩‍💻e\u0301'
+  assert.equal(moveCaret(s,0,0,true),0)
+  assert.equal(moveCaret(s,0,0,false),1)
+  assert.equal(moveCaret(s,1,1,false),6)
+  assert.equal(moveCaret(s,6,6,true),1)
+  assert.equal(moveCaret(s,8,8,true),6)
+  assert.equal(moveCaret(s,8,8,false),8)
+  assert.equal(moveCaret(s,1,8,true),1)
+  assert.equal(moveCaret(s,1,8,false),8)
 })
 test('command editor strips trailing Enter and pasted control sequences; tabs still require review',()=>{
   assert.deepEqual(prepareCommand('pwd\r\n\n'),{value:'pwd',removed:false,trimmed:true,lines:1,multiple:false})

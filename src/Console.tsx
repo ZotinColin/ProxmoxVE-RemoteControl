@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeftRight,Power,SquareTerminal} from 'lucide-react'
+import {ArrowLeftRight,PictureInPicture,Power,SquareTerminal} from 'lucide-react'
 import {api,isGuest,native,resourcePath,useApp,useQuery,type Resource} from './core'
 import {Button,Group,Row,Sheet,State} from './ui'
 import {chooseViewer,isSerial,names,serialPorts,sessionName,viewerFile,type Viewer} from './consoleModel'
@@ -13,14 +13,14 @@ import './console.css'
 
 type Props={resource:Resource,cmd?:'ceph_install'|'upgrade',opts?:string}
 export default function Console({resource,cmd,opts}:Props){
-  const {permissions:{can},demo,resources,profile,run,refresh}=useApp()
+  const {permissions:{can},demo,resources,profile,run,refresh,toast}=useApp()
   const guest=isGuest(resource),vm=resource.type==='qemu'
   const live=resources.find(x=>x.id===resource.id)??resource
   const [host,locate]=useState(live.node)
   const r:Resource={...resource,node:host}
   const base=resourcePath(r)
   const [panel,show]=useState(''),[preserve,keep]=useState(false)
-  const {header,floating,active,session,peer,start,swap,choose}=useFrame()
+  const {header,floating,active,session,peer,start,swap,choose,watch}=useFrame()
   const {mode}=session
   const sibling=peer&&sameTarget(session.page,peer.page)?peer.mode:undefined
   const hostResource=resources.find(item=>item.type==='node'&&item.node===host)
@@ -116,6 +116,9 @@ export default function Console({resource,cmd,opts}:Props){
       {!peer&&guest&&hostResource&&hostResource.status!=='offline'&&can('/nodes/'+host,'Sys.Console')&&
         <Group><Row icon={SquareTerminal} title="另开节点终端" sub={host+' · 保留当前会话'} onClick={()=>{close();start({kind:'console',resource:hostResource},'xtermjs')}}/></Group>}
       {canPower&&(floating||peer)&&<Row icon={Power} title="电源" onClick={()=>show('power')}/>}
+      {watch&&isRunning&&viewer&&viewer!=='monitor'&&viewer!=='vv'&&
+        <Row icon={PictureInPicture} title="系统画中画" sub={viewer==='html5'?'只查看桌面，展开后继续操作':'只看光标附近的输出，展开后继续输入'}
+          onClick={()=>{close();void watch().catch(e=>toast(e.message))}}/>}
     </div></Sheet>}
     {panel==='switch'&&switching&&<Sheet title={'切换到 '+names[switching]+'？'} onClose={()=>{ask(undefined);close()}} footer={<>
       <Button onClick={()=>{ask(undefined);close()}}>取消</Button><Button variant="primary" onClick={()=>changeViewer(switching)}>断开并切换</Button></>}>

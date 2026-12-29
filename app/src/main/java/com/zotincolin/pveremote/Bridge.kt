@@ -24,7 +24,8 @@ internal class Bridge(
     private val openWeb: (String) -> Unit,
     private val print: (String, String) -> Unit,
     private val setTheme: (Boolean) -> Unit,
-    private val consoleDisplay: (Boolean, Boolean) -> Unit,
+    private val consoleDisplay: (Boolean, Boolean, Boolean) -> Boolean,
+    private val consolePip: (Double) -> Boolean,
     private val consoleHold: () -> Boolean,
     postConsoleFrame: ((ByteArray) -> Unit)?,
     private val pickFile: ((Uri?) -> Unit) -> Unit,
@@ -256,8 +257,9 @@ internal class Bridge(
                 "theme" -> respond(id) { setTheme(message.getBoolean("dark")) }
                 "consoleHold" -> respond(id) { consoleHold() }
                 "consoleDisplay" -> respond(id) {
-                    consoleDisplay(message.getBoolean("full"), message.getBoolean("landscape"))
+                    consoleDisplay(message.getBoolean("full"), message.getBoolean("landscape"), message.getBoolean("awake"))
                 }
+                "consolePip" -> respond(id) { consolePip(message.getDouble("ratio")) }
                 "copyConsoleText" -> respond(id) {
                     val text = message.getString("text")
                     require(text.length <= 262144) { "内容较长，请选择一部分复制或导出文本" }

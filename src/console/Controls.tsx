@@ -4,17 +4,21 @@ import {native} from '../core'
 import {Button} from '../ui'
 import {useFrame} from '../Floating'
 import {hardwareAction,namesForKey,repeatKeys} from './keys'
+import {keyCaption} from './layout'
 
 export function DockButton({icon:Icon,label,title,pressed,onClick,disabled}:{icon:LucideIcon,label:string,title?:string,pressed?:boolean,onClick:()=>void,disabled?:boolean}){
   return <button type="button" className="dock-button" aria-label={title||label} aria-pressed={pressed}
     onMouseDown={e=>e.preventDefault()} onClick={onClick} disabled={disabled}><Icon size={21}/><span>{label}</span></button>
 }
 export function Toggle({value,change,children}:{value:boolean,change:(value:boolean)=>void,children:ReactNode}){
-  return <label className="session-switch"><span>{children}</span><input type="checkbox" checked={value} onChange={e=>change(e.target.checked)}/></label>
+  return <label className="session-switch"><span>{children}</span><input type="checkbox" role="switch" checked={value} onChange={e=>change(e.target.checked)}/></label>
 }
 export function Orientation(){
-  const {floating,landscape,rotate}=useFrame()
-  return floating?null:<Toggle value={landscape} change={rotate}><RotateCw size={17}/> 横屏显示</Toggle>
+  const {floating,landscape,rotate,awake,keep}=useFrame()
+  return floating?null:<>
+    <Toggle value={landscape} change={rotate}><RotateCw size={17}/> 横屏显示</Toggle>
+    <Toggle value={awake} change={keep}>前台会话保持亮屏</Toggle>
+  </>
 }
 export function Key({name,press,pressed,locked,disabled}:{name:string,press:(s:string)=>void,pressed?:boolean,locked?:boolean,disabled?:boolean}){
   const timer=useRef(0),repeating=useRef(false),callback=useRef(press)
@@ -34,7 +38,7 @@ export function Key({name,press,pressed,locked,disabled}:{name:string,press:(s:s
       const tick=()=>{repeating.current=true;callback.current(name);timer.current=window.setTimeout(tick,76)}
       timer.current=window.setTimeout(tick,400)
     }} onPointerCancel={stop} onLostPointerCapture={stop} onPointerUp={stop}
-    onClick={e=>{if(!repeating.current||!e.detail)press(name);repeating.current=false}}>{name==='Ctrl C'?'^C':name}</button>
+    onClick={e=>{if(!repeating.current||!e.detail)press(name);repeating.current=false}}>{keyCaption(name)}</button>
 }
 
 // A sentinel makes Backspace observable even with IMEs which only emit input events.

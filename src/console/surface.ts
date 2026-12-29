@@ -1,9 +1,9 @@
-import {desktopArea,type PointerMode} from './geometry'
+import {align,desktopArea,fitScale,type PointerMode} from './geometry'
 import {PointerController} from './pointer'
 import {holdFeedback} from './hold'
 import type {Channel} from './channel'
 
-type Options={mode:PointerMode,readOnly:boolean,speed:number,showCursor:boolean,split:boolean,lens:boolean,ratio:number}
+type Options={mode:PointerMode,readOnly:boolean,speed:number,showCursor:boolean,split:boolean,lens:boolean,ratio:number,preview:boolean}
 export type ViewInfo={width:number,height:number,scale:number,drag:boolean,remote:boolean}
 export function attachSurface(
   surface:HTMLElement,cursor:HTMLElement,socket:Channel,report:(v:ViewInfo)=>void,
@@ -39,7 +39,8 @@ export function attachSurface(
     if(paint||closed)return
     paint=requestAnimationFrame(()=>{
       paint=0
-      const {view,frame,held,cursor:p}=pointer
+      const {frame,held,cursor:p}=pointer
+      const view=options.preview?align(frame,pointer.box,fitScale(frame,pointer.box)):pointer.view
       if(!pointer.canHold)hold.cancel()
       canvas.style.transform='translate3d('+view.x+'px,'+view.y+'px,0) scale('+view.scale+')'
       cursor.style.transform='translate3d('+p.x+'px,'+p.y+'px,0)'

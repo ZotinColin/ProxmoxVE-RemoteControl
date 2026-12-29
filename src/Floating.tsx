@@ -1,7 +1,8 @@
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,ArrowLeftRight,ChevronDown,GripVertical,Maximize,Maximize2,Minimize,Minimize2,PanelBottomClose,PanelBottomOpen,PictureInPicture2,Power,Scaling} from 'lucide-react'
 import {Button} from './ui'
-import {label,native,usePreference} from './core'
+import {label,usePreference} from './core'
+import {useDisplay} from './console/preview'
 import {sessionName,type Viewer} from './consoleModel'
 import type {ConsolePage,Session} from './console/sessions'
 
@@ -10,7 +11,7 @@ type Frame={
   header:(subtitle:string,menu:()=>void,power?:()=>void)=>ReactNode,
   mini:boolean,full:boolean,floating:boolean,landscape:boolean,rotate:(enabled:boolean)=>void
   session:Session,peer?:Session,active:boolean
-}&Actions
+}&Actions&ReturnType<typeof useDisplay>
 const FrameContext=createContext<Frame|null>(null)
 export const useFrame=()=>useContext(FrameContext)!
 
@@ -22,18 +23,13 @@ export function Floating({children,floating,setFloat,close,sessions,start:open,s
   const [mini,shrink]=useState(false),[full,expand]=useState(false),[landscape,rotate]=useState(false)
   const [auto,follow]=usePreference('console.autoResize',true)
   const [tucked,tuck]=useState(false)
+  const display=useDisplay(box,full,landscape,floating,mini)
   const [pos,move]=useState({x:12,y:78})
   const start=useRef({x:0,y:0})
   useEffect(()=>{
     if(!floating)shrink(false)
     else {expand(false);rotate(false)}
   },[floating])
-  useEffect(()=>{
-    if(window.Native)void native('consoleDisplay',{full,landscape}).catch(()=>{})
-  },[full,landscape])
-  useEffect(()=>()=>{
-    if(window.Native)void native('consoleDisplay',{full:false,landscape:false}).catch(()=>{})
-  },[])
   useEffect(()=>{
     const el=box.current!
     function adjust(){
@@ -79,11 +75,12 @@ export function Floating({children,floating,setFloat,close,sessions,start:open,s
       <Button icon={PictureInPicture2} variant="plain" aria-label={floating?'返回全屏会话':'悬浮窗口'} onClick={()=>{shrink(false);setFloat(!floating)}}/>
     </header>
   }
-  return <div ref={box} className={'viewer-window'+(floating?' floating':'')+(mini?' mini':'')+(full?' immersive':'')+(full&&tucked?' tucked':'')} role="region" aria-label={'控制台 · '+name} style={floating?{left:pos.x,top:pos.y}:undefined}>
+  return <div ref={box} inert={display.preview} className={'viewer-window'+(floating?' floating':'')+(mini?' mini':'')+(full?' immersive':'')+(full&&tucked?' tucked':'')+(display.preview?' watching':'')} role="region" aria-label={'控制台 · '+name} style={floating?{left:pos.x,top:pos.y}:undefined}>
     {sessions.map(session=>{
       const active=session===front
       return <FrameContext.Provider key={session.key} value={{
-        header:active?header:()=>null,mini:mini||!active,full,floating,landscape,rotate,
+        ...display,preview:active&&display.preview,
+        header:active&&!display.preview?header:()=>null,mini:mini||!active||display.preview,full,floating,landscape,rotate,
         active,session,peer:active?peer:front,start:open,swap,choose
       }}>{children(session)}</FrameContext.Provider>
     })}

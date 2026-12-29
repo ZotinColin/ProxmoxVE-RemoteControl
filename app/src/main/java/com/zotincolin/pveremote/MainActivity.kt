@@ -1,15 +1,18 @@
 package com.zotincolin.pveremote
 
 import android.annotation.SuppressLint
+import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.print.PrintManager
 import android.text.TextUtils
+import android.util.Rational
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.webkit.WebResourceRequest
@@ -125,6 +128,11 @@ class MainActivity : ComponentActivity() {
         web = WebView(this)
         root.addView(web)
         setContentView(root)
+        addOnPictureInPictureModeChangedListener { state ->
+            val preview = state.isInPictureInPictureMode
+            evaluate("document.documentElement.classList.toggle('android-pip',$preview);" +
+                "window.dispatchEvent(new CustomEvent('console-pip',{detail:$preview}))")
+        }
         var keyboard = false
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val safe = insets.getInsets(
@@ -174,6 +182,7 @@ class MainActivity : ComponentActivity() {
             print = ::printText,
             setTheme = ::setPalette,
             consoleDisplay = ::setConsoleDisplay,
+            consolePip = ::enterConsolePreview,
             consoleHold = { web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) },
             postConsoleFrame = if (binary) ::postConsoleFrame else null,
             pickFile = { callback ->
@@ -217,7 +226,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setConsoleDisplay(full: Boolean, landscape: Boolean) {
+    private fun enterConsolePreview(ratio: Double): Boolean {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
+        val width = (ratio.coerceIn(0.45, 2.35) * 1000).toInt()
+        val params = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(width, 1000)).build()
+        return enterPictureInPictureMode(params)
+    }
+
+    private fun setConsoleDisplay(full: Boolean, landscape: Boolean, awake: Boolean): Boolean {
+        root.keepScreenOn = awake && !isInPictureInPictureMode
         val controller = WindowCompat.getInsetsController(window, root)
         controller.systemBarsBehavior = if (full) {
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -225,6 +243,7 @@ class MainActivity : ComponentActivity() {
         if (full) controller.hide(WindowInsetsCompat.Type.systemBars())
         else controller.show(WindowInsetsCompat.Type.systemBars())
         setConsoleOrientation(landscape)
+        return packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
 
     private var originalOrientation: Int? = null
