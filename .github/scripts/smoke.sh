@@ -176,6 +176,12 @@ def verify(stage, expected, target=None):
                 continue
         # The WebView accessibility tree can lead the emulator's software compositor.
         time.sleep(2)
+        if target == '体验演示集群':
+            # A late Pixel Launcher dialog can take focus after the tree was read.
+            focus = adb('shell', 'dumpsys window | grep mCurrentFocus || true').decode()
+            if focus and package not in focus:
+                context = focus.strip()
+                continue
         image = adb('exec-out', 'screencap', '-p')
         if not image.startswith(b'\x89PNG\r\n\x1a\n'):
             raise RuntimeError('Invalid screen capture')

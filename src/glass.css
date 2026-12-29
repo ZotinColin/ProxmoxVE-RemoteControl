@@ -1,3 +1,6 @@
+@property --reflect-left {syntax:"<color>";inherits:false;initial-value:transparent}
+@property --reflect-middle {syntax:"<color>";inherits:false;initial-value:transparent}
+@property --reflect-right {syntax:"<color>";inherits:false;initial-value:transparent}
 :root {
   --glass:#ffffff54;--glass-solid:#f9fafc;--cover:#f9fafcb3;
   --edge:#ffffffea;--gleam:#ffffff94;--under:#1b27341a;
@@ -193,19 +196,16 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
     }
     .app-bar .glass-optic::before {bottom:calc(-1 * var(--overscan,0px))}
     nav .glass-optic::before {top:calc(-1 * var(--overscan,0px))}
-    /* Keep a narrow, soft reflection when WebView limits the range of SVG
-       displacement. Only this lip needs the larger sampling radius. */
+    /* Confine reflected surface colours to the lip, below the specular edge. */
     .glass-reflection {
       --direction:to bottom;
-      position:absolute;inset-inline:0;bottom:calc(-1 * var(--overscan,32px));
-      height:calc(10px + var(--overscan,32px));
-      backdrop-filter:blur(16px) saturate(130%);
-      -webkit-mask-image:linear-gradient(var(--direction),transparent,#000b 10px);
-      mask-image:linear-gradient(var(--direction),transparent,#000b 10px);
+      position:absolute;inset-inline:0;bottom:0;height:10px;opacity:.3;
+      background:linear-gradient(90deg,var(--reflect-left) 16%,var(--reflect-middle),var(--reflect-right) 84%);
+      -webkit-mask-image:linear-gradient(var(--direction),transparent,#000);
+      mask-image:linear-gradient(var(--direction),transparent,#000);
+      transition:--reflect-left .12s linear,--reflect-middle .12s linear,--reflect-right .12s linear;
     }
-    nav .glass-reflection {
-      --direction:to top;bottom:auto;top:calc(-1 * var(--overscan,32px));
-    }
+    nav .glass-reflection {--direction:to top;bottom:auto;top:0}
     @media(min-width:860px) {nav .glass-reflection {display:none}}
     .glass-optic::after {
       content:"";position:absolute;inset:0;border-radius:inherit;
