@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.6][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.7][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -52,7 +52,7 @@
 | C33 | [设置客户机备注默认展开、折叠或空时折叠][settings] | 已覆盖 | 可设置空时收起、默认展开或默认收起。 [实现](../../src/Preferences.tsx) |
 | C34 | [设置双击备注开启编辑][settings] | 已覆盖 | 可按偏好双击备注进入编辑。 [实现](../../src/Preferences.tsx) |
 | C35 | [保存及重置 noVNC 默认缩放方式][settings] | 已覆盖 | 会话设置可记忆缩放模式并恢复默认。 [实现](../../src/Console.tsx) |
-| C36 | [设置与重置 xterm.js 字体、字号、字距、行高][settings] | 已覆盖 | 终端样式可修改字体、字号、字距和行高，支持恢复默认。 [实现](../../src/Console.tsx) |
+| C36 | [设置与重置 xterm.js 字体、字号、字距、行高][settings] | 已覆盖 | 终端样式可修改字体、字号、字距和行高，支持恢复默认。 [实现](../../src/console/Shell.tsx) |
 
 ## 导航、资源树与查找
 
@@ -129,7 +129,7 @@
 | C95 | [为特定应用容器显示控制台兼容性提醒][embedded] | 已覆盖 | 自定义入口的应用容器显示兼容性提示。 [实现](../../src/Console.tsx) |
 | C96 | [从更新页启动系统升级控制台][wnode] | 已覆盖 | 更新页核对后启动 upgrade 交互终端。 [实现](../../src/Console.tsx) |
 | C97 | [在 Ceph 安装向导中运行带参数的安装终端][ceph] | 已覆盖 | 安装向导可按版本和软件仓库启动 ceph_install 终端。 [实现](../../src/ceph/Setup.tsx) |
-| C98 | [进入 QEMU Monitor、执行命令与回看历史][monitor] | 已覆盖 | 独立 Monitor 支持执行命令和回看本次历史。 [实现](../../src/Console.tsx) |
+| C98 | [进入 QEMU Monitor、执行命令与回看历史][monitor] | 已覆盖 | 独立 [Monitor](../../src/console/Monitor.tsx) 支持查询预填、执行命令、历史回填、搜索与复制。 |
 
 ## noVNC 的画面、输入与会话
 
@@ -159,9 +159,9 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| C118 | [终端认证、收发 UTF-8 字符并保持连接][xterm] | 已覆盖 | [终端][console]提交代理用户和票据，识别 OK 握手，按[字节长度][model]发送输入，每 30 秒发送保活。 |
-| C119 | [尺寸变化后调整终端行列并通知远端][xterm] | 已覆盖 | [App][console]用 FitAddon 与 ResizeObserver 调整尺寸，通过 `1:` 帧发送列数和行数。 |
-| C120 | [连接成功后自动聚焦终端][xterm] | 已覆盖 | 握手完成后聚焦终端。 [实现](../../src/Console.tsx) |
+| C118 | [终端认证、收发 UTF-8 字符并保持连接][xterm] | 已覆盖 | [连接](../../src/console/useTerminal.ts) 识别分段 OK，按[字节长度][model]发送输入，每 30 秒保活。支持组合键、命令预览与回看。 |
+| C119 | [尺寸变化后调整终端行列并通知远端][xterm] | 已覆盖 | [终端](../../src/console/useTerminal.ts) 根据可视区域调整行列，支持至少 80 列与横向查看，按 `1:` 帧通知远端。 |
+| C120 | [连接成功后自动聚焦终端][xterm] | 已覆盖 | 握手完成后聚焦终端。 [实现](../../src/console/Shell.tsx) |
 | C121 | [终端中启动停机客户机并重新连接][xterm] | 已覆盖 | 停机实例在当前页面启动并等待重新连接。 [实现](../../src/Console.tsx) |
 | C122 | [识别迁移锁、迁移目标或容器重启后重连][xterm] | 已覆盖 | 检测迁移锁与节点变化，支持容器重启后重连。 [实现](../../src/Console.tsx) |
 | C123 | [区分连接失败、会话关闭与重连中，显示错误码][xterm] | 已覆盖 | 反馈失败、重连或关闭状态并转发 WebSocket 关闭码。 [实现](../../src/Console.tsx) |

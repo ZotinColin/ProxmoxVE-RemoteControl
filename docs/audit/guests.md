@@ -1,6 +1,6 @@
 # 虚拟机与容器功能对照
 
-以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog#L1) 的 [QEMU](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js) 和 [LXC](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Config.js) 桌面前台为基准，对照 [PVE Remote 0.1.6](../../package.json#L3) 的页面、表单与请求。共核对 **246 项**，已覆盖 246 项、部分覆盖 0 项、未覆盖 0 项。VM 指 QEMU 虚拟机，CT 指 LXC 容器。
+以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog#L1) 的 [QEMU](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/qemu/Config.js) 和 [LXC](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/lxc/Config.js) 桌面前台为基准，对照 [PVE Remote 0.1.7](../../package.json#L3) 的页面、表单与请求。共核对 **246 项**，已覆盖 246 项、部分覆盖 0 项、未覆盖 0 项。VM 指 QEMU 虚拟机，CT 指 LXC 容器。
 
 - Web 操作链接到固定提交，末列链接到 App 对应实现或最接近的入口。常用入口包括[创建](../../src/main.tsx)、[实例详情](../../src/guest/index.tsx)、[实例配置](../../src/guest/hardware.tsx)和[存储内容](../../src/infra/Storage.tsx)。控制台和 QEMU Monitor 见[控制台与全局交互](console.md)，集群级菜单见[数据中心](datacenter.md)。
 - 创建向导和实例建好后的编辑分开核对。能在 App 完成所列操作记为“已覆盖”。字段、对象或流程受限，或需通过[其他配置 → 设置参数](../../src/guest/hardware.tsx)手填原始配置，记为“部分覆盖”。缺少操作入口，或通用参数无法完成独立动作，记为“未覆盖”。演示模式、外部浏览器和终端命令均不计入。

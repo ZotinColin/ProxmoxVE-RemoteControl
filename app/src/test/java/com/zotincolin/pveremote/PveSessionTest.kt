@@ -16,6 +16,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 class PveSessionTest {
@@ -278,6 +279,47 @@ class PveSessionTest {
         }
         params.put("checksum-algorithm", "sha256").put("checksum", "bad")
         assertThrows(IllegalArgumentException::class.java) { params.multipartUpload("test.iso", data) }
+    }
+
+    @Test(timeout = 20_000)
+    fun consoleBridgePreservesOrderUtf8LengthsAndSplitTerminalGreeting() {
+        val received = LinkedBlockingQueue<ByteString>()
+        val events = LinkedBlockingQueue<Pair<String, String>>()
+        server.enqueue(MockResponse().setBody("""{"data":{"ticket":"T","CSRFPreventionToken":"C"}}"""))
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                received.add(bytes)
+                if (bytes.utf8() == "ops@pve:demo\n") {
+                    webSocket.send("O")
+                    webSocket.send("K就绪".encodeUtf8())
+                } else if (bytes.utf8() == "2") {
+                    webSocket.close(1000, "exit")
+                }
+            }
+        }))
+        PveSession(profile).use { session ->
+            session.login("secret", "", "")
+            ConsoleSockets { id, event, data -> if (id == 5) events.add(event to data) }.use { sockets ->
+                val msg = JSONObject().put("socket", 5).put("op", "wsOpen")
+                    .put("path", "/nodes/pve/lxc/105/vncwebsocket")
+                    .put("params", JSONObject().put("port", 5900).put("vncticket", "demo"))
+                sockets.handle(session, msg)
+                assertEquals("open" to "", events.poll(5, TimeUnit.SECONDS))
+                fun send(frame: String) {
+                    val bytes = frame.encodeUtf8()
+                    sockets.handle(session, msg.put("op", "wsSend").put("data", bytes.base64()))
+                }
+                send("ops@pve:demo\n")
+                assertEquals("message" to "O".encodeUtf8().base64(), events.poll(5, TimeUnit.SECONDS))
+                assertEquals("message" to "K就绪".encodeUtf8().base64(), events.poll(5, TimeUnit.SECONDS))
+                send("1:80:24:")
+                send("0:8:中🌐\r")
+                send("2")
+                assertEquals("close" to "1000\nexit", events.poll(5, TimeUnit.SECONDS))
+                assertEquals(listOf("ops@pve:demo\n", "1:80:24:", "0:8:中🌐\r", "2"), received.map { it.utf8() })
+                assertThrows(IllegalStateException::class.java) { send("0:1:x") }
+            }
+        }
     }
 
     @Test(timeout = 15_000)
