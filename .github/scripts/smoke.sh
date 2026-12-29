@@ -173,7 +173,18 @@ adb('shell', 'input', 'keyevent', 'KEYCODE_DEL')
 adb('shell', 'input', 'text', 'e')
 adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
 verify('07j-keyboard', ['收到回车'], '回看输出')
-verify('07k-replay', ['搜索输出', '/home/demo', 'loadaverage', '复制全文'], '关闭')
+verify('07k-replay', ['区分大小写', '/home/demo', 'loadaverage', '复制全文'])
+# Empty search inputs have no text in WebView's accessibility dump. Exercise the
+# search field directly and require a real match in the terminal snapshot.
+search_fields = [bounds(n) for n in hierarchy().iter('node') if n.get('package') == package
+                 and n.get('class') == 'android.widget.EditText' and bounds(n)]
+if len(search_fields) != 1:
+    raise RuntimeError('Expected one output search field')
+tap(search_fields[0])
+time.sleep(1)
+adb('shell', 'input', 'text', 'uptime')
+adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+verify('07ka-match', ['1/1', '区分大小写', 'loadaverage'], '关闭')
 verify('07l-settings', ['终端设置', '编辑命令'], '终端设置')
 verify('07m-layout', ['横屏显示', '80列', '配色'], '80列')
 verify('07n-wide', ['80×'], '关闭')
