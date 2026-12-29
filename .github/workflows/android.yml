@@ -163,9 +163,9 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          # Use ANGLE over SwiftShader for this headless runner, including
-          # hardware-accelerated WebView composition and screen rotation.
-          emulator-options: -no-window -gpu swangle -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
+          # Mesa software rendering for the hosted runner. Keep the WebView's
+          # normal compositing path, including the scrolling content layer.
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: bash .github/scripts/smoke.sh
       - name: 核查模拟器异常退出与运行器资源

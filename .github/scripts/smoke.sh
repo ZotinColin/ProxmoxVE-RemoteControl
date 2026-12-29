@@ -220,25 +220,52 @@ verify('02-overview', ['HomeLab', 'pve-01', 'CPU使用率'])
 
 # Compare the rendered WebView, including its actual display density and status
 # bar. The last 7 dp of glass sit above the 8 dp gap before the scrollport.
-left, top, right, bottom = scroll_area(ET.parse(out / 'last.xml').iter('node'), None)
+overview = list(ET.parse(out / 'last.xml').iter('node'))
+left, top, right, bottom = scroll_area(overview, None)
 centre = (left + right) // 2
 strip = (centre - 160, top - 30, centre + 160, top - 16)
-def header_strip(stage):
-    with Image.open(out / (stage + '.png')) as image:
-        return image.crop(strip).convert('RGB')
+
+# A faulty GPU tile can repeat the top of the card over the gauges even
+# though both labels are still present in the accessibility tree.
+with Image.open(out / '02-overview.png') as image:
+    for name in ['内存', '根分区']:
+        position = next(rect(n) for n in overview if label(n).strip() == name and rect(n))
+        x, y = position[0], position[3]
+        gauge = image.crop((x, y, x + 100, y + 28)).convert('RGB')
+        fill = sum(count for count, (r, g, b) in gauge.getcolors(2800)
+                   if r > 215 and 85 < g < 185 and b < 135)
+        if fill < 100:
+            raise RuntimeError(f'{name} gauge is missing from the rendered overview at {position}')
+
+def edge_change(before, after):
+    def band(stage):
+        with Image.open(out / (stage + '.png')) as image:
+            return image.crop(strip).convert('RGB')
+    return sum(ImageStat.Stat(ImageChops.difference(band(before), band(after))).mean) / 3
 
 def scroll_demo(start, end):
     adb('shell', 'input', 'swipe', str(centre), str(start), str(centre), str(end), '450')
 
 scroll_demo(bottom - 90, top + 90)
 verify('02a-scroll', ['HomeLab', '最近任务'])
-change = ImageChops.difference(header_strip('02-overview'), header_strip('02a-scroll'))
-edge = sum(ImageStat.Stat(change).mean) / 3
+edge = edge_change('02-overview', '02a-scroll')
 print(f'WebView glass edge {edge:.2f} at {strip}', flush=True)
 if edge <= 2:
     raise RuntimeError('Android header does not reflect the scrolling list')
 scroll_demo(top + 90, bottom - 90)
-verify('02b-top', ['HomeLab', 'CPU使用率'], 'OpenWrt')
+scroll_demo(top + 90, (top + bottom) // 2)
+verify('02b-top', ['HomeLab', 'CPU使用率', '过去一小时'], 'HomeLab')
+# WebView can report checkable=false even for a checked control. Verify
+# the rendered preference and the return to the original appearance.
+for mode in ['solid', 'glass']:
+    verify('02c-' + mode, ['连接与外观', '降低透明度'], '降低透明度')
+    verify('02d-' + mode, ['连接与外观', '降低透明度'], '关闭')
+    verify('02e-' + mode, ['HomeLab', 'pve-01'], 'HomeLab' if mode == 'solid' else 'OpenWrt')
+solid = edge_change('02b-top', '02e-solid')
+restored = edge_change('02b-top', '02e-glass')
+print(f'WebView glass switch {solid:.2f}, restored {restored:.2f}', flush=True)
+if solid <= 5 or restored >= solid / 3:
+    raise RuntimeError('Transparency setting did not change and restore the rendered header')
 verify('03-openwrt', ['OpenWrt', 'QEMU100', '控制台', '快照'], '配置')
 verify('04-hardware', ['计算与内存', '启动顺序', 'Cloud-Init'], '控制台')
 verify('05-console', ['OpenWrt', '触控板', '离线练习', '组合键'])
@@ -336,17 +363,7 @@ verify('07sh-result', ['收到Ctrl+C', 'CtrlW'])
 verify('07t-close', ['切换到pve-01', '终端设置'], '断开并返回')
 verify('07u-last', ['pve-01', '编辑命令', '终端设置'], '断开并返回')
 verify('08-restored', ['计算与内存', '启动顺序'], '返回')
-verify('09-home', ['HomeLab', 'pve-01'], 'HomeLab')
-# Compare the same WebView with glass on and off. Leave the original appearance
-# in place for the remainder of the run, including the narrow-screen checks.
-for mode, checked in [('solid', 'true'), ('glass', 'false')]:
-    verify('09a-' + mode, ['连接与外观', '降低透明度'], '降低透明度')
-    verify('09b-' + mode, ['连接与外观', '降低透明度'], '关闭')
-    controls = ET.parse(out / 'last.xml').iter('node')
-    if not any(n.get('checkable') == 'true' and n.get('checked') == checked
-               and '降低透明度' in label(n) for n in controls):
-        raise RuntimeError(f'Transparency preference did not switch to {mode}')
-    verify('09c-' + mode, ['HomeLab', 'pve-01'], 'HomeLab' if mode == 'solid' else '管理')
+verify('09-home', ['HomeLab', 'pve-01'], '管理')
 verify('10-management', ['数据中心', '存储配置'], '存储配置')
 verify('11-storage', ['SAN与共享LVM', '集群存储'], 'SAN与共享LVM')
 verify('12-san', ['存储区域网络', 'home-shared', '创建共享LVM'], '关闭')

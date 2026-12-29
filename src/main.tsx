@@ -315,7 +315,9 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     {modal==='settings'&&<Sheet title={t('连接与外观')} onClose={()=>sheet('')}><div className="stack">
       <div><strong>{profile.name}</strong><p className="muted">{profile.user} · {demo?t('演示集群'):profile.url}</p></div>
       <Field label="主题"><Tabs value={theme} onChange={onTheme} items={[{value:'auto',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]}/></Field>
-      <label className="actions"><input type="checkbox" aria-label={t('降低透明度')} checked={solid} onChange={e=>reduce(e.target.checked)}/>{t('降低透明度')}</label>
+      <button type="button" className="between transparency" role="switch" aria-checked={solid} onClick={()=>reduce(!solid)}>
+        {t('降低透明度')}<span aria-hidden="true"/>
+      </button>
       <Field label="资源自动刷新"><select value={interval} onChange={e=>auto(+e.target.value)}>{[0,5,15,30,60].map(n=><option key={n} value={n}>{n?n+(language==='en'?' s':' 秒'):t('手动')}</option>)}</select></Field>
       <Preferences language={language} setLanguage={setLanguage} refresh={()=>{redraw(v=>v+1);hideDock(false)}} close={()=>sheet('')}/>
       <Button icon={LogOut} onClick={logout}>{t(demo?'退出演示':'断开并切换服务器')}</Button>

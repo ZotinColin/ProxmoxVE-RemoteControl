@@ -68,6 +68,11 @@ dialog .sheet-body:last-child {padding-bottom:calc(20px + env(safe-area-inset-bo
 dialog .sheet footer {padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 dialog footer .button,.login .connect {border-radius:24px}
 dialog .sheet>header .button {background:var(--lens);box-shadow:var(--edge-light)}
+.transparency {width:100%;text-align:left}
+.transparency span {flex:none;width:48px;padding:3px;border-radius:16px;background:var(--muted);transition:background-color .16s}
+.transparency span::after {content:"";display:block;width:24px;height:24px;background:var(--surface);border-radius:50%;transition:transform .2s}
+.transparency[aria-checked=true] span {background:var(--accent)}
+.transparency[aria-checked=true] span::after {transform:translateX(18px)}
 :root.solid :is(.app nav,.tabs)::before {background:var(--surface)}
 @media(min-width:860px) {
   .app {--nav-width:var(--rail,84px)}

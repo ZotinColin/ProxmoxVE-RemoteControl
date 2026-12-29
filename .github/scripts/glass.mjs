@@ -18,7 +18,9 @@ export async function checkGlass(page,output,capture){
   }
   async function setSolid(enabled){
     await page.locator('.server-switch').click()
-    await page.getByRole('checkbox',{name:'降低透明度'}).setChecked(enabled)
+    const toggle=page.getByRole('switch',{name:'降低透明度'})
+    await toggle.click()
+    if(await toggle.getAttribute('aria-checked')!==String(enabled))throw Error('Unexpected transparency switch state')
     await page.locator('dialog[open] .sheet>header [aria-label="关闭"]').last().click()
     await page.waitForFunction(v=>document.documentElement.classList.contains('solid')===v,enabled)
   }
