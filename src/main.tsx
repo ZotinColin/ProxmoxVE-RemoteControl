@@ -93,21 +93,21 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const [pins,pin]=usePreference<string[]>('pins.'+profile.id,[])
   const [busy,working]=useState(false),[error,fail]=useState(''),[message,notify]=useState('')
   const [tick,redraw]=useState(0)
-  const timer=useRef<number>(0),restore=useRef(0)
+  const timer=useRef<number>(0),restore=useRef<number|null>(null)
   const page=stack.at(-1)?.page
   const target=page&&'resource' in page&&['guest','node','storage'].includes(page.kind)?page.resource:undefined
   const pinned=target&&pins.includes(target.id)
   function toast(text:string){notify(text);clearTimeout(timer.current);timer.current=window.setTimeout(()=>notify(''),3000)}
-  function go(t:Tab){find(false);choose(t);pages([]);restore.current=0;window.scrollTo(0,0)}
+  function go(t:Tab){find(false);choose(t);pages([]);restore.current=null;window.scrollTo(0,0)}
   function browse(k:string,search=false){go('inventory');filter(k);find(search)}
   function open(p:Page){
-    const previousY=restore.current||window.scrollY
-    restore.current=0
+    const previousY=restore.current??window.scrollY
+    restore.current=null
     pages(s=>[...s,{page:p,previousY}]);sheet('')
   }
   function back(){restore.current=stack.at(-1)?.previousY??0;pages(s=>s.slice(0,-1))}
   useLayoutEffect(()=>{
-    window.scrollTo(0,restore.current);restore.current=0
+    window.scrollTo(0,restore.current??0);restore.current=null
   },[page])
   useEffect(()=>{
     window.appBack=()=>{if(closeSheet())return true;if(page)back();else if(tab!=='home')go('home');else return false;return true}

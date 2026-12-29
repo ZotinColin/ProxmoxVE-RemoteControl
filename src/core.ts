@@ -67,7 +67,8 @@ export function useQuery<T=any>(path:string,params?:Params,intervalMs=0) {
     return ()=>{dead=true;clearTimeout(timer);document.removeEventListener('visibilitychange',visibility)}
   },[key,revision,intervalMs])
   const current = state.key===key && path ? state : {data:undefined,loading:!!path,error:'',updated:0}
-  return {...current,reload}
+  const {data,loading,error,updated}=current
+  return {data,loading,error,updated,reload}
 }
 
 export type Operation = {title:string,detail?:string,danger?:boolean,path:string,method?:string,params?:Params,after?:()=>void}

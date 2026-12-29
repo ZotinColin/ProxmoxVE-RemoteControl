@@ -1,13 +1,14 @@
 import {useState} from 'react'
-import {ArrowRightLeft, ArrowUpRight, Cloud, Cpu, Disc3, FileText, HardDrive, Network, Plus, RefreshCw, Settings, SlidersHorizontal, Undo2} from 'lucide-react'
+import {ArrowRightLeft, ArrowUpRight, Cloud, Cpu, Disc3, FileText, HardDrive, ListOrdered, Network, Plus, RefreshCw, Settings, SlidersHorizontal, Undo2, Usb, CircuitBoard} from 'lucide-react'
 import {resourcePath, useApp, useQuery, type Params, type Resource} from '../core'
 import {Button, Field, Group, Row, Section, Sheet, State, Tabs} from '../ui'
 import {BridgeField, Check, diskContent, guestId, MediaField, StorageField, submit, useStorage, type Config} from './fields'
 import {configDiff, editNetwork, freeSlot, netParams} from './params'
+import {BootOrder, Passthrough, passthroughRisk} from './QemuDevices'
 
 type Props={resource:Resource,config:Config,reload:()=>void}
 type Pending={key:string,value?:string,pending?:string,delete?:number}
-type Save=(title:string,params:Params,danger?:boolean)=>void
+type Save=(title:string,params:Params,danger?:boolean,detail?:string)=>void
 
 const isDisk=(key:string)=>/^(rootfs|(ide|sata|scsi|virtio|mp)\d+)$/.test(key)
 const isNet=(key:string)=>/^net\d+$/.test(key)
@@ -30,11 +31,12 @@ export function Hardware({resource:r,config:c,reload}:Props) {
   const vm=r.type==='qemu'
   const keys=Object.keys(c).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
   const drives=keys.filter(k=>isDisk(k)||isNet(k))
-  const extras=keys.filter(k=>!hidden.has(k)&&!drives.includes(k))
+  const passed=keys.filter(k=>vm&&/^(hostpci|usb)\d+$/.test(k))
+  const extras=keys.filter(k=>!hidden.has(k)&&!drives.includes(k)&&!passed.includes(k)&&k!=='boot')
   const memory=String(c.memory??512).replace(/^current=/,'')
-  const save:Save=(title,params,danger)=>{
+  const save:Save=(title,params,danger,detail)=>{
     if(!Object.keys(params).length){toast('配置没有变化');return}
-    void run({title,detail:guestId(r),path:base+'/config',method:vm?'POST':'PUT',params:{...params,digest:c.digest},danger,after:done})
+    void run({title,detail:[guestId(r),detail].filter(Boolean).join('\n'),path:base+'/config',method:vm?'POST':'PUT',params:{...params,digest:c.digest},danger,after:done})
   }
   const edits:Record<string,string>={cpu:'计算与内存',info:'基本选项',cloud:vm?'Cloud-Init':'DNS'}
   const cloudDrive=drives.some(k=>String(c[k]).includes('cloudinit'))
@@ -50,6 +52,7 @@ export function Hardware({resource:r,config:c,reload}:Props) {
       <Group>
         <Row title="计算与内存" icon={Cpu} sub={[vm?(c.sockets||1)+' 插槽':'',c.cores?c.cores+' 核':vm?'1 核':'不限核心',memory+' MiB',c.cpu].filter(Boolean).join(' · ')} onClick={()=>show('cpu')}/>
         <Row title="基本选项" icon={FileText} sub="名称、标签、备注、自启动与保护" onClick={()=>show('info')}/>
+        {vm && <Row title="启动顺序" icon={ListOrdered} sub={String(c.boot??'').replace(/^order=/,'').replaceAll(';',' → ')||'按设备选择'} onClick={()=>show('boot')}/>}
         <Row title={edits.cloud} icon={Cloud} sub={vm?(cloudDrive?'已挂载配置盘':'尚未挂载配置盘'):c.nameserver||'继承节点设置'} onClick={()=>show('cloud')}/>
       </Group>
     </Section>
@@ -60,9 +63,17 @@ export function Hardware({resource:r,config:c,reload}:Props) {
           onClick={()=>show((net?'net:':'key:')+key)}/>
       })}</Group>
     </Section>
+    {vm&&<Section title="设备直通" action={<Button variant="plain" icon={Plus} onClick={()=>show('pass')}>添加</Button>}>
+      <Group>
+        {!passed.length&&<Row icon={Usb} title="添加 USB 或 PCI 设备" onClick={()=>show('pass')}/>}
+        {passed.map(key=><Row key={key} icon={key.startsWith('usb')?Usb:CircuitBoard} title={key} sub={String(c[key])} onClick={()=>show('key:'+key)}/>)}
+      </Group>
+    </Section>}
     <Section title="其他配置" action={<Button variant="plain" icon={Plus} onClick={()=>show('extra')}>设置参数</Button>}>
       <Group>{extras.map(key=><Row title={pretty[key]||key} key={key} icon={Settings} sub={String(c[key])} onClick={()=>show('key:'+key)}/>)}</Group>
     </Section>
+    {sheet==='boot'&&<BootOrder config={c} close={close} advanced={()=>show('key:boot')} save={save}/>}
+    {sheet==='pass'&&<Passthrough node={r.node} config={c} close={close} save={save}/>}
     {edits[sheet] && <Sheet title={edits[sheet]} onClose={close}>
       <form className="stack" onSubmit={submit(v=>save('保存'+edits[sheet],configDiff(c,v),!!+c.protection&&v.protection==='0'))}>
         {sheet==='cpu' && <>
@@ -104,7 +115,7 @@ export function Hardware({resource:r,config:c,reload}:Props) {
       <form className="stack" onSubmit={submit(v=>{
         const key=selected||v.key
         if(['cipassword','digest','delete','revert','force','skiplock'].includes(key)){toast('请使用对应设置项');return}
-        save('修改 '+key,{[key]:v.value},true)
+        save('修改 '+key,{[key]:v.value},true,/^(hostpci|usb)\d+$/.test(key)?v.value+'\n'+passthroughRisk:undefined)
       })}>
         {!selected && <Field label="参数名"><input name="key" pattern="[a-z][a-z0-9_\-]*" autoCapitalize="none" placeholder={vm?'boot':'features'} required/></Field>}
         {selected && isDisk(selected) && (String(c[selected]).includes('media=cdrom') ?
@@ -116,7 +127,7 @@ export function Hardware({resource:r,config:c,reload}:Props) {
           </div>)}
         <Field label={'配置值'+(selected?' · '+selected:'')}><textarea rows={4} name="value" autoCapitalize="none" spellCheck={false} required defaultValue={c[selected]}/></Field>
         <Button variant="primary" type="submit" icon={SlidersHorizontal}>保存参数</Button>
-        {selected && !/^(rootfs|unused\d+)$/.test(selected) && <Button variant="danger" onClick={()=>save('移除配置 '+selected,{delete:selected},true)}>移除配置</Button>}
+        {selected && c[selected]!=null && !/^(rootfs|unused\d+)$/.test(selected) && <Button variant="danger" onClick={()=>save('移除配置 '+selected,{delete:selected},true)}>移除配置</Button>}
       </form>
     </Sheet>}
     {sheet.startsWith('ext:') && <Sheet title={'扩容 '+selected} onClose={close}>

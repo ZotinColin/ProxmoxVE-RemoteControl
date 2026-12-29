@@ -41,6 +41,7 @@ class Channel {
     if(this.readyState>=2)return
     sockets.delete(this.socket);this.readyState=3
     void native('wsClose',{socket:this.socket}).catch(()=>{})
+    queueMicrotask(()=>this.onclose({code:1000,reason:''}))
   }
 }
 const keys:Record<string,[number,string]>={Esc:[0xff1b,'\x1b'],Tab:[0xff09,'\t'],'↑':[0xff52,'\x1b[A'],'↓':[0xff54,'\x1b[B'],'←':[0xff51,'\x1b[D'],'→':[0xff53,'\x1b[C'],'退格':[0xff08,'\b'],'回车':[0xff0d,'\r']}
@@ -50,7 +51,7 @@ export default function Console({resource:r}:{resource:Resource}){
   const [error,fail]=useState(''),[ready,online]=useState(false),[attempt,retry]=useState(0)
   const [value,type]=useState(''),[zoom,scale]=useState(false)
   const keyboard=useRef<HTMLInputElement>(null)
-  const send=useRef<(key:string)=>void>(()=>{})
+  const send=useRef<(key:string,literal?:boolean)=>void>(()=>{})
   const vnc=useRef<RFB|null>(null)
   const vm=r.type==='qemu'
   useEffect(()=>{
@@ -74,9 +75,9 @@ export default function Console({resource:r}:{resource:Resource}){
         client.addEventListener('disconnect',()=>lost())
         client.addEventListener('credentialsrequired',()=>lost('控制台凭据已失效'))
         client.addEventListener('securityfailure',()=>lost('控制台认证失败'))
-        send.current=key=>{
-          if(key==='Ctrl Alt Del')client.sendCtrlAltDel()
-          else if(keys[key])client.sendKey(keys[key][0])
+        send.current=(key,literal)=>{
+          if(!literal&&key==='Ctrl Alt Del')client.sendCtrlAltDel()
+          else if(!literal&&keys[key])client.sendKey(keys[key][0])
           else for(const c of key){
             const cp=c.codePointAt(0)!
             client.sendKey(cp>255?0x01000000+cp:cp)
@@ -129,7 +130,7 @@ export default function Console({resource:r}:{resource:Resource}){
         }}>{zoom?'适应屏幕':'原始大小'}</button>}
         {Object.keys(keys).concat(vm?'Ctrl Alt Del':'Ctrl C').map(k=><button key={k} onClick={()=>send.current(k)}>{k}</button>)}
       </div>
-      {vm&&<form className="search-line" onSubmit={e=>{e.preventDefault();if(value)send.current(value);type('');keyboard.current?.focus()}}>
+      {vm&&<form className="search-line" onSubmit={e=>{e.preventDefault();if(value)send.current(value,true);type('');keyboard.current?.focus()}}>
         <div><Keyboard size={20}/><input ref={keyboard} type="password" autoComplete="off" aria-label="输入按键" placeholder="发送按键" value={value} onChange={e=>type(e.target.value)}/></div>
         <Button type="submit" icon={Send} aria-label="发送按键"/>
       </form>}

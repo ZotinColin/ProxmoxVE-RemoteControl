@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {Box, Check, ChevronDown, ChevronRight, Cpu, HardDrive, Monitor, MonitorDot, Pin, Search, Server, SlidersHorizontal, X, type LucideIcon} from 'lucide-react'
+import {Box, Check, ChevronDown, ChevronRight, HardDrive, Monitor, MonitorDot, Pin, Search, Server, SlidersHorizontal, X, type LucideIcon} from 'lucide-react'
 import {bytes, duration, isGuest, isOn, label, percent, resourcePath, useApp, usePreference, useQuery, type Resource} from './core'
 import {Button, Field, Group, Row, Section, Sheet, State, Status, Tabs, Trend} from './ui'
 import {TaskList} from './Tasks'
@@ -49,7 +49,7 @@ export function Overview({browse,pins}:{browse:(kind:string)=>void,pins:string[]
       {node&&<Summary node={node} choose={()=>show(true)}/>}
       <div className="totals panel">{['qemu','lxc','storage'].map(k=>{
         const Icon=icons[k], all=resources.filter(r=>r.type===k&&!r.template)
-        return <button key={k} onClick={()=>browse(k)}><span><Icon size={17}/>{resourceKinds[k]}</span>
+        return <button key={k} aria-label={resourceKinds[k]+'，'+(k==='storage'?'可用':'运行中')+' '+all.filter(isOn).length+'，共 '+all.length} onClick={()=>browse(k)}><span><Icon size={17}/>{resourceKinds[k]}</span>
         <b>{all.filter(isOn).length}<small> / {all.length}</small></b></button>
       })}</div>
     </div>

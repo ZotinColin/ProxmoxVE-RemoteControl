@@ -26,7 +26,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
   const [form,edit]=useState(false), [secret,password]=useState(''), [visible,reveal]=useState(false)
   const [error,fail]=useState(''),[busy,wait]=useState(false),[remove,askRemove]=useState(false)
   const [fingerprint,verify]=useState(''), [challenge,second]=useState(''), [otp,setOtp]=useState('')
-  useEffect(()=>{if(window.Native) native<Profile[]>('profiles').then(save).catch(e=>fail(e.message))},[])
+  useEffect(()=>{if(window.Native) native<Profile[]>('profiles').then(items=>save(items??[])).catch(e=>fail(e.message))},[])
   const chooser=profiles.length>0&&!form
   const saved=profiles.find(p=>p.id===profile.id)
   const reuse=saved?.remember && saved.url===profile.url && saved.user===profile.user && saved.token===profile.token
@@ -73,7 +73,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
       {error&&<p role="alert" className="danger-text">{error}</p>}
     </div>:<form onSubmit={submit} className="stack">
       <Tabs items={[{value:'account',label:'账号密码'},{value:'token',label:'API 令牌'}]} value={profile.token?'token':'account'} onChange={v=>{change({token:v==='token',user:v==='token'?'':'root@pam'});password('')}}/>
-      <Field label="服务器地址"><input required placeholder="192.168.1.10:8006" inputMode="url" autoCapitalize="none" spellCheck={false} value={profile.url} onChange={e=>{change({url:e.target.value,fingerprint:undefined,name:''});if(reuse)password('')}}/></Field>
+      <Field label="服务器地址"><input required placeholder="192.168.1.10:8006" inputMode="url" autoCapitalize="none" spellCheck={false} value={profile.url} onChange={e=>{change({url:e.target.value,fingerprint:undefined,name:''});if(saved)password('')}}/></Field>
       <Field label={profile.token?'令牌 ID':'用户名与认证域'}><input required value={profile.user} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder={profile.token?'user@pve!mobile':'root@pam'} onChange={e=>change({user:e.target.value})}/></Field>
       <Field label={profile.token?'令牌密钥':'密码'}><div className="secret"><input required={!reuse} type={visible?'text':'password'} value={secret} placeholder={reuse?'已保存，留空继续使用':'请输入'+(profile.token?'令牌密钥':'密码')} autoComplete="current-password" onChange={e=>{password(e.target.value);second('');fail('')}}/>
         <Button variant="plain" icon={visible?EyeOff:Eye} aria-label={visible?'隐藏密码':'显示密码'} onClick={()=>reveal(!visible)}/></div></Field>

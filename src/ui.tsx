@@ -32,7 +32,7 @@ export function Tabs({items,value,onChange}:{items:{value:string,label:string}[]
   },[])
   const needed=items.reduce((w,i)=>w+Math.max(54,i.label.length*14+22),0)
   const compact=items.length>2 && needed>room
-  const visible=compact?items.slice(0,room>=305?3:2):items
+  const visible=compact?items.slice(0,room>=305&&items.length>3?3:2):items
   const current=items.find(i=>i.value===value)
   if(compact&&current&&!visible.includes(current))visible[visible.length-1]=current
   return <>
@@ -73,7 +73,7 @@ export function Trend({data,metric='cpu',format=percent}:{data:Sample[],metric?:
   const id=useId(), [index,select]=useState<number>()
   const points=data.filter(p=>p[metric]!=null&&Number.isFinite(+p[metric]))
   if (points.length<2) return <div className="state">暂无趋势数据</div>
-  const peak=Math.max(metric==='cpu'?.1:1,...points.map(p=>p[metric]))*1.12
+  const peak=Math.max(metric==='cpu' ? .02 : 1,...points.map(p=>p[metric]))*1.12
   const x=(i:number)=>i*320/(points.length-1)
   const y=(i:number)=>76-72*points[i][metric]/peak
   let d='M0 '+y(0)

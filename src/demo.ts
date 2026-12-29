@@ -28,7 +28,7 @@ function series(r:Resource,period:string){
   return Array.from({length:61},(_,j)=>{
     const i=j+hosts.indexOf(r.node)*8
     const f= .49+Math.sin(i*.58)*.19+Math.cos(i*1.27)*.1+Math.sin(i*.23)*.08+(i%15===0?.49:i%11===1?.23:0)
-    return {time:now-(60-j)*step,cpu:!j||j<60?(r.cpu??0)*1.36*f:r.cpu,memused:r.mem*(.85+f*.23),mem:r.mem*(.85+f*.23),rootused:r.disk,netin:139167*f,netout:360123*f,diskread:51808*f,diskwrite:85301*f,total:r.maxdisk,used:r.disk*(.97+j*.0005)}
+    return {time:now-(60-j)*step,cpu:j<60?(r.cpu??0)*1.36*f:r.cpu,memused:r.mem*(.85+f*.23),mem:r.mem*(.85+f*.23),rootused:r.disk,netin:139167*f,netout:360123*f,diskread:51808*f,diskwrite:85301*f,total:r.maxdisk,used:r.disk*(.97+j*.0005)}
   })
 }
 export async function demoRequest(path:string,method:string,p:Params):Promise<any>{
@@ -48,6 +48,7 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
   if(path==='/storage')return stores.slice(0,2).map(r=>({...r,type:r.plugintype,path:r.storage==='local'?'/var/lib/vz':undefined}))
   if(path.endsWith('/firewall/options'))return {enable:1,policy_in:'DROP',policy_out:'ACCEPT'}
   if(path.endsWith('/firewall/rules'))return [{pos:0,type:'in',action:'ACCEPT',enable:1,proto:'tcp',dport:'8006',source:'192.168.1.0/24',comment:'Web UI'}]
+  if(path==='/access/domains/pam'||path==='/access/domains/pve')return {type:path.split('/').pop()}
   if(path==='/access/domains')return [{type:'pam',realm:'pam',comment:'Linux PAM'},{type:'pve',realm:'pve',comment:'Proxmox VE'}]
   if(path==='/cluster/sdn/zones')return [{zone:'lab',type:'simple',nodes:'pve-01'}]
   if(path==='/cluster/sdn/vnets')return [{zone:'lab',vnet:'vnet01',alias:'HomeLab'}]
@@ -63,6 +64,8 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
   }
   if(kind==='status')return {...node,memory:{used:node.mem,total:node.maxmem},swap:{total:2*GiB,used:0},rootfs:{used:node.disk,total:node.maxdisk},cpuinfo:{model:'AMD Ryzen 7 7735U',cpus:16,cores:8,sockets:1},loadavg:[.62,.73,.58],kversion:'Linux 6.14.11-4-pve',pveversion:'pve-manager/9.1.0'}
   if(kind==='network')return network
+  if(kind==='hardware'&&id==='pci')return [{id:'0000:02:00.0',device_name:'Ethernet Controller',vendor_name:'Intel',iommugroup:12,vendor:'0x8086',device:'0x125c',class:'0x020000'}]
+  if(kind==='hardware'&&id==='usb')return [{busnum:1,usbpath:'3',vendid:'0781',prodid:'5583',product:'USB Drive',class:0}]
   if(kind==='services')return ['pveproxy','pvedaemon','corosync','pvestatd','sshd'].map(service=>({service,name:service,state:'running',desc:service+' service'}))
   if(kind==='disks'&&id==='zfs')return [{name:'tank',size:1000*GiB,free:600*GiB,alloc:400*GiB,health:'ONLINE'}]
   if(kind==='disks'&&id==='lvm')return {children:[{name:'pve',free:12*GiB,size:512*GiB}]}

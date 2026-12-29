@@ -76,7 +76,7 @@ dd {text-align:right}
 .field>span:first-child {font-size:.875rem;font-weight:550}
 .tabs {display:flex;position:relative;align-items:stretch;gap:3px;padding:3px;border-radius:13px;overflow:auto;background:var(--soft);scrollbar-width:none}
 .tabs::-webkit-scrollbar,.tools::-webkit-scrollbar {display:none}
-.tabs button {flex:1 0 auto;min-height:44px;padding:0 14px;border-radius:10px;font-size:.875rem;color:var(--muted);white-space:nowrap}
+.tabs button {flex:1 1 auto;min-height:48px;min-width:48px;padding:5px 8px;line-height:1.3;border-radius:10px;font-size:.875rem;color:var(--muted);white-space:normal}
 .tabs button[aria-pressed=true] {background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 4px #0000000c}
 dialog {padding:0;border:0;max-width:620px;width:100%;margin:auto auto 0;background:var(--surface);color:var(--text);border-radius:22px 22px 0 0;max-height:94vh;max-height:94dvh;animation:enter .18s ease-out}
 dialog::backdrop {background:#090c12a3}
@@ -89,7 +89,6 @@ dialog::backdrop {background:#090c12a3}
 .sheet .row {padding-inline:4px}
 .state {display:flex;gap:12px;align-items:center;justify-content:center;text-align:center;flex-wrap:wrap;padding:24px 8px;color:var(--muted);font-size:.875rem}
 .spin {animation:spin .9s infinite linear}
-.metric-head strong {font-size:1.5rem}
 .metric-head select {width:auto;height:48px;min-height:48px;font-size:.875rem}
 .trend {color:var(--brand);touch-action:pan-y;position:relative;user-select:none}
 .trend>svg {width:100%;height:88px;display:block;overflow:visible}
@@ -114,7 +113,6 @@ dialog::backdrop {background:#090c12a3}
 .login .connect {width:100%;min-height:54px;font-size:1rem;font-weight:600}
 .login .demo-link {display:flex;margin:8px auto;color:var(--muted)}
 @media(max-height:770px){.welcome {min-height:74px;margin-block:8px}.rack {max-height:84px}.login form {gap:12px}}
-.tabs button {min-height:48px;min-width:48px;white-space:normal;flex:1 1 auto;padding:5px 8px;line-height:1.3}
 .tabs .expand {flex:0 0 48px}
 .metric-head {flex-wrap:wrap}
 .metric-head strong {display:block;font-size:1.25rem}

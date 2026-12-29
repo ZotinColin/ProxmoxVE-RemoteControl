@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {bytes,duration,percent,terminalFrame,listParams,resourcePath,taskNode} from '../src/model.ts'
 import {demoRequest,sampleResources} from '../src/demo.ts'
-import {createParams,restoreParams} from '../src/guest/params.ts'
+import {createParams,restoreParams,bootDevices,freeSlot,passthroughValue} from '../src/guest/params.ts'
 
 test('resource paths and request parameter presence',()=>{
   const node='pve-test'
@@ -32,4 +32,11 @@ test('guests use the proper media, disk and restore keys',()=>{
   assert.match(String(ct.net0),/ip=dhcp/)
   assert.equal(restoreParams(true,'local:backup/test.vma.zst',f).archive,'local:backup/test.vma.zst')
   assert.equal(restoreParams(false,'local:backup/test.tar.zst',f).restore,true)
+})
+test('boot order preserves assigned devices and skips cloud-init and SPICE',()=>{
+  const config={scsi0:'local:vm-100',net0:'virtio',ide2:'local:cloudinit',usb0:'spice',boot:'order=net0;scsi0'}
+  assert.deepEqual(bootDevices(config),{all:['net0','scsi0'],enabled:['net0','scsi0']})
+  assert.equal(freeSlot(config,'usb'),'usb1')
+  assert.equal(passthroughValue('0000:02:00.1',false,true,{multi:'1',pcie:'1'}),'host=0000:02:00,pcie=1')
+  assert.equal(passthroughValue('key',true,false,{usb3:'1'}),'mapping=key,usb3=1')
 })

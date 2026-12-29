@@ -52,9 +52,37 @@ export function configDiff(before:Record<string,number|string>, values:Fields):P
 }
 
 export function freeSlot(config:Record<string,unknown>,prefix:string) {
-  const max:Record<string,number>={ide:4,sata:6,scsi:31,virtio:16,mp:256,net:32}
+  const max:Record<string,number>={ide:4,sata:6,scsi:31,virtio:16,mp:256,net:32,usb:15,hostpci:16}
   for(let i=0;i<max[prefix];i++)if(!(prefix+i in config))return prefix+i
   return ''
+}
+
+export function bootDevices(config:Record<string,string|number>) {
+  const all=Object.keys(config).filter(key=>{
+    const value=String(config[key])
+    if(/^usb\d+$/.test(key))return !/^(host=)?spice(,|$)/i.test(value)
+    if(/^(net|hostpci)\d+$/.test(key))return true
+    return /^(ide|scsi|sata|virtio)\d+$/.test(key)&&!/(?:[:/]|vm-\d+-)cloudinit\b/.test(value)
+  }).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
+  const options=String(config.boot??'cdn').split(',')
+  const explicit=options.find(s=>s.startsWith('order='))
+  const legacy=(options.find(s=>/^(legacy=)?[acdn]+$/.test(s))||'cdn').replace(/^legacy=/,'')
+  const order=explicit?explicit.slice(6).split(';'):legacy.split('').flatMap(mode=>{
+    if(mode==='c')return [String(config.bootdisk||'')]
+    if(mode==='d')return all.filter(k=>String(config[k]).includes('media=cdrom'))
+    if(mode==='n')return all.filter(k=>k.startsWith('net'))
+    return []
+  })
+  return {all,enabled:[...new Set(order.filter(k=>all.includes(k)))]}
+}
+
+export function passthroughValue(id:string,mapping:boolean,pci:boolean,fields:Fields) {
+  let target=id
+  if(!mapping&&pci&&fields.multi)target=target.replace(/\.[0-9a-f]$/i,'')
+  const options=[(mapping?'mapping=':'host=')+target]
+  if(pci&&fields.pcie)options.push('pcie=1')
+  if(!pci&&fields.usb3)options.push('usb3=1')
+  return options.join(',')
 }
 
 // Preserve PVE model/MAC syntax and options outside the fields managed by the editor.

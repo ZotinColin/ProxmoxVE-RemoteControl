@@ -120,6 +120,8 @@ def verify(stage, expected, target=None):
                 continue
             # Prefer the most specific virtual view to a container aggregating all text.
             point = bounds(min(matches, key=lambda n: len(label(n))))
+        # The WebView accessibility tree can lead the emulator's software compositor.
+        time.sleep(2)
         image = adb('exec-out', 'screencap', '-p')
         if not image.startswith(b'\x89PNG\r\n\x1a\n'):
             raise RuntimeError('Invalid screen capture')
@@ -132,5 +134,6 @@ def verify(stage, expected, target=None):
 
 verify('01-login', ['账号密码', 'API令牌'], '体验演示集群')
 verify('02-overview', ['HomeLab', 'pve-01'], 'OpenWrt')
-verify('03-openwrt', ['OpenWrt', 'QEMU100', '控制台', '快照'])
+verify('03-openwrt', ['OpenWrt', 'QEMU100', '控制台', '快照'], '配置')
+verify('04-hardware', ['计算与内存', '启动顺序', 'Cloud-Init'])
 PY
