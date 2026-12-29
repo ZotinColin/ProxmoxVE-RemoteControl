@@ -54,7 +54,7 @@ Android 模拟器另外以 320 dp 宽度和系统字号 1.25 验证登录、概�
 
 [透镜](../src/refraction.ts)把曲面截面离散成 256 个采样点，按折射角和厚度计算偏移量，再沿圆角边框的法线生成二维位移图。四边向内采样，中间平坦，控件文字和图标独立绘制。位移图最长边 512 像素，只在形状变化时生成。背景先由 `backdrop-filter` 柔化，再对玻璃层单独应用 SVG 位移。
 
-[导航手势](../src/glass.ts)根据指尖位置调整边缘高光，拖动速度决定选中块沿滑动轴的伸展和垂直轴的收缩。松手后回到目标位置，滑出再松手可取消。系统减少动态效果时仍能拖动切换。开启「降低透明度」后卸载透镜并恢复实色。
+[导航手势](../src/glass.ts)根据指尖位置调整边缘高光，拖动速度决定选中块沿滑动轴的伸展和垂直轴的收缩。选中块的小透镜只在按压和拖动期间绘制，位于图标和标签下方，避免横屏时图标变形。松手后回到目标位置，滑出再松手可取消。系统减少动态效果时仍能拖动切换。开启「降低透明度」后卸载透镜并恢复实色。
 
 设计参考 [Apple 的滚动边缘与可读性演示](https://developer.apple.com/videos/play/wwdc2025/219/)、[AndroidLiquidGlass 的底栏手势](https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components/LiquidBottomTabs.kt)和[曲面着色器](https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/backdrop/src/commonMain/kotlin/com/kyant/backdrop/internal/Shaders.kt)，以及 [Kube 的曲面折射实验](https://kube.io/blog/liquid-glass-css-svg/)。实现沿用 React 与 WebView，无新增运行时依赖。
 

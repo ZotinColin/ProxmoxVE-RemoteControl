@@ -20,12 +20,13 @@
 
 - [C27、C51](console.md) 概览、图表和列表从顶栏和底栏下方连续滚过。亮暗交界处自动调整文字与底色，首末控件、键盘焦点和浮窗仍避开导航。
 - [四周折射](../../src/refraction.ts)只改变控件背面的内容。高光随触点移动，跨标签拖动时选中块随速度拉伸。降低透明度时恢复实色和分区滚动。
+- [动态演示与实色对照](../layout-audit.md#v0114-的导航玻璃) · [云端验收](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/runs/52504507413)通过 121 个布局和材质场景、86 项前端测试、Android 原生测试及 131 个模拟器检查点。已验证从 v0.1.13 覆盖安装。
 
 ### v0.1.13 · 玻璃导航与触摸反馈
 
 - [C27、C51、C87](console.md) 顶栏和导航透出背景颜色，边缘随内容折射。拖动选择时高光跟随手指。弹窗和浮窗保留清晰的操作区，VNC 和终端画面不加滤镜。
 - 在「连接与外观」中点「降低透明度」整行可改用实色。概览曲线和容量条分层绘制，修复模拟器上卡片标题重复盖住用量条的问题。[材质验收](../development.md#玻璃材质)检查边缘和中心的像素变化，并在 Android 中切换两次外观。
-- [玻璃与实色对照图](../layout-audit.md#v0113-的玻璃与实色) · [云端验收](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/runs/52492056620)通过 120 个布局和材质场景、85 项前端测试、Android 原生测试及 130 个模拟器检查点。已验证从 v0.1.12 覆盖安装。
+- [玻璃与实色对照图](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/blob/3f1cc93bd16216ed6585c060f2a3f6ee8793aedc/docs/layout-audit.md#v0113-的玻璃与实色) · [云端验收](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/runs/52492056620)通过 120 个布局和材质场景、85 项前端测试、Android 原生测试及 130 个模拟器检查点。已验证从 v0.1.12 覆盖安装。
 
 ### v0.1.12 · 布局审计与浮窗边界
 
