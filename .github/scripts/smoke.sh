@@ -248,21 +248,23 @@ def edge_change(before, after):
             return image.crop(strip).convert('RGB')
     return sum(ImageStat.Stat(ImageChops.difference(band(before), band(after))).mean) / 3
 
-def scroll_demo(start, end):
-    # Start in the list gutter so slow frames cannot turn the swipe into
-    # selection of a button label or the interactive chart.
-    x = str(left + 24)
-    adb('shell', 'input', 'swipe', x, str(start), x, str(end), '320')
-    time.sleep(.8)
-
-scroll_demo(bottom - 90, top + 90)
-verify('02a-scroll', ['HomeLab', '最近任务'])
+# The software renderer can drop motion events. Wait for the last task to
+# reach the actual scrollport, not merely the WebView accessibility tree.
+for _ in range(3):
+    x = str(centre)
+    adb('shell', 'input', 'swipe', x, str(bottom - 90), x, str(top + 90), '650')
+    time.sleep(1)
+    if any('VNC 控制台' in label(n) and rect(n) and top < bounds(n)[1] < bottom
+           for n in hierarchy().iter('node')):
+        break
+else:
+    raise RuntimeError('The last demo task did not scroll into view')
+verify('02a-scroll', ['HomeLab', '最近任务', 'VNC控制台'], '概览')
 edge = edge_change('02-overview', '02a-scroll')
 print(f'WebView glass edge {edge:.2f} at {strip}', flush=True)
 if edge <= 2:
     raise RuntimeError('Android header does not reflect the scrolling list')
-scroll_demo(top + 90, bottom - 90)
-scroll_demo(top + 90, (top + bottom) // 2)
+# Reselecting the active tab returns the list to its top.
 verify('02b-top', ['HomeLab', 'CPU使用率', '过去一小时'], 'HomeLab')
 # WebView can report checkable=false even for a checked control. Verify
 # the rendered preference and the return to the original appearance.
