@@ -57,7 +57,12 @@ def run(package, adb, hierarchy, tap, bounds, verify):
             for name in ('rfb-click', 'rfb-esc', 'term-resize', 'term-paste', 'term-enter'):
                 if not (work/name).exists():
                     raise RuntimeError(f'Fixture never received {name}')
+            # Disconnect the emulator's live sockets before draining the fixture.
+            # On test failure, leave the activity visible for failure.png.
+            adb('shell', 'am', 'force-stop', package)
         finally:
             server.terminate()
-            server.wait(timeout=10)
-            adb('reverse', '--remove', 'tcp:8006')
+            try:
+                server.wait(timeout=10)
+            finally:
+                adb('reverse', '--remove', 'tcp:8006')

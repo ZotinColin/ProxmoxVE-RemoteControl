@@ -125,4 +125,4 @@ if __name__ == '__main__':
     app = web.Application()
     app[results] = work
     app.router.add_route('*', '/{any:.*}', api)
-    web.run_app(app, host='127.0.0.1', port=18006, ssl_context=tls, access_log=None)
+    web.run_app(app, host='127.0.0.1', port=18006, ssl_context=tls, access_log=None, shutdown_timeout=2)
