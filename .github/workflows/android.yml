@@ -163,6 +163,9 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
+          # Use GLES on the headless runner. The default indirect GPU backend
+          # dropped the emulator during WebView screenshots and rotation.
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: bash .github/scripts/smoke.sh
       - uses: actions/upload-artifact@v4
