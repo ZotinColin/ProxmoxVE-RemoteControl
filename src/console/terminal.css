@@ -11,6 +11,7 @@
 .font-preview {padding:5px 12px;border-radius:22px}
 .term-details summary {cursor:pointer;min-height:44px;padding-top:9px}
 .output-search {display:flex;flex-direction:column;gap:9px;min-width:0}
+.output-search>.between small {text-wrap:balance}
 .output-search .log {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;max-height:47vh;max-height:47dvh;overflow:auto;overscroll-behavior:contain;line-height:1.55;margin:0}
 .output-search mark {background:#ffbc65;color:#170c04;border-radius:3px;scroll-margin:20px}
 .output-search button[aria-pressed=true] {color:var(--accent)}

@@ -13,6 +13,9 @@ export function Section({title,action,children}:{title?:string,action?:ReactNode
   return <section>{(title||action)&&<div className="section-head"><h2>{title&&t(title)}</h2>{action}</div>}{children}</section>
 }
 export const Group = ({children}:{children?:ReactNode})=><div className="group panel">{children}</div>
+export function Capacity({current,max}:{current?:number,max?:number}){
+  return <><span className="capacity">{bytes(current)}</span> / <span className="capacity">{bytes(max)}</span></>
+}
 export function Row({icon:Icon,title,sub,end,onClick,danger}:{icon?:LucideIcon,title:ReactNode,sub?:ReactNode,end?:ReactNode,onClick?:()=>void,danger?:boolean}) {
   const Tag = onClick?'button':'div'
   return <Tag className={'row'+(danger?' danger-text':'')} onClick={onClick} type={onClick?'button':undefined}>

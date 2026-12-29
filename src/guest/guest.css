@@ -10,9 +10,9 @@
 .guest-usage {gap:20px}
 .guest-usage strong {display:block;font-size:1.375rem;font-weight:600}
 .guest-usage>div>div {margin:6px 0;height:5px;background:var(--soft);border-radius:4px}
-.guest-usage span {display:block;height:100%;background:var(--brand);border-radius:inherit}
+.guest-usage>div>div>span {display:block;height:100%;background:var(--brand);border-radius:inherit}
 .guest-usage small svg {margin-right:4px}
-.guest-usage small {display:block}
+.guest-usage small {display:block;text-wrap:balance}
 .guest-boot {gap:0;padding-block:8px}
 .guest-boot label {flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:48px}
 .guest-boot input {flex:none}

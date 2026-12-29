@@ -4,7 +4,7 @@ import {score,groupNames,tagsOf} from './inventory'
 import {useState,useRef} from 'react'
 import {Ellipsis,Folder,Network,Table2,List, Box, Check, ChevronDown, ChevronRight, HardDrive, Monitor, MonitorDot, Pin, Search, Server, SlidersHorizontal, X, type LucideIcon} from 'lucide-react'
 import {bytes, duration, isGuest, isOn, label, percent, resourcePath, useApp, usePreference, useQuery, type Resource} from './core'
-import {Button, Field, Group, Row, Section, Sheet, State, Status, Tabs, Trend} from './ui'
+import {Button, Capacity, Field, Group, Row, Section, Sheet, State, Status, Tabs, Trend} from './ui'
 import {TaskList} from './Tasks'
 
 export const resourceKinds:Record<string,string>={node:'节点',qemu:'虚拟机',lxc:'容器',storage:'存储',pool:'资源池',sdn:'SDN',network:'网络'}
@@ -27,7 +27,7 @@ function Summary({node,choose}:{node:Resource,choose:()=>void}){
 function Gauge({name,current,max}:{name:string,current:number,max:number}){
   const n=current/max
   return <div><div className="between"><small>{name}</small><b>{percent(n)}</b></div><div className="meter"><span style={{width:(!Number.isFinite(n)?0:Math.min(100,n*100))+'%'}}/></div>
-    <small><span className="capacity">{bytes(current)}</span> / <span className="capacity">{bytes(max)}</span></small></div>
+    <small><Capacity current={current} max={max}/></small></div>
 }
 function ResourceList({items,pins}:{items:Resource[],pins:string[]}){
   const {open}=useApp()

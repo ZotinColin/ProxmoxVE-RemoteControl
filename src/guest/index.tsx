@@ -1,12 +1,12 @@
 import {usePreference,usePageTab} from '../core'
 import {Editor} from '../infra/shared'
-import {useState} from 'react'
+import {useState,type ReactNode} from 'react'
 import {
   ArrowRightLeft, Box, ChevronDown, Copy, Cpu, HardDrive, LayoutTemplate, MemoryStick, Monitor, Moon,
   Network, Pause, Play, Power, RotateCcw, RotateCw, Shield, Square, Terminal, Trash2, type LucideIcon
 } from 'lucide-react'
 import {bytes, duration, percent, resourcePath, timestamp, useCapabilities, useApp, useQuery, type Resource} from '../core'
-import {Button, Facts, Group, Metrics, Row, Section, Sheet, State, Status, Tabs} from '../ui'
+import {Button, Capacity, Facts, Group, Metrics, Row, Section, Sheet, State, Status, Tabs} from '../ui'
 import {guestId, submit, type Config} from './fields'
 import {Backup, Snapshots} from './protection'
 import {Clone, Migrate} from './transfer'
@@ -90,7 +90,7 @@ export function Guest({resource,initial}: {resource:Resource,initial?:string}) {
       {!template && <>
         <div className="guest-usage panel pad">
           <Usage icon={Cpu} label="CPU" ratio={r.cpu} sub={(r.cpus??r.maxcpu??'—')+' 核'}/>
-          <Usage icon={MemoryStick} label="内存" ratio={r.maxmem? r.mem/r.maxmem:undefined} sub={bytes(r.mem)+' / '+bytes(r.maxmem)}/>
+          <Usage icon={MemoryStick} label="内存" ratio={r.maxmem? r.mem/r.maxmem:undefined} sub={<Capacity current={r.mem} max={r.maxmem}/>}/>
         </div>
         <Metrics resource={r}/>
       </>}
@@ -157,7 +157,7 @@ export function Guest({resource,initial}: {resource:Resource,initial?:string}) {
   </div>
 }
 
-function Usage({icon:Icon,label,ratio,sub}:{icon:LucideIcon,label:string,ratio?:number,sub:string}) {
+function Usage({icon:Icon,label,ratio,sub}:{icon:LucideIcon,label:string,ratio?:number,sub:ReactNode}) {
   return <div>
     <small><Icon size={16}/> {label}</small>
     <strong>{percent(ratio)}</strong>

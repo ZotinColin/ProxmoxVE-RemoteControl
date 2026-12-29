@@ -84,6 +84,11 @@ function inspect(){
   for(const el of all('.viewer-window.floating .screen,.viewer-window.floating .console-dock,dialog .sheet-body')){
     check(parseFloat(getComputedStyle(el).borderTopLeftRadius)===0,'second rounded frame on '+title(el))
   }
+  for(const item of all('.capacity',root)){
+    check(item.getClientRects().length===1&&bounds(item).width<=item.parentElement.clientWidth+1,'split unit '+item.textContent)
+  }
+  const slots=all('.key-layout [aria-label="快捷键位置"] button',root)
+  if(slots.length)check(new Set(slots.map(el=>el.offsetTop)).size===2,'shortcut positions should occupy two rows')
   if(floating){
     const box=bounds(floating)
     for(const el of all(':scope>header,.console-dock,.screen,.remote-controls',floating))inside(el,box)
@@ -190,7 +195,7 @@ try {
   await go(0)
   await openwrt.click()
   await show('.guest-quick')
-  await capture('guest')
+  await capture('guest',['compact','narrow','large','landscape','tablet','phone'])
   await button('更多电源选项').click()
   await show('dialog[open] .row')
   await capture('power',['narrow','landscape'])

@@ -41,7 +41,7 @@
 .app nav button {min-height:55px;align-content:center;gap:2px;border-radius:30px;font-size:.78rem}
 .app nav button span,.app nav button[aria-current] span {height:25px;width:auto;background:transparent}
 .app nav button[aria-current] svg {stroke-width:2.25}
-.app:lang(en) nav button {flex-basis:auto;padding-inline:3px}
+.app:lang(en) nav button {flex-basis:auto;padding-inline:3px;white-space:nowrap}
 .tabs {background:linear-gradient(170deg,var(--under),transparent),var(--soft);border-radius:22px;padding:4px}
 .tabs button,.tabs button[aria-pressed=true] {border-radius:19px;background:transparent;box-shadow:none}
 .tabs button[aria-pressed=true] {color:var(--text)}
@@ -80,6 +80,7 @@ body:has(dialog[open]) :is(.app nav,.app-bar) {backdrop-filter:none}
 }
 @media(max-width:365px) {
   .app-bar .button.icon {min-width:44px;width:44px}
+  .app:lang(en) nav button {padding-inline:1px;font-size:min(.78rem,4.5vw)}
 }
 @media(max-height:420px) {
   .app .app-bar,.app:has(.details) .app-bar {min-height:48px;margin-block:3px;padding-block:0}

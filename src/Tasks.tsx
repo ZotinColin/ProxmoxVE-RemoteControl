@@ -48,7 +48,7 @@ function TaskMeta({task,short}:{task:any,short:boolean}){
   if(short)return <>{node} · {clock(start)}</>
   const sameDay=task.endtime&&new Date(start).toDateString()===new Date(end).toDateString()
   return <span className="task-meta">
-    <span>{node}{task.user&&' · '+task.user}</span>
+    <span>{node}{task.user&&<span>{task.user}</span>}</span>
     <span>{timestamp(task.starttime)}{task.endtime?' – '+(sameDay?clock(end,true):timestamp(task.endtime)):''}</span>
   </span>
 }
@@ -69,7 +69,7 @@ export function TaskList({short=false,host='',vmid}:{short?:boolean,host?:string
       <div className="search-line"><select aria-label="任务节点" value={node} onChange={e=>{setNode(e.target.value);more(50)}}><option value="">{translate('集群最近任务')}</option>{resources.filter(r=>r.type==='node').map(r=><option key={r.id}>{r.node}</option>)}</select>
         <Button icon={RefreshCw} aria-label="刷新任务" onClick={query.reload}/></div>
       {show&&<TaskFilters filters={filters} apply={v=>{edit(v);more(50);filter('all')}} close={()=>toggle(false)}/>}
-      <div className="search-line"><input type="search" placeholder="操作、ID、用户或结果" aria-label="搜索任务" value={search} onChange={e=>find(e.target.value)}/>
+      <div className="search-line"><input type="search" placeholder={translate('操作、ID、用户或结果')} aria-label="搜索任务" value={search} onChange={e=>find(e.target.value)}/>
         {!!node&&<Button icon={SlidersHorizontal} aria-label="筛选任务" onClick={()=>toggle(true)}>{count||null}</Button>}
       </div>
       {!!node&&!!count&&<Button variant="plain" onClick={()=>edit(empty)}>清除 {count} 项条件</Button>}
