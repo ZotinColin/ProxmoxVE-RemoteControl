@@ -46,6 +46,16 @@ npm run build
 
 Android 模拟器另外以 320 dp 宽度和系统字号 1.25 验证登录、概览、实例操作、桌面和浮窗，随后恢复常规视口进行网络验收。浏览器检查只运行离线演示，真实设备的挖孔与厂商输入法还需单独核验。
 
+### 玻璃材质
+
+顶部工具栏和主导航保留自己的布局空间。[位移图](../src/refraction.ts)按圆角矩形的法线和边缘斜率计算折射，靠近列表的一侧额外采样邻近颜色。[WebView 合成层](../src/GlassOptic.tsx)通过 SVG 位移滤镜处理背景，文字和图标单独绘制。位移图最长边 512 像素，仅在尺寸或形状改变时重新生成。画布只接触计算得到的向量，不读取用户界面、VNC 帧或终端文字。
+
+底栏按压时高光跟随触点，释放后选中块归位。弹窗仅让标题与操作区透光，浮窗只处理标题栏。开启「降低透明度」时不创建位移图。系统减少透明度或缺少背景滤镜支持时使用实色。普通模糊可用而 SVG 滤镜不可用时仍保留模糊背景。
+
+实现时参考了 [AndroidLiquidGlass 的底栏交互](https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components/LiquidBottomTabs.kt)、[css-liquid-glass 的背景折射说明](https://github.com/nordify/css-liquid-glass/blob/main/HOW-IT-WORKS.md)和 [Apple 对层级及可读性的说明](https://developer.apple.com/videos/play/wwdc2025/219/)。这里沿用应用内的 React 与 WebView，未引入额外运行库。
+
+[材质验收](../.github/scripts/glass.mjs)在离线演示页分别替换底色、切换透明度、禁用位移、滚动列表和拖动导航。脚本比较截图中相同区域的 RGB 通道差值，结果写入 `layout/glass.json`。通道差值用于发现渲染退化，不能直接换算为材料透光率。
+
 ## GitHub Actions 构建与发布
 
 [Android APK](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/workflows/android.yml) 在推送至 `main` 时自动运行，也可在该分支手动触发。仅更新 README 和 docs 时跳过。构建由 GitHub 托管运行器完成。[工作流](../.github/workflows/android.yml)按分支串行执行。

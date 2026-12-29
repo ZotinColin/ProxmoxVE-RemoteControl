@@ -1,0 +1,98 @@
+import {writeFile} from 'node:fs/promises'
+
+// Compare rendered pixels in the offline demo. Test backgrounds are temporary
+// and never shipped with the Android application.
+export async function checkGlass(page,capture,close,output){
+  const nav=page.locator('.app>nav'),bar=page.locator('.app-bar')
+  const panes=page.locator('.glass-optic')
+  const sample=async el=>(await el.screenshot({animations:'disabled'})).toString('base64')
+  async function setSolid(enabled){
+    await page.locator('.server-switch').click()
+    await page.getByRole('checkbox',{name:'降低透明度'}).setChecked(enabled)
+    await close()
+    await page.waitForFunction(v=>document.documentElement.classList.contains('solid')===v,enabled)
+  }
+  async function color(css){
+    await page.locator('.app').evaluate((el,value)=>{el.style.background=value},css)
+    return sample(nav)
+  }
+  async function scroll(y){
+    await page.locator('.app>main:not([hidden])').evaluate((el,y)=>{el.scrollTop=y},y)
+    return sample(bar)
+  }
+  await page.waitForFunction(()=>document.querySelector('.app>nav')?.style.getPropertyValue('--refraction'))
+  if(await panes.count()!==2)throw Error('Expected two optical surfaces')
+  const top=await scroll(0),bottom=await scroll(4000)
+  await capture('scrolled',['phone'])
+  await scroll(0)
+  const a='#0b72c7',b='#ee5a14'
+  const light=await color(a),warm=await color(b)
+  const lens=await color('repeating-linear-gradient(116deg,'+a+' 0 32px,'+b+' 32px 64px)')
+  const filter=await nav.evaluate(el=>{
+    const previous=el.style.getPropertyValue('--refraction')
+    el.style.setProperty('--refraction','brightness(1)')
+    return previous
+  })
+  const plain=await sample(nav)
+  await nav.evaluate((el,value)=>el.style.setProperty('--refraction',value),filter)
+  await writeFile(output+'/refracted.png',Buffer.from(lens,'base64'))
+  await writeFile(output+'/diffuse.png',Buffer.from(plain,'base64'))
+  await color('')
+  await setSolid(true)
+  if(await panes.count())throw Error('Lower transparency still generated optical maps')
+  await capture('solid',['phone'])
+  const solidA=await color(a),solidB=await color(b)
+  await color('')
+  await setSolid(false)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const box=await nav.boundingBox()
+  await page.mouse.move(box.x+box.width*.125,box.y+box.height/2)
+  await page.mouse.down()
+  await page.mouse.move(box.x+box.width*.57,box.y+box.height/2,{steps:7})
+  await page.waitForSelector('nav.tracking')
+  await capture('sliding',['phone'])
+  await page.mouse.move(box.x+box.width*.57,box.y-24)
+  await page.mouse.up()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.waitForSelector('.app>nav:not(.tracking) button:first-child[aria-current]')
+
+  const metrics=await page.evaluate(async frames=>{
+    async function decode(url){
+      const img=new Image()
+      img.src='data:image/png;base64,'+url
+      await img.decode()
+      const canvas=document.createElement('canvas')
+      canvas.width=img.width
+      canvas.height=img.height
+      const ctx=canvas.getContext('2d')
+      ctx.drawImage(img,0,0)
+      return ctx.getImageData(0,0,img.width,img.height)
+    }
+    // Ignore rounded corners outside the glass. Measure the RGB response
+    // of the middle and the bevel independently, in 8-bit channel levels.
+    function diff(a,b,region){
+      const {width:w,height:h}=a
+      if(b.width!==w||b.height!==h)throw Error('Surface size changed during the colour probe')
+      let sum=0,n=0
+      for(let y=0;y<h;y++){
+        if(!region(y,h))continue
+        for(let x=42;x<w-42;x++){
+          const k=(y*w+x)*4
+          for(let c=0;c<3;c++)sum+=Math.abs(a.data[k+c]-b.data[k+c])
+          n+=3
+        }
+      }
+      return +(sum/n).toFixed(2)
+    }
+    const [light,warm,solidA,solidB,lens,plain,top,bottom]=await Promise.all(frames.map(decode))
+    const centre=(y,h)=>y>h*.35&&y<h*.65
+    return {
+      transmission:diff(light,warm,centre),opaque:diff(solidA,solidB,centre),
+      rim:diff(lens,plain,(y,h)=>y>2&&y<12||y<h-2&&y>h-12),
+      centre:diff(lens,plain,centre),scrollEdge:diff(top,bottom,(y,h)=>y>h-8)
+    }
+  },[light,warm,solidA,solidB,lens,plain,top,bottom])
+  console.log('Glass probe',JSON.stringify(metrics))
+  await writeFile(output+'/glass.json',JSON.stringify(metrics,null,2))
+  return metrics
+}

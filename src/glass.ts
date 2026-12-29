@@ -44,7 +44,9 @@ export function useLens(active:string) {
       target=buttons.reduce((a,b)=>Math.abs(center(a)-coord)<Math.abs(center(b)-coord)?a:b)
       if(reduced.matches||document.documentElement.classList.contains('solid'))return
       const selected=target
-      const offset=Math.max(-12,Math.min(12,(coord-center(selected))*.35))
+      const half=(vertical?selected.offsetHeight:selected.offsetWidth)/2
+      const limit=vertical?rect.height:rect.width
+      const offset=Math.max(half+4,Math.min(limit-half-4,coord))-center(selected)
       preview=requestAnimationFrame(()=>{
         bar.classList.add('tracking')
         bar.style.setProperty('--lens-x',selected.offsetLeft+(vertical?0:offset)+'px')

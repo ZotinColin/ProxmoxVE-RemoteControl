@@ -300,7 +300,17 @@ verify('07sh-result', ['收到Ctrl+C', 'CtrlW'])
 verify('07t-close', ['切换到pve-01', '终端设置'], '断开并返回')
 verify('07u-last', ['pve-01', '编辑命令', '终端设置'], '断开并返回')
 verify('08-restored', ['计算与内存', '启动顺序'], '返回')
-verify('09-home', ['HomeLab', 'pve-01'], '管理')
+verify('09-home', ['HomeLab', 'pve-01'], 'HomeLab')
+# Compare the same WebView with glass on and off. Leave the original appearance
+# in place for the remainder of the run, including the narrow-screen checks.
+for mode, checked in [('solid', 'true'), ('glass', 'false')]:
+    verify('09a-' + mode, ['连接与外观', '降低透明度'], '降低透明度')
+    verify('09b-' + mode, ['连接与外观', '降低透明度'], '关闭')
+    controls = ET.parse(out / 'last.xml').iter('node')
+    if not any(n.get('checkable') == 'true' and n.get('checked') == checked
+               and '降低透明度' in label(n) for n in controls):
+        raise RuntimeError(f'Transparency preference did not switch to {mode}')
+    verify('09c-' + mode, ['HomeLab', 'pve-01'], 'HomeLab' if mode == 'solid' else '管理')
 verify('10-management', ['数据中心', '存储配置'], '存储配置')
 verify('11-storage', ['SAN与共享LVM', '集群存储'], 'SAN与共享LVM')
 verify('12-san', ['存储区域网络', 'home-shared', '创建共享LVM'], '关闭')

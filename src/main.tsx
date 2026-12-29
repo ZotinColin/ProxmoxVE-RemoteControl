@@ -24,6 +24,7 @@ import './guest/guest.css'
 import './glass.css'
 import {access,type Permissions} from './permissions'
 import {glint,useLens} from './glass'
+import {GlassOptic} from './GlassOptic'
 const Guest=lazy(()=>import('./guest').then(m=>({default:m.Guest})))
 const CreateGuest=lazy(()=>import('./guest/create').then(m=>({default:m.CreateGuest})))
 const Restore=lazy(()=>import('./guest/create').then(m=>({default:m.Restore})))
@@ -257,7 +258,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const rootTitle=destinations.find(([k])=>k===tab)![1]
   return <Context.Provider value={ctx}>
     <div key={generation} ref={app} className="app" inert={!!remote&&!floating}>
-      <header className="app-bar">
+      <header className="app-bar" onPointerDown={glint} onPointerMove={e=>{if(e.buttons)glint(e)}}>
         {page?<><Button variant="plain" aria-label="返回" icon={ArrowLeft} onClick={back}/><h1>{t(title(page))}</h1>
           {page.kind!=='console'&&<Button variant="plain" icon={ClipboardList} aria-label="任务与日志" onClick={()=>sheet('activity')}/>}
           {target&&<Button variant="plain" aria-label={pinned?'取消置顶':'置顶'} icon={pinned?PinOff:Pin} onClick={()=>{pin(pinned?pins.filter(k=>k!==target.id):[...pins,target.id]);toast(pinned?'已取消置顶':'已置顶到概览')}}/>}</>:<>
@@ -271,6 +272,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
           {tab!=='tasks'&&<Button variant="plain" className={loading?'spin':''} icon={RefreshCw} aria-label="刷新" onClick={()=>{resources.reload();redraw(t=>t+1)}}/>}
           {(tab==='home'||tab==='inventory')&&<Button className="add" icon={Plus} aria-label="创建" onClick={()=>sheet('create')}/>}
         </>}
+        {!solid&&<GlassOptic bar="top"/>}
       </header>
       <main hidden={!!page}>
         <State loading={loading&&!resources.data} error={resources.error} retry={resources.reload}/>
@@ -290,7 +292,10 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
         </div>
         <Activity/>
       </aside>}
-      {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{t(name)}</button>)}</nav>}
+      {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">
+        {destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{t(name)}</button>)}
+        {!solid&&<GlassOptic bar="nav"/>}
+      </nav>}
     </div>
     {remote&&<Floating floating={floating} setFloat={setFloat} close={requestClose} sessions={sessions}
       start={startConsole} swap={()=>connect(list=>[...list].reverse())}
@@ -310,7 +315,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     {modal==='settings'&&<Sheet title={t('连接与外观')} onClose={()=>sheet('')}><div className="stack">
       <div><strong>{profile.name}</strong><p className="muted">{profile.user} · {demo?t('演示集群'):profile.url}</p></div>
       <Field label="主题"><Tabs value={theme} onChange={onTheme} items={[{value:'auto',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]}/></Field>
-      <label className="actions"><input type="checkbox" checked={solid} onChange={e=>reduce(e.target.checked)}/>{t('降低透明度')}</label>
+      <label className="actions"><input type="checkbox" aria-label={t('降低透明度')} checked={solid} onChange={e=>reduce(e.target.checked)}/>{t('降低透明度')}</label>
       <Field label="资源自动刷新"><select value={interval} onChange={e=>auto(+e.target.value)}>{[0,5,15,30,60].map(n=><option key={n} value={n}>{n?n+(language==='en'?' s':' 秒'):t('手动')}</option>)}</select></Field>
       <Preferences language={language} setLanguage={setLanguage} refresh={()=>{redraw(v=>v+1);hideDock(false)}} close={()=>sheet('')}/>
       <Button icon={LogOut} onClick={logout}>{t(demo?'退出演示':'断开并切换服务器')}</Button>
@@ -360,4 +365,5 @@ function App(){
     setDemo(demo);connect({profile,demo});window.scrollTo(0,0)
   }}/>
 }
+document.documentElement.classList.toggle('solid',localStorage.getItem('solid')==='true')
 createRoot(document.getElementById('root')!).render(<App/>)

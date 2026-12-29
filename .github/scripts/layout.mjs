@@ -2,6 +2,7 @@
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import {preview} from 'vite'
+import {checkGlass} from './glass.mjs'
 
 const output='dist/layout'
 const sizes={
@@ -69,7 +70,11 @@ function inspect(){
   for(const el of all('.activity-dock .dock-open'))inside(el,bounds(el.closest('.activity-dock')))
   for(const el of all('main,.sheet,.sheet-body,.tabs,.app-bar,.server-switch small,.console-dock,.remote-bar,.guest-quick,.section-head,.actions,.key-grid',root))noOverflow(el)
   for(const group of all('.app-bar,.app>nav,.tabs,.section-head,.actions,.sheet>footer,.guest-quick,.guest-power,.key-grid,.console-dock,.remote-bar',root)){
-    separate(Array.from(group.children).filter(el=>active(el)&&!el.classList.contains('tab-sizes')))
+    separate(Array.from(group.children).filter(el=>active(el)&&!el.matches('.tab-sizes,.glass-optic')))
+  }
+  for(const pane of all('.glass-optic')){
+    inside(pane,bounds(pane.parentElement))
+    check(getComputedStyle(pane).pointerEvents==='none','material intercepts taps')
   }
   for(const el of all('.tabs button,.button,.remote-key,.dock-button span,.guest-progress button,.app>nav button',root)){
     noOverflow(el)
@@ -148,6 +153,12 @@ try {
   const openwrt=page.locator('.overview .resource').filter({hasText:'OpenWrt'})
   await openwrt.waitFor()
   await capture('home')
+  const material=await checkGlass(page,capture,close,output)
+  const optics=[]
+  if(material.transmission<20||material.opaque>1)optics.push('background transmission or solid fallback')
+  if(material.rim<=Math.max(1,material.centre))optics.push('missing edge refraction')
+  if(optics.length)console.log('Layout issue glass',optics)
+  report.push({id:'glass',problems:optics})
   await page.locator('.overview .node-link').first().click()
   await show('.app>.details .metrics-panel')
   await capture('node',['compact','large','tablet'])

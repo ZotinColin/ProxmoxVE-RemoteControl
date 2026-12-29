@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.12][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.13][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -43,7 +43,7 @@
 | C24 | [全局创建容器][workspace] | 已覆盖 | [加号菜单][main]可进入[创建 LXC][create]流程。 |
 | C25 | [在个人菜单修改自己的密码][workspace] | 已覆盖 | 按认证域显示修改密码入口，要求重复新密码并支持操作员验证。 [实现](../../src/Preferences.tsx) |
 | C26 | [从个人菜单进入双因素设置][workspace] | 已覆盖 | 个人菜单可直达本人的验证器管理。 [实现](../../src/Preferences.tsx) |
-| C27 | [浅色、深色或自动主题][themes] | 已覆盖 | [连接与外观][main]提供同类选择，并通知原生层更新系统栏。 |
+| C27 | [浅色、深色或自动主题][themes] | 已覆盖 | [连接与外观][main]提供同类选择，并通知原生层更新系统栏。可切换实色，[玻璃材质](../../src/glass.css)随主题调整。 |
 | C28 | [登录后切换语言][workspace] | 部分覆盖 | 登录后可切换中英文，英文仅覆盖通用控件与常用页面，专业表单及原生错误仍以中文为主。 [实现](../../src/Preferences.tsx) |
 | C29 | [选择仪表盘汇总哪些存储][settings] | 已覆盖 | 指定概览存储范围，共享存储只汇总一次。 [实现](../../src/Preferences.tsx) |
 | C30 | [单独清除已记住的用户名][settings] | 已覆盖 | 登录页可清除账号及关联凭据，保留地址和证书。 [实现](../../src/Login.tsx) |
