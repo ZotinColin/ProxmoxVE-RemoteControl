@@ -122,7 +122,11 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
   }
   function submit(e:FormEvent){e.preventDefault();void login()}
   async function forget(){
-    try {await native('delete',{profileId:profile.id});save(profiles.filter(p=>p.id!==profile.id));start(fresh());edit(false)}
+    try {
+      await native('delete',{profileId:profile.id})
+      localStorage.removeItem('console.clips.'+profile.id)
+      save(profiles.filter(p=>p.id!==profile.id));start(fresh());edit(false)
+    }
     catch(e){fail((e as Error).message)}
     askRemove(false)
   }
@@ -145,7 +149,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
     </div>:<form onSubmit={submit} className="stack">
       {!challenge?<><Tabs items={[{value:'account',label:t('账号密码','Account')},{value:'token',label:t('API 令牌','API token')}]} value={profile.token?'token':'account'}
         onChange={v=>{if(busy)return;change({token:v==='token',user:v==='token'?'':'root@'+defaultRealm(server?.realms??[])});password('')}}/>
-      <Field label={t('服务器地址','Server address')}><input required disabled={busy} placeholder="192.168.1.10:8006" inputMode="url" autoCapitalize="none" spellCheck={false} value={profile.url}
+      <Field label={t('服务器地址','Server address')}><input required disabled={busy} placeholder="192.168.1.10:8006" inputMode="url" enterKeyHint={server?'next':'go'} autoCapitalize="none" spellCheck={false} value={profile.url}
         onChange={e=>{change({url:e.target.value,fingerprint:undefined,name:''});discovered(undefined);agree(false);password('')}}/></Field>
       {server&&<>
         {!profile.token&&<Field label={t('认证域','Realm')}><select disabled={busy} value={realm} onChange={e=>{change({user:inRealm(profile.user,e.target.value)});password('')}}>
@@ -160,7 +164,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
           </Field>
           <Field label={profile.token?t('令牌密钥','Token secret'):t('密码','Password')}><div className="secret">
             <input disabled={busy} required={!reuse} type={visible?'text':'password'} value={secret} placeholder={reuse?t('已保存，留空继续使用','Saved on this device'):''}
-              autoComplete="current-password" onChange={e=>{password(e.target.value);resetChallenge()}}/>
+              autoComplete="current-password" enterKeyHint="go" onChange={e=>{password(e.target.value);resetChallenge()}}/>
             <Button variant="plain" icon={visible?EyeOff:Eye} aria-label={visible?t('隐藏密码','Hide password'):t('显示密码','Show password')} onClick={()=>reveal(!visible)}/></div></Field>
           <label className="remember"><input disabled={busy} type="checkbox" checked={profile.remember} onChange={e=>change({remember:e.target.checked})}/><KeyRound size={16}/>
             {profile.token?t('在此设备保存密钥','Save token on this device'):t('在此设备保存密码和登录会话','Save password and session on this device')}</label>
@@ -203,7 +207,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
       <Button variant="primary" onClick={()=>{const p={...profile,fingerprint};verify('');set(p);void discover(p)}}>{t('指纹一致，信任','Trust matching fingerprint')}</Button></>}>
       <div className="stack"><p><ShieldAlert size={20}/> {profile.url} · {t('请与 PVE 节点的 SHA-256 指纹核对。','Verify with your PVE node’s SHA-256 fingerprint.')}</p><code>{fingerprint}</code></div></Sheet>}
     {notice&&<Sheet title={t('订阅状态','Subscription')} onClose={proceed} footer={<Button variant="primary" onClick={proceed}>{t('继续','Continue')}</Button>}>{notice.text}</Sheet>}
-    {remove&&<Sheet title={t('移除此服务器？','Remove server?')} onClose={()=>askRemove(false)} footer={<Button variant="danger" onClick={forget}>{t('移除','Remove')}</Button>}>{profile.name} · {t('本地连接和已保存凭据将被删除。','Saved credentials and connection will be deleted.')}</Sheet>}
+    {remove&&<Sheet title={t('移除此服务器？','Remove server?')} onClose={()=>askRemove(false)} footer={<Button variant="danger" onClick={forget}>{t('移除','Remove')}</Button>}>{profile.name} · {t('本地连接、凭据和收藏的命令将被删除。','Saved credentials, connection and command favorites will be deleted.')}</Sheet>}
   </main>
 }
 export function closeSheet() {

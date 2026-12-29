@@ -15,6 +15,7 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -318,6 +319,39 @@ class PveSessionTest {
                 assertEquals("close" to "1000\nexit", events.poll(5, TimeUnit.SECONDS))
                 assertEquals(listOf("ops@pve:demo\n", "1:80:24:", "0:8:中🌐\r", "2"), received.map { it.utf8() })
                 assertThrows(IllegalStateException::class.java) { send("0:1:x") }
+            }
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun binaryConsoleFramesKeepTheirSocketAndExactBytes() {
+        val events = LinkedBlockingQueue<ByteArray>()
+        val payload = ByteArray(65537) { (it and 255).toByte() }
+        server.enqueue(MockResponse().setBody("""{"data":{"ticket":"T","CSRFPreventionToken":"C"}}"""))
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                webSocket.send(bytes)
+                webSocket.close(1000, "done")
+            }
+        }))
+        val id = 0x12345678
+        fun event(expectedCode: Int): ByteArray {
+            val bytes = checkNotNull(events.poll(5, TimeUnit.SECONDS))
+            val frame = ByteBuffer.wrap(bytes)
+            assertEquals(id, frame.int)
+            assertEquals(expectedCode, frame.get().toInt())
+            return bytes.copyOfRange(5, bytes.size)
+        }
+        PveSession(profile).use { session ->
+            session.login("secret", "", "")
+            ConsoleSockets({ events.add(it) }) { _, _, _ -> fail("Unexpected legacy message") }.use { sockets ->
+                sockets.handle(session, JSONObject().put("op", "wsOpen").put("socket", id)
+                    .put("path", "/nodes/pve/qemu/100/vncwebsocket"))
+                assertEquals(0, event(0).size)
+                sockets.write(ByteBuffer.allocate(6).putInt(3).putShort(4).array())
+                sockets.write(ByteBuffer.allocate(4 + payload.size).putInt(id).put(payload).array())
+                assertArrayEquals(payload, event(1))
+                assertEquals("1000\ndone", event(3).decodeToString())
             }
         }
     }

@@ -1,5 +1,5 @@
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react'
-import {ArrowLeft,ChevronDown,GripVertical,Maximize,Maximize2,Minimize,Minimize2,PictureInPicture2,Power,Scaling} from 'lucide-react'
+import {ArrowLeft,ChevronDown,GripVertical,Maximize,Maximize2,Minimize,Minimize2,PanelBottomClose,PanelBottomOpen,PictureInPicture2,Power,Scaling} from 'lucide-react'
 import {Button} from './ui'
 import {native,usePreference} from './core'
 
@@ -14,6 +14,7 @@ export function Floating({children,floating,setFloat,close,name}:{children:React
   const box=useRef<HTMLDivElement>(null)
   const [mini,shrink]=useState(false),[full,expand]=useState(false),[landscape,rotate]=useState(false)
   const [auto,follow]=usePreference('console.autoResize',true)
+  const [tucked,tuck]=useState(false)
   const [pos,move]=useState({x:12,y:78})
   const start=useRef({x:0,y:0})
   useEffect(()=>{
@@ -45,7 +46,10 @@ export function Floating({children,floating,setFloat,close,name}:{children:React
     return ()=>{observer.disconnect();window.removeEventListener('resize',adjust)}
   },[floating,auto,mini])
   function header(subtitle:string,menu:()=>void,power?:()=>void){
-    if(full)return <Button icon={Minimize} aria-label="退出全屏" data-exit-full className="exit-full" onClick={()=>expand(false)}/>
+    if(full)return <div className="full-tools">
+      <Button icon={tucked?PanelBottomOpen:PanelBottomClose} aria-label={tucked?'展开会话工具':'隐藏会话工具'} onClick={()=>tuck(!tucked)}/>
+      <Button icon={Minimize} aria-label="退出全屏" data-exit-full onClick={()=>expand(false)}/>
+    </div>
     return <header className="remote-bar">
       <Button icon={ArrowLeft} variant="plain" aria-label="断开并返回" onClick={close}/>
       {floating&&<strong className="drag-handle" aria-label="移动浮窗" onPointerDown={e=>{
@@ -62,12 +66,12 @@ export function Floating({children,floating,setFloat,close,name}:{children:React
         <Button icon={mini?Maximize2:Minimize2} aria-label={mini?'展开':'收起'} variant="plain" onClick={()=>shrink(!mini)}/>
       </>:<>
         {power&&<Button variant="plain" icon={Power} aria-label="电源" onClick={power}/>}
-        <Button icon={Maximize} variant="plain" aria-label="全屏" onClick={()=>expand(true)}/>
+        <Button icon={Maximize} variant="plain" aria-label="全屏" onClick={()=>{tuck(!!box.current?.querySelector('.vnc-screen'));expand(true)}}/>
       </>}
       <Button icon={PictureInPicture2} variant="plain" aria-label={floating?'返回全屏会话':'悬浮窗口'} onClick={()=>{shrink(false);setFloat(!floating)}}/>
     </header>
   }
-  return <div ref={box} className={'viewer-window'+(floating?' floating':'')+(mini?' mini':'')+(full?' immersive':'')} role="region" aria-label={'控制台 · '+name} style={floating?{left:pos.x,top:pos.y}:undefined}>
+  return <div ref={box} className={'viewer-window'+(floating?' floating':'')+(mini?' mini':'')+(full?' immersive':'')+(full&&tucked?' tucked':'')} role="region" aria-label={'控制台 · '+name} style={floating?{left:pos.x,top:pos.y}:undefined}>
     <FrameContext.Provider value={{header,mini,full,floating,landscape,rotate}}>{children}</FrameContext.Provider>
   </div>
 }

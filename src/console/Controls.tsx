@@ -21,10 +21,10 @@ export function Key({name,press,pressed,locked,disabled}:{name:string,press:(s:s
   callback.current=press
   const stop=()=>{clearTimeout(timer.current)}
   useEffect(()=>{
-    if(disabled)stop()
+    if(disabled||!repeatKeys.includes(name)){stop();return}
     window.addEventListener('blur',stop)
     return ()=>{stop();window.removeEventListener('blur',stop)}
-  },[disabled])
+  },[disabled,name])
   return <button type="button" disabled={disabled} className={'remote-key'+(locked?' held':'')} aria-pressed={pressed}
     aria-label={namesForKey[name]||name} onMouseDown={e=>e.preventDefault()}
     onPointerDown={e=>{
@@ -34,7 +34,7 @@ export function Key({name,press,pressed,locked,disabled}:{name:string,press:(s:s
       const tick=()=>{repeating.current=true;callback.current(name);timer.current=window.setTimeout(tick,76)}
       timer.current=window.setTimeout(tick,400)
     }} onPointerCancel={stop} onLostPointerCapture={stop} onPointerUp={stop}
-    onClick={e=>{if(!repeating.current||!e.detail)press(name);repeating.current=false}}>{name}</button>
+    onClick={e=>{if(!repeating.current||!e.detail)press(name);repeating.current=false}}>{name==='Ctrl C'?'^C':name}</button>
 }
 
 // A sentinel makes Backspace observable even with IMEs which only emit input events.
@@ -49,13 +49,14 @@ export function Ime({input,active,send,press,paste,disabled}:{
     if(disabled||composing.current)return
     const value=field.value
     field.value=mark
-    const text=value.startsWith(mark)?value.slice(1):value
+    field.setSelectionRange(1,1)
+    const text=value.replace(mark,'')
     if(!value)press('退格')
     else if(text)send(text)
   }
-  return <input ref={input} aria-label="远端键盘" type="password" tabIndex={-1} className="session-ime"
+  return <input ref={input} aria-label="远端键盘" type="password" enterKeyHint="enter" tabIndex={-1} className="session-ime"
     autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} disabled={disabled}
-    onFocus={e=>{e.currentTarget.value=mark;active(true)}}
+    onFocus={e=>{e.currentTarget.value=mark;e.currentTarget.setSelectionRange(1,1);active(true)}}
     onBlur={e=>{composing.current=false;e.currentTarget.value='';active(false)}}
     onPaste={e=>{e.preventDefault();paste(e.clipboardData.getData('text'))}}
     onCompositionStart={()=>composing.current=true}

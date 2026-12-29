@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowDownToLine,Command,Keyboard,KeyboardOff,RefreshCw,ScrollText,SlidersHorizontal,SquarePen} from 'lucide-react'
+import {ArrowDownToLine,Braces,Command,Keyboard,KeyboardOff,RefreshCw,ScrollText,SlidersHorizontal,SquarePen} from 'lucide-react'
 import {useApp,usePreference} from '../core'
 import {Button,Field,Sheet,State,Tabs} from '../ui'
 import {useFrame} from '../Floating'
@@ -100,13 +100,13 @@ export function Shell(props:TerminalProps){
     </div>}
     {ready&&<div className={'remote-controls'+(top?' raised':'')}>
       {demo&&<small className="practice-caption" role="status">{feedback} · {size}</small>}
-      {(!compact||typing||held)&&<div className="key-row" key={String(symbols)} role="group" aria-label="终端快捷键">
-        <button type="button" aria-label="切换符号键" className="remote-key key-swap" onMouseDown={e=>e.preventDefault()} onClick={()=>special(!symbols)}>{symbols?'ABC':'# /'}</button>
+      {(!compact||typing||held||symbols)&&<div className="key-row shortcut-strip" key={String(symbols)} role="group" aria-label="终端快捷键">
         {(symbols?symbolKeys:toolKeys).map(key)}
       </div>}
       <div className="console-dock">
         <DockButton icon={typing?KeyboardOff:Keyboard} label="键盘" title="屏幕键盘" pressed={typing} onClick={()=>typing?ime.current?.blur():keyboard()}/>
         <DockButton icon={Command} label="快捷键" title="全部快捷键" pressed={held} onClick={()=>open('keys')}/>
+        <DockButton icon={Braces} label="符号" title="切换符号键" pressed={symbols} onClick={()=>special(!symbols)}/>
         <DockButton icon={SquarePen} label="编辑" title="编辑命令" onClick={()=>edit()}/>
         <DockButton icon={ScrollText} label="回看" title="回看输出" onClick={()=>open('out')}/>
         <DockButton icon={SlidersHorizontal} label="设置" title="终端设置" onClick={()=>open('settings')}/>

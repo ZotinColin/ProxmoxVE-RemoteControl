@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {api,isGuest,native,resourcePath,useApp,usePreference,useQuery,type Resource} from './core'
+import {api,isGuest,native,resourcePath,useApp,useQuery,type Resource} from './core'
 import {Button,Group,Row,Sheet,State} from './ui'
 import {chooseViewer,viewerFile,type Viewer} from './consoleModel'
 import {Shell} from './console/Shell'
@@ -94,6 +94,10 @@ export default function Console({resource,cmd,opts}:Props){
       <Button onClick={()=>{ask(undefined);close()}}>取消</Button><Button variant="primary" onClick={()=>changeViewer(switching)}>断开并切换</Button></>}>
       <p>{cmd?'切换会再次启动维护任务，请先确认之前的操作已经结束。':viewer==='xtermjs'?'当前终端会断开，前台进程可能结束。':'切换后将关闭当前图形连接。'}</p>
     </Sheet>}
+    {panel==='restart'&&<Sheet title="重新启动维护任务？" onClose={close} footer={<>
+      <Button onClick={close}>取消</Button><Button variant="danger" onClick={()=>{close();reconnect()}}>重新启动</Button></>}>
+      <p>这会在 {host} 再次启动{cmd==='upgrade'?'系统升级':'Ceph 安装'}。请先核对上个任务的状态。</p>
+    </Sheet>}
     {panel==='power'&&<Sheet title={'实例 '+r.vmid} onClose={close}><Group>
       {Object.entries(commands).map(([key,text])=><Row key={key} title={text} danger={key==='reset'||key==='stop'} onClick={()=>power(key,text)}/>)}
     </Group></Sheet>}
@@ -105,7 +109,7 @@ export default function Console({resource,cmd,opts}:Props){
         <Button disabled={demo||saving} onClick={exportSpice}>{saving?'正在导出…':'保存 .vv 文件'}</Button>{result&&<small role="status">{result}</small>}</div>:
       viewer==='monitor'?<Monitor key={base} base={base}/>:
       viewer==='html5'?<Desktop key={base+attempt} base={base} node={!guest}
-        clipboard={demo||!vm||status.clipboard==='vnc'} cmd={cmd} opts={opts} reconnect={reconnect}
+        clipboard={demo||!vm||status.clipboard==='vnc'} cmd={cmd} opts={opts} reconnect={cmd?()=>show('restart'):reconnect}
         locate={()=>{if(guest&&!finding)seek(true)}} finding={finding}/>:<Shell key={base+viewer+attempt} base={base} node={!guest}
         cmd={cmd} opts={opts} reconnect={reconnect}
         locate={()=>{if(guest&&!finding)seek(true)}} finding={finding}/>}

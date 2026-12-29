@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {
-  ArrowDown,ArrowUp,Clipboard,Command,Copy,Hand,Keyboard,KeyboardOff,Lock,Mouse,MousePointer2,
+  ArrowDown,ArrowUp,ChevronDown,ChevronUp,Clipboard,Command,Copy,Hand,Keyboard,KeyboardOff,Lock,Mouse,MousePointer2,
   PanelBottomClose,PanelBottomOpen,RefreshCw,Scan,SlidersHorizontal,Touchpad,Unlock
 } from 'lucide-react'
 import type RFB from '@novnc/novnc'
@@ -28,7 +28,7 @@ type Props={
 type Modifiers=Record<string,'once'|'locked'>
 export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:Props){
   const {demo}=useApp()
-  const {mini}=useFrame()
+  const {mini,floating,full}=useFrame()
   const container=useRef<HTMLDivElement>(null),cursor=useRef<HTMLDivElement>(null),ime=useRef<HTMLInputElement>(null)
   const client=useRef<RFB|null>(null),surface=useRef<ReturnType<typeof attachSurface>|null>(null)
   const [error,fail]=useState(''),[ready,online]=useState(false),[panel,show]=useState('')
@@ -40,12 +40,13 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
   const [quality,setQuality]=usePreference<keyof typeof qualities>('console.quality','normal')
   const [mode,setMode]=usePreference<PointerMode>('console.pointer','pad')
   const [speed,adjust]=usePreference('console.speed',1),[visible,display]=usePreference('console.cursor',true)
+  const [split,divide]=usePreference('console.split',true),[lens,magnify]=usePreference('console.lens',true)
   const [readonly,view]=usePreference('console.readOnly',false),[top,move]=usePreference('console.top',false)
   const [compact,hide]=usePreference('console.compact',false),[typing,type]=useState(false)
   const [held,mark]=useState<Modifiers>({}),mods=useRef<Modifiers>({})
   const previous=useRef({time:0,key:''})
   const pending=useRef(0)
-  const settings={mode,readOnly:readonly,showCursor:visible,speed}
+  const settings={mode,readOnly:readonly,showCursor:visible,speed,lens,split:split&&!floating&&!full&&zoom!=='remote'}
   const send:SendKey=(sym,code,down)=>client.current?.sendKey(sym,code,down)
   function release(all=true){
     const next={...mods.current}
@@ -88,6 +89,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
     show('')
   }
   function paste(value:string){
+    releaseAll()
     warn('');check(false);edit(cleanText(value));show('clipboard')
   }
   function text(value:string){
@@ -131,7 +133,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
     rfb.qualityLevel=qualities[quality].quality
     rfb.compressionLevel=qualities[quality].compression
     if(mini)releaseAll()
-  },[ready,mode,readonly,speed,visible,quality,zoom,mini])
+  },[ready,mode,readonly,speed,visible,quality,zoom,mini,split,lens,full,floating])
   useEffect(()=>{
     const target=container.current!,socket=new Channel()
     let closed=false,connected=false,lostOnce=false
@@ -169,14 +171,20 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
       }else await socket.connect(base+'/vncwebsocket',{port:proxy.port,vncticket:proxy.ticket})
     }
     const background=()=>{if(document.hidden)releaseAll()}
+    const modalFocus=(e:FocusEvent)=>{
+      const modal=e.target instanceof Element?e.target.closest('dialog'):null
+      if(modal&&!modal.querySelector('.key-grid'))releaseAll()
+    }
     const hardware=()=>queueMicrotask(()=>release(false))
     target.addEventListener('keyup',hardware,true)
     window.addEventListener('blur',releaseAll)
+    document.addEventListener('focusin',modalFocus)
     document.addEventListener('visibilitychange',background)
     start().catch(e=>lost(e.message))
     return ()=>{
       closed=true
       window.removeEventListener('blur',releaseAll)
+      document.removeEventListener('focusin',modalFocus)
       document.removeEventListener('visibilitychange',background)
       target.removeEventListener('keyup',hardware,true)
       releaseAll()
@@ -196,15 +204,20 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
     <div className="screen vnc-screen" aria-label="远程桌面" role="img" hidden={!ready} onContextMenu={e=>e.preventDefault()}>
       <div ref={container} className="vnc-surface"/>
       <div ref={cursor} hidden className={'vnc-cursor'+(info.drag?' dragging':'')}><MousePointer2 size={24}/></div>
+      <div className="touch-zone" hidden>
+        <span><Touchpad size={29}/>触控板</span>
+        <div className="scroll-strip"><ChevronUp size={18}/><i/><ChevronDown size={18}/></div>
+      </div>
+      <div className="pointer-lens" hidden><canvas width="264" height="144"/><i/></div>
     </div>
     <Ime input={ime} send={text} press={press} active={type} paste={paste} disabled={!ready||mini||readonly||!!remaining}/>
     {ready&&<div className={'remote-controls'+(top?' raised':'')}>
       {demo&&<small className="practice-caption" role="status">{feedback}</small>}
       {!!remaining?<button className="remote-notice" onClick={stopText}>停止输入 · 还剩 {remaining} 字符</button>:
         readonly?<button className="remote-notice" onClick={()=>openPanel('settings')}><Lock size={15}/> 仅查看</button>:
-        (!compact||typing||keysActive||info.drag)&&<div className="key-row" role="group" aria-label={pad?'鼠标按键':'快捷按键'}>
+        (!compact||typing||keysActive||info.drag)&&<div className={'key-row'+(pad&&!keysActive?'':' shortcut-strip')} role="group" aria-label={pad&&!keysActive?'鼠标按键':'快捷按键'}>
           {pad&&!keysActive?<MouseKeys drag={info.drag} click={mask=>pointer?.click(mask)} toggle={()=>pointer?.toggleDrag()} wheel={n=>pointer?.wheel(n)}/>:
-            ['Ctrl','Alt','Shift','Win','Esc','Tab',...arrows,'退格','回车'].map(key)}
+            ['Ctrl','Alt','Esc','Tab',...arrows,'Shift','Win','退格','回车'].map(key)}
         </div>}
       <div className="console-dock">
         {!readonly&&<>
@@ -226,6 +239,10 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
           <Group>{(Object.keys(inputs) as PointerMode[]).map(m=>
             <Row key={m} title={inputs[m]} sub={hints[m]} end={mode===m?'当前':null} onClick={()=>{setMode(m);hide(false);close()}}/>)}</Group>
           {mode==='pad'&&<Field label={'指针速度 · '+speed.toFixed(1)+'×'}><input type="range" min=".4" max="2.5" step=".1" value={speed} onChange={e=>adjust(+e.target.value)}/></Field>}
+          {mode==='pad'&&<>
+            <Toggle value={split} change={divide}>竖屏留白处显示触控板</Toggle>
+            <Toggle value={lens} change={magnify}>移动时放大指针附近</Toggle>
+          </>}
           {mode==='touch'&&<Toggle value={visible} change={display}>显示本地指针</Toggle>}
           {mode!=='pan'&&<div className="key-row"><MouseKeys drag={false} click={mask=>pointer?.click(mask)} toggle={()=>{setMode('pad');pointer?.configure('pad',false);pointer?.toggleDrag();close()}} wheel={n=>pointer?.wheel(n)}/></div>}
         </>}
@@ -280,8 +297,8 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding}:
         <Orientation/>
         <Toggle value={top} change={move}>工具栏置顶</Toggle>
         <Toggle value={!compact} change={v=>hide(!v)}>显示按键栏</Toggle>
-        <div className="actions"><Button onClick={()=>{reset('fit');setMode('pad');adjust(1);display(true);move(false);hide(false);setQuality('normal')}}>恢复默认显示</Button>
-          <Button icon={RefreshCw} onClick={reconnect}>重新连接</Button></div>
+        <div className="actions"><Button onClick={()=>{reset('fit');setMode('pad');adjust(1);display(true);divide(true);magnify(true);move(false);hide(false);setQuality('normal')}}>恢复默认显示</Button>
+          <Button icon={RefreshCw} onClick={()=>{close();reconnect()}}>重新连接</Button></div>
       </div>
     </Sheet>}
   </>

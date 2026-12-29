@@ -6,7 +6,6 @@
 .term-scroll .xterm {overflow-wrap:normal}
 .font-preview,.bottom-jump.button {position:absolute;z-index:2;bottom:10px;right:12px;background:#202a3c;color:#fff;border:1px solid #fff4}
 .font-preview {padding:5px 12px;border-radius:22px}
-.remote-key.key-swap {color:var(--accent);background:var(--tint);position:sticky;left:0}
 .term-details summary {cursor:pointer;min-height:44px;padding-top:9px}
 .output-search .log {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;max-height:47vh;max-height:47dvh;overflow:auto;overscroll-behavior:contain;line-height:1.55}
 .output-search mark {background:#ffbc65;color:#170c04;border-radius:3px;scroll-margin:20px}

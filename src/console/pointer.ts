@@ -2,7 +2,7 @@ import {align,bound,center,clamp,distance,fitScale,followPointer,inside,mouseBut
   type Point,type PointerMode,type Size,type View} from './geometry.ts'
 
 type Start={at:Point,last:Point,time:number,moved:boolean,double:boolean,clickable:boolean}
-type Pair={gap:number,mid:Point,zoom:number,anchor:Point,action?:'wheel'|'zoom'}
+type Pair={gap:number,mid:Point,zoom:number,anchor:Point,fromPad:boolean,action?:'wheel'|'zoom'}
 type Display='fit'|'clip'|'remote'|'custom'
 
 export class PointerController {
@@ -119,7 +119,8 @@ export class PointerController {
     }else if(this.touches.size===2){
       this.up();this.held=false;this.start=this.tap=undefined;this.scroll=0
       const {mid,gap}=this.fingers()
-      this.pair={mid,gap:Math.max(1,gap),zoom:this.view.scale,anchor:toGuest(mid,this.view)}
+      const fromPad=this.mode==='pad'&&mid.y>=this.box.height
+      this.pair={mid,gap:Math.max(1,gap),zoom:this.view.scale,fromPad,anchor:fromPad?this.position:toGuest(mid,this.view)}
       this.changed()
     }
   }
@@ -135,7 +136,7 @@ export class PointerController {
     }
     if(pair.action==='zoom'){
       this.display='custom'
-      this.view=align(this.frame,this.box,pair.zoom*gap/pair.gap,pair.anchor,mid)
+      this.view=align(this.frame,this.box,pair.zoom*gap/pair.gap,pair.anchor,pair.fromPad?center(this.box):mid)
       this.changed()
     }else if(pair.action==='wheel'){
       this.scroll+=pair.mid.y-mid.y;pair.mid=mid

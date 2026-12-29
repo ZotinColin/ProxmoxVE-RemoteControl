@@ -1,6 +1,6 @@
 # PVE Remote 与 Web 前台逐项对照
 
-对照 [PVE Remote v0.1.7](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.7) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **0 项未覆盖，8 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
+对照 [PVE Remote v0.1.8](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.8) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **0 项未覆盖，8 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
 
 | 逐项清单 | 编号 | 已覆盖 | 部分覆盖 | 未覆盖 | 合计 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -15,6 +15,11 @@
 在 [GitHub Releases](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases) 下载对应版本的 `web-comparison.html`，或在项目根目录执行 `python3 docs/audit/build.py`，[生成器](build.py)会写入 `dist/web-comparison.html`。浏览器打开后默认列出 **8 项缺口**，可按模块、覆盖状态、编号和关键字检索。查看外部源码链接需要联网。
 
 ## 发布记录
+
+### v0.1.8 · 竖屏触控板与控制台传输
+
+- [C82、C101–C111、C118–C119](console.md) 增加竖屏触控板、滚动区、指针放大镜及可隐藏的全屏工具栏。终端将中断键和四个方向键排到首屏。支持的 WebView 使用二进制通道。
+- [云端验收](../../.github/scripts/console_network.py) 使用临时证书和本地模拟服务，从 APK 登录到 RFB 画面、鼠标与键盘、远端剪贴板、终端握手、输入与回显。此项不涉及真实集群，也没有验证特定来宾驱动或公网性能。
 
 ### v0.1.7 · 手机终端与 QEMU Monitor
 

@@ -14,10 +14,16 @@
 .session-title small {font-size:.75rem}
 .viewer-window.immersive {padding:0;background:#101419}
 .viewer-window.immersive .screen {border-radius:0}
-.exit-full.button {position:absolute;z-index:3;background:#20252dda;color:white;top:4px;right:4px;min-height:44px;width:44px;box-shadow:0 1px 4px #0002}
-.viewer-window.immersive:has(.console-dock) .exit-full {top:auto;bottom:7px}
-.viewer-window.immersive .console-dock {padding-right:52px}
-.viewer-window.immersive:has(.raised .console-dock) .exit-full {bottom:auto;top:7px}
+.full-tools {position:absolute;z-index:3;top:4px;right:4px;display:flex;gap:2px}
+.full-tools .button {width:44px;min-height:44px;background:#20252ddd;color:white}
+.viewer-window:not(:has(.console-dock)) .full-tools button:first-child {display:none}
+.viewer-window.immersive:not(.tucked):has(.console-dock) .full-tools {top:auto;bottom:7px}
+.viewer-window.immersive:not(.tucked):has(.raised .console-dock) .full-tools {bottom:auto;top:7px}
+.viewer-window.immersive .console-dock {padding-right:98px;max-width:none}
+.viewer-window.tucked:has(.console-dock) .full-tools {top:40%;right:0}
+.viewer-window.tucked:has(.console-dock) .full-tools button:first-child {border-radius:22px 0 0 22px;width:39px;background:#20252dc9;border:1px solid #ffffff36;border-right:none}
+.viewer-window.tucked:has(.console-dock) .full-tools button:last-child,.viewer-window.tucked .remote-controls {display:none}
+.viewer-window.immersive:has(.console-dock) .console-dock {max-width:none}
 .viewer-window.immersive .remote-controls {background:var(--bg)}
 .viewer-window.immersive .console:not(:has(.screen)) {background:var(--bg);padding-top:52px}
 .console {min-width:0;gap:4px;position:relative}
@@ -54,6 +60,9 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 .vnc-cursor {position:absolute;left:0;top:0;color:#121417;filter:drop-shadow(0 1px 2px #0008);pointer-events:none}
 .vnc-cursor svg {fill:white;stroke-width:1.6;transform:translate(-4px,-4px)}
 .vnc-cursor.dragging svg {fill:#ff914d}
+@media(max-width:400px){
+  .viewer-window.immersive .dock-button span {display:none}
+}
 @media(max-width:370px){
   .viewer-window>header .button.icon {width:42px}
   .viewer-window>header {gap:1px}
@@ -67,7 +76,7 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
   .dock-button {min-height:42px;flex-direction:row;gap:6px;font-size:.8125rem}
   .key-row .remote-key {min-height:40px}
   .practice-caption {display:none}
-  .viewer-window.immersive .exit-full {width:42px;min-height:40px;bottom:6px}
+  .viewer-window.immersive .full-tools .button {width:42px;min-height:40px}
 }
 @media(max-height:330px){
   .viewer-window:not(.mini)>header {display:none}
@@ -84,4 +93,23 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
 @media(min-width:780px) and (min-height:480px) {
   .viewer-window:not(.floating) .console-dock {align-self:center;max-width:720px;width:100%}
   .viewer-window:not(.floating) .key-row {align-self:center;max-width:720px;width:100%}
+}
+
+.vnc-surface {bottom:auto;height:var(--desktop-height,100%);overflow:hidden}
+.touch-zone {position:absolute;inset:var(--desktop-height) 0 0;background:var(--bg);padding-top:7px;pointer-events:none}
+.touch-zone::before {content:"";position:absolute;inset:7px 0 0;border:1px solid var(--rim);border-radius:22px;box-shadow:var(--edge-light);background:radial-gradient(circle,var(--rim) 1px,transparent 1.1px) center/12px 12px,linear-gradient(155deg,var(--surface),var(--soft))}
+.touch-zone>span {display:flex;flex-direction:column;gap:6px;align-items:center;position:absolute;left:calc(50% - 24px);top:54%;transform:translate(-50%,-50%);font-size:.8125rem;color:var(--muted)}
+.scroll-strip {position:absolute;display:flex;align-items:center;flex-direction:column;gap:12px;inset:14px 6px 8px auto;width:41px;padding-block:16px;background:var(--soft);box-shadow:inset 0 1px 3px var(--under);color:var(--muted);border-radius:17px}
+.scroll-strip i {width:12px;flex:1;background:repeating-linear-gradient(var(--muted) 0 1px,transparent 1px 8px);opacity:.35}
+.pointer-lens {position:absolute;top:calc(var(--desktop-height) + 17px);left:calc(50% - 24px);transform:translateX(-50%);border:2px solid #ffffffba;border-radius:18px;overflow:hidden;box-shadow:0 4px 13px #0004;pointer-events:none;max-width:55%}
+.pointer-lens.above,.pointer-lens.below {left:50%;top:10px}
+.pointer-lens.below {top:auto;bottom:10px}
+.pointer-lens>canvas {width:176px;max-width:100%;display:block}
+.pointer-lens i {width:13px;height:13px;border-radius:50%;border:2px solid #ff7831;box-shadow:0 0 0 1px #1119,0 0 0 3px #fffc;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+.vnc-screen:has(.pointer-lens:not([hidden])) .touch-zone>span {opacity:0}
+.shortcut-strip {scroll-snap-type:x proximity}
+.shortcut-strip .remote-key {flex:0 0 clamp(36px,calc((100% - 28px)/8),56px);padding-inline:1px;min-width:36px;scroll-snap-align:start}
+@media(max-width:380px){
+  .shortcut-strip {gap:2px}
+  .shortcut-strip .remote-key {flex-basis:calc((100% - 14px)/8);font-size:.8rem}
 }

@@ -35,6 +35,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
 
 private const val ORIGIN = "https://appassets.androidplatform.net"
 private const val ENTRY = "$ORIGIN/assets/www/index.html"
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private lateinit var bridge: Bridge
+    private var consoleProxy: JavaScriptReplyProxy? = null
     private val legacyKey = LegacySecurityKey(this)
     private var printView: WebView? = null
     private var upload: ((Uri?) -> Unit)? = null
@@ -120,12 +123,16 @@ class MainActivity : ComponentActivity() {
         web = WebView(this)
         root.addView(web)
         setContentView(root)
+        var keyboard = false
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val safe = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
                     WindowInsetsCompat.Type.ime()
             )
             view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            val visible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (keyboard && !visible) evaluate("document.querySelector('.session-ime:focus')?.blur()")
+            keyboard = visible
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(root)
@@ -158,12 +165,14 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val binary = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)
         bridge = Bridge(
             applicationContext, ::evaluate,
             openWeb = { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
             print = ::printText,
             setTheme = ::setPalette,
             consoleDisplay = ::setConsoleDisplay,
+            postConsoleFrame = if (binary) ::postConsoleFrame else null,
             pickFile = { callback ->
                 check(upload == null) { "正在选择文件" }
                 picker.launch(arrayOf("*/*"))
@@ -181,8 +190,15 @@ class MainActivity : ComponentActivity() {
             securityKey = legacyKey::start,
             passkey = ::usePasskey
         )
-        WebViewCompat.addWebMessageListener(web, "Native", setOf(ORIGIN)) { _, message, _, main, _ ->
-            if (main) message.data?.let { bridge.receive(it) }
+        WebViewCompat.addWebMessageListener(web, "Native", setOf(ORIGIN)) { _, message, _, main, reply ->
+            if (main) {
+                if (binary) consoleProxy = reply
+                when (message.type) {
+                    WebMessageCompat.TYPE_ARRAY_BUFFER -> if (binary) bridge.consoleWrite(message.arrayBuffer)
+                    WebMessageCompat.TYPE_STRING -> message.data?.let { bridge.receive(it) }
+                    else -> Unit
+                }
+            }
         }
         onBackPressedDispatcher.addCallback(this) {
             web.evaluateJavascript("window.appBack?.() === true") { handled ->
@@ -190,6 +206,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         web.loadUrl(ENTRY)
+    }
+
+    private fun postConsoleFrame(packet: ByteArray) {
+        runOnUiThread {
+            if (!isDestroyed && !isFinishing) consoleProxy?.postMessage(packet)
+        }
     }
 
     private fun setConsoleDisplay(full: Boolean, landscape: Boolean) {
@@ -226,6 +248,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        consoleProxy = null
         upload = null
         printView?.destroy()
         printView = null

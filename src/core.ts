@@ -7,7 +7,7 @@ export * from './model.ts'
 export type Failure = {message:string,status?:number,fingerprint?:string,challenge?:string}
 declare global {
   interface Window {
-    Native?: {postMessage:(msg:string)=>void}
+    Native?: {postMessage:(msg:string|ArrayBuffer)=>void,onmessage?:(event:MessageEvent)=>void}
     nativeReply: (id:number,result:any,error?:Failure)=>void
     nativeSocket: (id:number,event:string,data:string)=>void
     appBack: ()=>boolean

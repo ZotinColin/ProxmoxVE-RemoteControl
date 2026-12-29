@@ -1,6 +1,6 @@
 # 数据中心管理功能对照
 
-以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog) 的[桌面数据中心菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Config.js)和 [proxmox-widget-toolkit 5.2.24](https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/debian/changelog) 为基准，对比 [PVE Remote 0.1.7](../../package.json) 的页面、表单与请求。表中 Web 操作链接到固定提交，末列链接到对应的 App 实现或最接近的现有入口。共核对 **204 项**，已覆盖 203 项、部分覆盖 1 项、未覆盖 0 项。
+以 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/debian/changelog) 的[桌面数据中心菜单](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/dc/Config.js)和 [proxmox-widget-toolkit 5.2.24](https://github.com/proxmox/proxmox-widget-toolkit/blob/b78504d0d5cd34f80df337620ec1cc7aa7f6f285/debian/changelog) 为基准，对比 [PVE Remote 0.1.8](../../package.json) 的页面、表单与请求。表中 Web 操作链接到固定提交，末列链接到对应的 App 实现或最接近的现有入口。共核对 **204 项**，已覆盖 203 项、部分覆盖 1 项、未覆盖 0 项。
 
 “已覆盖”表示 App 有完成所列操作的入口及提交逻辑。“部分覆盖”表示仅能完成部分流程、字段或对象范围。“未覆盖”也包括能选择类型但填不齐必需字段的情形。仅核对源码，未在实际集群执行这些操作。浏览器跳转、终端手工命令和演示数据均不计入。
 

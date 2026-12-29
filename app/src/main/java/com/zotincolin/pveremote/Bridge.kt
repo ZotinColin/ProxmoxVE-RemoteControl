@@ -23,6 +23,7 @@ internal class Bridge(
     private val print: (String, String) -> Unit,
     private val setTheme: (Boolean) -> Unit,
     private val consoleDisplay: (Boolean, Boolean) -> Unit,
+    postConsoleFrame: ((ByteArray) -> Unit)?,
     private val pickFile: ((Uri?) -> Unit) -> Unit,
     private val createFile: (String, String, (Uri?) -> Unit) -> Unit,
     private val securityKey: (okhttp3.HttpUrl, JSONObject, (JSONObject?) -> Unit) -> Unit,
@@ -37,13 +38,17 @@ internal class Bridge(
     @Volatile private var openId: OpenId? = null
     private val network = Executors.newFixedThreadPool(5)
     private val uploads = ConcurrentHashMap<String, Upload>()
-    private val sockets = ConsoleSockets { id, event, data ->
+    private val sockets = ConsoleSockets(postConsoleFrame) { id, event, data ->
         evaluate("window.nativeSocket?.($id,'$event',${JSONObject.quote(data)})")
     }
     @Volatile private var current: PveSession? = null
     @Volatile private var disposed = false
 
     private fun session() = current ?: throw PveError("请先登录", 401)
+
+    fun consoleWrite(packet: ByteArray) {
+        if (!disposed && current != null) sockets.write(packet)
+    }
 
     private fun login(message: JSONObject): JSONObject {
         val profile = Profile.parse(message.getJSONObject("profile"))

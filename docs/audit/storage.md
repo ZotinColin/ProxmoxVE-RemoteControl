@@ -1,6 +1,6 @@
 # 存储与 SAN 功能对照
 
-基于 [pve-manager 9.3.1 存储类型表](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/Utils.js#L846) 和 [PVE Remote 0.1.7](../../src/infra/Storage.tsx) 的界面及请求。每行可打开 Web 源码和客户端对应或最接近的实现。仅作静态核对，存储类型、后端能力和账号权限会改变可见项。
+基于 [pve-manager 9.3.1 存储类型表](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/Utils.js#L846) 和 [PVE Remote 0.1.8](../../src/infra/Storage.tsx) 的界面及请求。每行可打开 Web 源码和客户端对应或最接近的实现。仅作静态核对，存储类型、后端能力和账号权限会改变可见项。
 
 整机导入映射、磁盘导入、备份属性、单文件和整机恢复已在[实例表](guests.md) G38–G40、G128、G221–G246 核对。物理盘及本地池维护见[节点表](node.md)，Ceph 集群管理见 [Ceph 表](ceph.md)。
 

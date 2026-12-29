@@ -245,7 +245,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const ctx={profile,demo,permissions,updateView,open,back,toast,resources:data,refresh:resources.reload,run}
   const rootTitle=destinations.find(([k])=>k===tab)![1]
   return <Context.Provider value={ctx}>
-    <div key={generation} className="app" style={dock?{paddingBottom:'calc(min(45dvh, '+dock+'px) + 110px)'}:undefined}>
+    <div key={generation} className="app" inert={!!remote&&!floating} style={dock?{paddingBottom:'calc(min(45dvh, '+dock+'px) + 110px)'}:undefined}>
       <header className="app-bar">
         {future.length>0&&!page&&<Button variant="plain" aria-label="前进" icon={ArrowRight} onClick={redo}/>}
         {page?<><Button variant="plain" aria-label="返回" icon={ArrowLeft} onClick={back}/>{!!future.length&&<Button variant="plain" aria-label="前进" icon={ArrowRight} onClick={redo}/>}<h1>{t(title(page))}</h1>

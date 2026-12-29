@@ -46,7 +46,7 @@ export function Output({read,close,insert}:{read:()=>string,close:()=>void,inser
   </>}>
     <div className="output-search">
       <div className="remote-bar">
-        <input type="search" aria-label="搜索输出" placeholder="搜索输出" value={query} autoCapitalize="off" autoComplete="off" spellCheck={false}
+        <input type="search" aria-label="搜索输出" placeholder="搜索输出" enterKeyHint="search" value={query} autoCapitalize="off" autoComplete="off" spellCheck={false}
           onChange={e=>{search(e.target.value);reset()}} onKeyDown={e=>{if(e.key==='Enter'){navigate(current+1);e.currentTarget.blur()}}}/>
         <Button icon={CaseSensitive} aria-label="区分大小写" aria-pressed={sensitive} variant={sensitive?'soft':'plain'} onClick={()=>{exact(!sensitive);reset()}}/>
         <Button icon={ArrowUp} variant="plain" aria-label="上一处" disabled={!hits.length} onClick={()=>navigate((current+hits.length-1)%hits.length)}/>

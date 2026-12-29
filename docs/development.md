@@ -7,6 +7,12 @@
 - `PveSession.kt` 处理 HTTPS、票据、CSRF 和令牌。`Certificate.kt` 处理证书固定，`Vault.kt` 使用 Android Keystore 保护本地连接。WebSocket 通过原生连接转发，文件上传从 Android 文件选择器流式读取。
 - `src/demo.ts` 提供演示资源与只读接口。演示样本不需要服务器或用户凭据。
 
+## 控制台桥接
+
+[Android 消息桥](https://developer.android.com/develop/ui/views/layout/webapps/native-api-access-jsbridge)支持 ArrayBuffer 时，[原生层](../app/src/main/java/com/zotincolin/pveremote/ConsoleSockets.kt)按顺序发送二进制消息。开头四字节是大端通道编号，再用一个字节区分连接、数据、失败和关闭。前端写入仅带通道编号。旧 WebView 使用原 JSON 与 Base64 通道。两种方式都沿用当前登录的原生 HTTPS 与 WebSocket 会话。
+
+模拟器完成演示检查后，对[隔离服务](../.github/scripts/console_fixture.py)运行[网络验收](../.github/scripts/console_network.py)。夹具只绑定运行器的回环地址，经 adb reverse 连接，临时密钥存放在截图目录之外。测试校对临时证书指纹、Cookie、CSRF、WebSocket 子协议和票据，再验证 RFB 分段画面、按键、剪贴板及终端粘贴和回显。夹具使用 TLS 内的 RFB None，未模拟真实 VNC 密码挑战、来宾驱动或终端进程。
+
 ## 界面开发
 
 使用 Node.js 24。第一次运行先执行 `npm ci`。

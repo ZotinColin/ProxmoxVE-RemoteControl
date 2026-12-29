@@ -155,7 +155,10 @@ verify('05c-right', ['右键·384,240'], '组合键')
 verify('05d-chords', ['Ctrl', 'Alt', 'Shift'], 'Ctrl+Shift+Esc')
 verify('05e-key', ['收到按键·Esc'], '画面缩放')
 verify('05f-zoom', ['768×480', '适应屏幕'], '原始尺寸')
-verify('05g-pixels', ['画面缩放·100%'], '悬浮窗口')
+verify('05g-pixels', ['画面缩放·100%'], '全屏')
+verify('05h-full', ['展开会话工具'], '展开会话工具')
+verify('05i-tools', ['隐藏会话工具', '退出全屏', '触控板'], '退出全屏')
+verify('05j-restored', ['悬浮窗口', '触控板'], '悬浮窗口')
 verify('06-floating', ['OpenWrt', '返回全屏会话', '收起'], '收起')
 verify('07-minimized', ['展开', '计算与内存', '启动顺序'], '展开')
 verify('07b-resume', ['触控板', '返回全屏会话'], '返回全屏会话')
@@ -209,4 +212,8 @@ print(f'Navigation drag {start} to {end}', flush=True)
 adb('shell', 'input', 'swipe', *map(str, (*start, *end)), '500')
 # WebView exposes the collapsed node selector by its accessible name.
 verify('15-drag', ['任务记录', '集群日志', '任务节点', '刷新任务'])
+
+sys.path.insert(0, '.github/scripts')
+from console_network import run
+run(package, adb, hierarchy, tap, bounds, verify)
 PY

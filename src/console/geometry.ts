@@ -11,6 +11,13 @@ export const toGuest=(p:Point,v:View)=>({x:(p.x-v.x)/v.scale,y:(p.y-v.y)/v.scale
 export const inside=(p:Point,frame:Size)=>p.x>=0&&p.y>=0&&p.x<frame.width&&p.y<frame.height
 export const bound=(p:Point,frame:Size)=>({x:clamp(p.x,0,frame.width-1),y:clamp(p.y,0,frame.height-1)})
 
+// Share only unused portrait space with the trackpad. The fit scale must never shrink.
+export function desktopArea(frame:Size,box:Size,split:boolean):Size{
+  const fitHeight=Math.ceil(box.width*frame.height/frame.width)
+  if(!split||box.height<=box.width||box.height-fitHeight<190)return box
+  return {width:box.width,height:Math.max(fitHeight+12,Math.round(box.height*.48))}
+}
+
 // Both pinch and resize preserve a point in guest pixels under a point in the phone viewport.
 export function align(frame:Size,box:Size,requested:number,anchor=center(frame),at=center(box)):View {
   const scale=clamp(requested,Math.min(1,fitScale(frame,box)),Math.max(4,fitScale(frame,box)*4))

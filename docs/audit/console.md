@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.7][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.8][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -113,7 +113,7 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| C82 | [从 VM 的 Console 页打开内嵌 noVNC][vm] | 已覆盖 | [实例][guest]可打开[内置图形控制台][console]，调用 `vncproxy` 并经原生 WebSocket 传输 RFB。 |
+| C82 | [从 VM 的 Console 页打开内嵌 noVNC][vm] | 已覆盖 | [实例][guest]调用 `vncproxy` 并经[原生 WebSocket][sockets]传输 RFB。支持 ArrayBuffer 的 WebView 直接传二进制帧，旧版保留文本通道。 |
 | C83 | [从 CT 的 Console 页打开 xterm.js][ct] | 已覆盖 | [控制台][console]对运行中的 LXC 调用 `termproxy`，使用 xterm.js 交互。 |
 | C84 | [从节点 Shell 页打开 xterm.js][wnode] | 已覆盖 | [节点概况与更新页][node]都提供[节点终端][console]。 |
 | C85 | [通过分裂按钮切换可用的控制台类型][split] | 已覆盖 | 会话顶部下拉切换当前可用的连接方式。 [实现](../../src/Console.tsx) |
@@ -137,13 +137,13 @@
 | --- | --- | --- | --- |
 | C99 | [使用代理返回的密码并兼容旧票据][vpass] | 已覆盖 | [QEMU 控制台][console]优先用 `proxy.password`，缺省回退 `proxy.ticket`，WebSocket 参数另传票据。 |
 | C100 | [在未运行实例的控制台内启动并重新加载][vstart] | 已覆盖 | 停机时可在控制台启动，轮询运行状态后重连。 [实现](../../src/Console.tsx) |
-| C101 | [收起及移动 noVNC 控制条][deb] | 已覆盖 | 工具栏可置顶，按键栏可收起。 [实现](../../src/console/Desktop.tsx) |
+| C101 | [收起及移动 noVNC 控制条][deb] | 已覆盖 | 工具栏可置顶，按键栏可收起。全屏可隐藏工具栏，通过右侧把手重新展开。 [实现](../../src/Floating.tsx) |
 | C102 | [用本地缩放适应窗口或恢复原尺寸][vbase] | 已覆盖 | 支持双指捏合、缩放滑块、适应屏幕及原始尺寸。 [实现](../../src/console/Desktop.tsx) |
-| C103 | [裁剪到窗口并单独控制拖动画面][deb] | 已覆盖 | 移动画面模式只平移视口。另有直接触摸、触控板、滚轮、双击拖动与拖动锁定。 [实现](../../src/console/Desktop.tsx) |
+| C103 | [裁剪到窗口并单独控制拖动画面][deb] | 已覆盖 | 移动画面模式只平移视口。也可直接触摸、双击拖动与锁定拖动。竖屏可在留白处显示触控板与独立滚动区。 [实现](../../src/console/surface.ts) |
 | C104 | [请求远端桌面跟随窗口调整分辨率][settings] | 已覆盖 | 可请求远端分辨率跟随手机窗口，依赖服务器支持。 [实现](../../src/console/Desktop.tsx) |
 | C105 | [按远端帧缓冲变化自动调整弹窗尺寸][vbase] | 已覆盖 | 应用内浮窗可跟随远端帧缓冲尺寸变化，限制在设备可用范围。 [实现](../../src/Floating.tsx) |
-| C106 | [全屏切换并调整缩放][fullscreen] | 已覆盖 | 支持沉浸全屏、手动横屏及系统返回退出全屏。 [实现](../../src/console/Desktop.tsx) |
-| C107 | [切换本地光标][cursor] | 已覆盖 | 触控板显示本地指针，直接触摸可切换本地指针。 [实现](../../src/console/Desktop.tsx) |
+| C106 | [全屏切换并调整缩放][fullscreen] | 已覆盖 | 支持沉浸全屏、手动横屏及系统返回退出全屏。切换时保留原通道。 [实现](../../src/Floating.tsx) |
+| C107 | [切换本地光标][cursor] | 已覆盖 | 触控板显示本地指针，可启用移动放大镜。直接触摸可切换本地指针。 [实现](../../src/console/Desktop.tsx) |
 | C108 | [只读查看并禁用输入][deb] | 已覆盖 | 仅查看禁用键鼠输入，仍可平移缩放。 [实现](../../src/console/Desktop.tsx) |
 | C109 | [显示触摸键盘并向远端输入][deb] | 已覆盖 | 支持输入法、重复按键和带换行确认的分批文本输入。 [实现](../../src/console/Desktop.tsx) |
 | C110 | [发送 Tab、Esc 与 Ctrl+Alt+Del][deb] | 已覆盖 | 提供常用组合键、导航键、编辑键、F1 至 F12。 [实现](../../src/console/Desktop.tsx) |

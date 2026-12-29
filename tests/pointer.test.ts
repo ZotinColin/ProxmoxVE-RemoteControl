@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {align,fitScale,pointerFrame,toScreen,toGuest} from '../src/console/geometry.ts'
+import {align,desktopArea,fitScale,pointerFrame,toScreen,toGuest} from '../src/console/geometry.ts'
 import {PointerController} from '../src/console/pointer.ts'
 import {cleanText,named,shortcut,symbol,riskyPaste} from '../src/console/keys.ts'
 const frame={width:1600,height:900},box={width:400,height:600}
@@ -16,6 +16,20 @@ test('fits, bounds and magnifies around the same guest pixel',()=>{
   assert.deepEqual(toScreen(guest,align(frame,box,2,guest,tap)),tap)
   assert.deepEqual(align(frame,box,1,{x:0,y:0}),{scale:1,x:0,y:0})
   assert.deepEqual([...pointerFrame({x:1599,y:899},4)],[5,4,6,63,3,131])
+})
+test('portrait pad preserves the fitted desktop, landscape uses the whole area',()=>{
+  const area=desktopArea(frame,box,true)
+  assert.ok(area.height<box.height)
+  assert.equal(fitScale(frame,area),fitScale(frame,box))
+  const landscape={width:730,height:300}
+  assert.deepEqual(desktopArea(frame,landscape,true),landscape)
+  assert.deepEqual(desktopArea(frame,box,false),box)
+  const {pad,events}=session()
+  pad.resize(frame,area)
+  pad.down(1,{x:150,y:510},0);pad.down(2,{x:250,y:510},1)
+  pad.move(1,{x:100,y:510});pad.move(2,{x:300,y:510})
+  assert.deepEqual(pad.cursor,{x:area.width/2,y:area.height/2})
+  assert.equal(events.length,0)
 })
 test('direct touch ignores letterboxing, sends right click and clamps drags',()=>{
   const {pad,masks,events}=session()
