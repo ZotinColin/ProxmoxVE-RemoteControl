@@ -21,6 +21,8 @@ export class Channel {
   onerror=(_e:{message:string})=>{}
   onclose=(_e:{code:number,reason:string})=>{}
   onopen=()=>{}
+  // noVNC owns onopen; expose transport readiness separately from RFB readiness.
+  onTransportOpen?:()=>void
   private offline?:(bytes:Uint8Array)=>void
   private direct=false
   packet(event:number,data:ArrayBuffer){
@@ -41,7 +43,7 @@ export class Channel {
     await native('wsOpen',{socket:this.socket,path,params})
   }
   receive(event:string,data:string){
-    if(event==='open'){this.readyState=1;this.onopen()}
+    if(event==='open'){this.readyState=1;this.onTransportOpen?.();this.onopen()}
     if(event==='message'){
       const raw=atob(data),bytes=new Uint8Array(raw.length)
       for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)

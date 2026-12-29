@@ -323,6 +323,7 @@ internal class Bridge(
             else -> "操作失败，请检查连接或重新登录"
         }
         val failure = JSONObject().put("message", message ?: "操作失败")
+        if (error.temporaryReadFailure()) failure.put("retryable", true)
         if (error is PveError) {
             failure.put("status", error.status)
             failure.put("fingerprint", error.fingerprint)

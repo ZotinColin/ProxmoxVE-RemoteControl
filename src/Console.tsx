@@ -136,7 +136,7 @@ export default function Console({resource,cmd,opts}:Props){
       {Object.entries(commands).map(([key,text])=><Row key={key} title={text} danger={key==='reset'||key==='stop'} onClick={()=>power(key,text)}/>)}
     </Group></Sheet>}
     {appContainer&&<small>应用容器使用自定义入口，控制台可能不提供登录提示。</small>}
-    {!loaded?<State loading/>:!viewer?<State error={options.length?'当前连接方式不可用，点顶部名称切换':'当前账户没有控制台权限'}/>:
+    {!loaded?<State loading="读取控制台配置"/>:!viewer?<State error={options.length?'当前连接方式不可用，点顶部名称切换':'当前账户没有控制台权限'}/>:
       !isRunning?<div className="state">{finding?'正在等待实例启动':'实例未运行'}{canPower&&!finding&&<Button onClick={()=>power('start','启动')}>启动并连接</Button>}</div>:
       viewer==='vv'?<div className="panel pad stack"><strong>SPICE · {host}</strong>
         <p>文件中包含短期访问凭据，请勿分享，用后删除。</p>

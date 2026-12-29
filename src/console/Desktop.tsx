@@ -34,6 +34,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,m
   const container=useRef<HTMLDivElement>(null),cursor=useRef<HTMLDivElement>(null),ime=useRef<HTMLInputElement>(null)
   const client=useRef<RFB|null>(null),surface=useRef<ReturnType<typeof attachSurface>|null>(null)
   const [error,fail]=useState(''),[ready,online]=useState(false),[panel,show]=useState('')
+  const [stage,setStage]=useState('启动图形控制台')
   const [feedback,report]=useState('离线练习 · 双指捏合缩放')
   const [info,update]=useState<ViewInfo>({width:0,height:0,scale:100,drag:false,remote:false})
   const [received,receive]=useState(''),[outgoing,edit]=useState(''),[notice,warn]=useState('')
@@ -160,6 +161,11 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,m
   useEffect(()=>{
     const target=container.current!,socket=new Channel()
     let closed=false,connected=false,lostOnce=false,timeout=0
+    function waitFor(label:string,seconds:number,message:string){
+      clearTimeout(timeout)
+      setStage(label)
+      timeout=window.setTimeout(()=>lost(message),seconds*1000)
+    }
     function lost(message=''){
       if(closed||lostOnce)return
       lostOnce=true;clearTimeout(timeout);releaseAll()
@@ -168,21 +174,26 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,m
       if(connected&&!node&&!demo)locate()
     }
     async function start(){
+      waitFor('启动图形控制台',10,'noVNC 启动超时，请更新 Android 系统 WebView 后重试')
       const {default:Client}=await import('@novnc/novnc')
-      if(closed)return
+      if(closed||lostOnce)return
+      if(!demo)waitFor('申请控制台票据',25,'申请控制台票据超时，请检查节点任务')
       const proxy=demo?{}:await api(base+(node?'/vncshell':'/vncproxy'),'POST',{websocket:1,cmd,'cmd-opts':opts})
-      if(closed)return
+      if(closed||lostOnce)return
+      if(!demo&&(!proxy?.ticket||!proxy.port))throw Error('PVE 未返回图形控制台票据或端口')
       const rfb=client.current=new Client(target,socket,{credentials:{password:proxy.password||proxy.ticket||'',username:proxy.user}})
       rfb.background='#101419'
       rfb.focusOnClick=false
       rfb.viewOnly=readonly
       rfb.addEventListener('connect',()=>{
         if(closed||lostOnce)return
+        try{
+          surface.current=attachSurface(target,cursor.current!,socket,update,()=>release(false),()=>{
+            if(document.activeElement!==ime.current)rfb.focus({preventScroll:true})
+          },settings,zoom==='clip'?'clip':'fit')
+        }catch{return lost('无法初始化远程画面，请检查 Android 系统 WebView')}
         clearTimeout(timeout)
         connected=true
-        surface.current=attachSurface(target,cursor.current!,socket,update,()=>release(false),()=>{
-          if(document.activeElement!==ime.current)rfb.focus({preventScroll:true})
-        },settings,zoom==='clip'?'clip':'fit')
         online(true)
       })
       rfb.addEventListener('disconnect',()=>lost(socket.failure))
@@ -191,9 +202,10 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,m
       rfb.addEventListener('clipboard',e=>{if(!closed)receive((e as CustomEvent).detail.text)})
       if(demo){
         const {practiceDesktop}=await import('./practice')
-        if(!closed)practiceDesktop(socket,report)
+        if(!closed&&!lostOnce)practiceDesktop(socket,report)
       }else{
-        timeout=window.setTimeout(()=>lost('图形连接超时，请检查网络后重试'),30000)
+        waitFor('连接图形通道',20,'图形通道连接超时，请检查 PVE 的 WebSocket 连接')
+        socket.onTransportOpen=()=>waitFor('协商桌面连接',20,'VNC 握手超时，请检查实例的显示设备及运行状态')
         await socket.connect(base+'/vncwebsocket',{port:proxy.port,vncticket:proxy.ticket})
       }
     }
@@ -227,7 +239,7 @@ export function Desktop({base,node,clipboard,cmd,opts,reconnect,locate,finding,m
   const sendText=cleanText(outgoing)
   const pad=mode==='pad'&&!readonly&&!typing
   return <>
-    {!ready&&<State error={finding?'':error} loading={!error||finding} retry={reconnect}/>}
+    {!ready&&<State error={finding?'':error} loading={finding?'重新定位实例':!error&&stage} retry={reconnect}/>}
     <div className="screen vnc-screen" aria-label="远程桌面" role="group" hidden={!ready} onContextMenu={e=>e.preventDefault()}>
       <div ref={container} className="vnc-surface"/>
       <div ref={cursor} hidden className={'vnc-cursor'+(info.drag?' dragging':'')}><MousePointer2 size={24}/></div>

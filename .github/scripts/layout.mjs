@@ -253,9 +253,27 @@ try {
   await show('dialog[open] .row')
   await capture('power',['narrow','landscape'])
   await close()
+  // Reproduce noVNC #2034 before importing the real production RFB chunk.
+  // Android advertises H.264, then the decoder never resolves flush().
+  await page.evaluate(()=>{
+    window.VideoDecoder=class {
+      static async isConfigSupported(){return {supported:true}}
+      configure(){}
+      decode(){}
+      flush(){window.stalledH264=true;return new Promise(()=>{})}
+    }
+    window.EncodedVideoChunk??=class {}
+  })
   await page.locator('.guest-quick .primary').click()
   await show('.vnc-surface canvas')
   await show('.console-dock')
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('.vnc-surface canvas')
+    if(!window.stalledH264||canvas?.width!==768||canvas.height!==480)return false
+    const [r,g,b]=canvas.getContext('2d').getImageData(108,187,1,1).data
+    return r>230&&g>115&&g<180&&b<120
+  })
+  console.log('noVNC first frame OK with a stalled H.264 decoder')
   await capture('desktop')
   await button('全屏').click()
   await button('展开会话工具').click()

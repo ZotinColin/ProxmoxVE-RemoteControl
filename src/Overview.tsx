@@ -4,7 +4,7 @@ import {score,groupNames,tagsOf} from './inventory'
 import {useState,useRef} from 'react'
 import {Ellipsis,Folder,Network,Table2,List, Box, Check, ChevronDown, ChevronRight, HardDrive, Monitor, MonitorDot, Pin, Search, Server, SlidersHorizontal, X, type LucideIcon} from 'lucide-react'
 import {bytes, duration, isGuest, isOn, label, percent, resourcePath, useApp, usePreference, useQuery, type Resource} from './core'
-import {Button, Capacity, Field, Group, Row, Section, Sheet, State, Status, Tabs, Trend} from './ui'
+import {Button, Capacity, Field, Group, MetricState, Row, Section, Sheet, State, Status, Tabs, Trend} from './ui'
 import {TaskList} from './Tasks'
 
 export const resourceKinds:Record<string,string>={node:'节点',qemu:'虚拟机',lxc:'容器',storage:'存储',pool:'资源池',sdn:'SDN',network:'网络'}
@@ -12,7 +12,7 @@ const icons:Record<string,LucideIcon>={node:Server,qemu:Monitor,lxc:Box,storage:
 export const resourceKind=(r:Resource)=>isGuest(r)?'guest':r.type as 'node'|'storage'
 function Summary({node,choose}:{node:Resource,choose:()=>void}){
   const {open}=useApp()
-  const history=useQuery<any[]>(isOn(node)?resourcePath(node)+'/rrddata':'',{timeframe:'hour'},60000)
+  const history=useQuery<any[]>(isOn(node)?resourcePath(node)+'/rrddata':'',{timeframe:'hour',cf:'AVERAGE'},60000)
   return <section className="summary">
     <div className="between">
       <button className="choose" onClick={choose}><Server size={20}/>{node.node}<ChevronDown size={17}/></button>
@@ -20,7 +20,8 @@ function Summary({node,choose}:{node:Resource,choose:()=>void}){
     </div>
     <div className="load-copy"><div><small>{t('CPU 使用率')}</small><strong>{percent(node.cpu)}</strong></div>
       <div><small>{t('过去一小时')}</small><small>{isOn(node)&&node.uptime?t('运行')+' '+duration(node.uptime,isEnglish()):''}</small></div></div>
-    {history.data&&!history.error?<Trend data={history.data}/>:<div className="chart-error">{isOn(node)?<State {...history} retry={history.reload}/>:<small>{t('节点离线')}</small>}</div>}
+    {history.data?<><Trend data={history.data}/><MetricState query={history}/></>:
+      <div className="chart-error">{isOn(node)?<MetricState query={history}/>:<small>{t('节点离线')}</small>}</div>}
     <div className="gauge-pair"><Gauge name={t('内存')} current={node.mem} max={node.maxmem}/><Gauge name={t('根分区')} current={node.disk} max={node.maxdisk}/></div>
   </section>
 }

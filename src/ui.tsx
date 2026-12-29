@@ -70,9 +70,9 @@ export function Sheet({title,onClose,footer,children}:{title:string,onClose:()=>
 export function Field({label,hint,children}:{label:string,hint?:string,children:ReactNode}) {
   return <label className="field"><span>{t(label)}</span>{children}{hint&&<small>{hint}</small>}</label>
 }
-export function State({loading,error,empty,retry}:{loading?:boolean,error?:string,empty?:boolean,retry?:()=>void}) {
+export function State({loading,error,empty,retry}:{loading?:boolean|string,error?:string,empty?:boolean,retry?:()=>void}) {
   if(!loading&&!error&&!empty)return null
-  return <div className="state" role={error?'alert':'status'}>{loading?<><LoaderCircle className="spin" size={18}/>{t('加载中')}</>:error?<><span className="danger-text">{error}</span>{retry&&<Button icon={RefreshCw} onClick={retry}>重试</Button>}</>:t('暂无记录')}</div>
+  return <div className="state" role={error?'alert':'status'}>{loading?<><LoaderCircle className="spin" size={18}/>{t(typeof loading==='string'?loading:'加载中')}</>:error?<><span className="danger-text">{error}</span>{retry&&<Button icon={RefreshCw} onClick={retry}>重试</Button>}</>:t('暂无记录')}</div>
 }
 export function Status({value}:{value?:string}) {
   const map:Record<string,string>={online:'在线',running:'运行中',offline:'离线',active:'可用',available:'可用',stopped:'已停止',paused:'已暂停',suspended:'已挂起',unknown:'未知',disabled:'已禁用',enabled:'已启用',OK:'成功',ERROR:'失败',pending:'等待中',mounted:'已挂载',inactive:'未激活',warning:'警告'}
@@ -84,6 +84,15 @@ export function Facts({data}:{data:Record<string,any>}) {
 }
 
 type Sample = {time:number,[key:string]:number}
+export function MetricState({query,empty}:{query:ReturnType<typeof useQuery<Sample[]>>,empty?:boolean}){
+  const {data,error,loading,reload,updated}=query
+  if(error&&data?.length)return <div className="between" role="status">
+    <small>{t('更新失败')} · {t('上次更新')} {clock(updated)}</small>
+    <Button variant="plain" icon={RefreshCw} className={loading?'spin':''} aria-label={t('重试')} disabled={loading} onClick={reload}/>
+  </div>
+  return <State error={error} retry={reload} loading={loading&&!data} empty={empty}/>
+}
+
 // Anchor the same fraction of the label and chart, so even a long reading stays between both edges.
 function tooltipAt(x:number){
   const fraction=Math.max(0,Math.min(100,x/3.2))
@@ -163,7 +172,7 @@ export function Metrics({resource:r}:{resource:Resource}) {
       <div className="between"><input aria-label="起点" type="range" min="0" max="95" value={zoom[0]} onChange={e=>range([Math.min(+e.target.value,zoom[1]-5),zoom[1]])}/>
         <input aria-label="终点" type="range" min="5" max="100" value={zoom[1]} onChange={e=>range([zoom[0],Math.max(+e.target.value,zoom[0]+5)])}/></div>
     </>}
-    <State error={series.error} retry={series.reload} loading={series.loading&&!series.data} empty={!fields.length}/>
+    <MetricState query={series} empty={!fields.length}/>
     {!!fields.length&&current&&<>
       <div className="graph-readings">{fields.map((k,i)=><div key={k}><small><i style={{background:colors[i]}}/>{chartLabels[k]??(k.endsWith('some')?'部分停顿':'全部停顿')}</small><strong>{read(current[k])}</strong></div>)}</div>
       <div className="trend">

@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.14][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.15][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -113,7 +113,7 @@
 
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
-| C82 | [从 VM 的 Console 页打开内嵌 noVNC][vm] | 已覆盖 | [实例][guest]调用 `vncproxy` 并经[原生 WebSocket][sockets]传输 RFB。支持 ArrayBuffer 的 WebView 直接传二进制帧，旧版保留文本通道。 |
+| C82 | [从 VM 的 Console 页打开内嵌 noVNC][vm] | 已覆盖 | [实例][guest]调用 `vncproxy` 并经[原生 WebSocket][sockets]传输 RFB。H.264 检测在后台运行。[图形控制台](../../src/console/Desktop.tsx)区分启动、申请票据、连接和握手超时。 |
 | C83 | [从 CT 的 Console 页打开 xterm.js][ct] | 已覆盖 | [控制台][console]对运行中的 LXC 调用 `termproxy`，使用 xterm.js 交互。 |
 | C84 | [从节点 Shell 页打开 xterm.js][wnode] | 已覆盖 | [节点概况与更新页][node]都提供[节点终端][console]。 |
 | C85 | [通过分裂按钮切换可用的控制台类型][split] | 已覆盖 | 点顶部名称选择连接方式，可保留原连接另开会话，或直接另开当前节点的 Shell。 [实现](../../src/Console.tsx) |

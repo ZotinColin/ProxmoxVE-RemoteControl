@@ -5,8 +5,26 @@ import sys
 import tempfile
 import time
 
+from PIL import Image
 
-def run(package, adb, hierarchy, tap, bounds, verify):
+
+def check_desktop(path):
+    # Check the actual raw rectangle, not the toolbar rendered at handshake.
+    # Average the middle half of each strip so the cursor and screen size don't matter.
+    with Image.open(path) as shot:
+        middle = shot.crop((shot.width // 4, 0, 3 * shot.width // 4, shot.height))
+        strip = middle.convert('RGB').resize((1, 200), Image.Resampling.BOX)
+    last = -1
+    for colour in [(33, 52, 70), (50, 83, 120), (192, 93, 37), (74, 134, 115)]:
+        rows = [y for y in range(last + 1, strip.height)
+                if all(abs(a-b) <= 8 for a, b in zip(strip.getpixel((0, y)), colour))]
+        if len(rows) < 3:
+            raise RuntimeError(f'{path.name} missing RFB band {colour} after row {last}')
+        last = rows[2]
+    print(f'{path.name} shows all four RFB bands in order', flush=True)
+
+
+def run(package, adb, hierarchy, tap, bounds, verify, out):
     def type_in_field(value, password=False):
         fields = [n for n in hierarchy().iter('node') if n.get('package') == package
                   and n.get('class') == 'android.widget.EditText' and bounds(n)
@@ -38,9 +56,12 @@ def run(package, adb, hierarchy, tap, bounds, verify):
             verify('17-pin', ['核对服务器证书', fingerprint], '指纹一致，信任')
             verify('18-user', ['用户名', '认证域', '显示密码'])
             type_in_field('Fixture123', password=True)
-            verify('19-wire', ['127.0.0.1', 'WireTest'], 'WireTest')
+            verify('19-wire', ['127.0.0.1', 'WireTest', '峰值37.5%，最近10%'], 'WireTest')
+            if not (work/'rrd-503').exists() or not (work/'rrd-retried').exists():
+                raise RuntimeError('The overview did not automatically recover from HTTP 503')
             verify('20-resource', ['WireTest', '控制台'], '控制台')
             verify('21-rfb', ['WireTest', '触控板', '文本与剪贴板'])
+            check_desktop(out/'21-rfb.png')
             tap((432, 810))
             verify('22-tap', ['触控板'], '组合键')
             verify('23-key', ['Ctrl', 'Alt', 'Shift'], 'Ctrl+Shift+Esc')

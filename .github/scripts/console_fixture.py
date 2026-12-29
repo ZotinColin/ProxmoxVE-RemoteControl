@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import ssl
 import struct
+import time
 
 from aiohttp import web, WSMsgType
 
@@ -123,6 +124,19 @@ async def api(request):
         return reply(dict(ticket='fixture-cookie', CSRFPreventionToken='fixture-csrf', username='root@pam'))
     if request.cookies.get('PVEAuthCookie') != 'fixture-cookie':
         raise web.HTTPUnauthorized()
+    if path == '/nodes/lab/rrddata':
+        assert request.method == 'GET' and request.query['timeframe'] == 'hour'
+        # Fail only the history panel. A later 60-second poll cannot pass as a retry.
+        peers = request.app[clients]
+        if 'rrd_failed' not in peers:
+            peers['rrd_failed'] = time.monotonic()
+            mark('rrd-503')
+            return web.json_response({'message': 'Temporary outage'}, status=503)
+        if time.monotonic() - peers['rrd_failed'] < 10:
+            mark('rrd-retried')
+        now = int(time.time())
+        return reply([dict(time=now-3600, cpu=.12), dict(time=now-1800, cpu=.375),
+                      dict(time=now, cpu=.1)])
     if request.method == 'POST':
         assert request.headers.get('CSRFPreventionToken') == 'fixture-csrf'
         if path == BASE+'/monitor':

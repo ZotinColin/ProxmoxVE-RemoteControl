@@ -259,7 +259,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 
-@novnc/novnc 1.7.0, unmodified source available at https://github.com/novnc/noVNC/tree/v1.7.0
+@novnc/novnc 1.7.0, source available at https://github.com/novnc/noVNC/tree/v1.7.0
+core/util/browser.js is modified under MPL 2.0 to make H.264 detection asynchronous.
+Upstream fix https://github.com/novnc/noVNC/commit/7834e667335fe33cc8f95f5694764514437aa69f
+Source transformation https://github.com/ZotinColin/ProxmoxVE-RemoteControl/blob/v0.1.15/vite.config.ts
 
 
 noVNC is Copyright (C) 2022 The noVNC authors

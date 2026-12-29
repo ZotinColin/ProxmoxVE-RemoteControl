@@ -2,9 +2,10 @@ import {createContext, useCallback, useContext, useEffect, useState} from 'react
 import {listParams, type Page, type Params, type Profile, type Resource} from './model.ts'
 import {access} from './permissions'
 import {demoRequest} from './demo.ts'
+import {failedQuery,queryGroup,type QueryState} from './query'
 export * from './model.ts'
 
-export type Failure = {message:string,status?:number,fingerprint?:string,challenge?:string}
+export type Failure = {message:string,status?:number,retryable?:boolean,fingerprint?:string,challenge?:string}
 declare global {
   interface Window {
     Native?: {postMessage:(msg:string|ArrayBuffer)=>void,onmessage?:(event:MessageEvent)=>void}
@@ -32,20 +33,26 @@ export function native<T=any>(op:string,args:object={}):Promise<T> {
   })
 }
 let offline = false
-export function setDemo(value:boolean) { offline = value }
+let read=queryGroup()
+export function setDemo(value:boolean) { offline = value;read=queryGroup() }
 export async function api<T=any>(path:string,method='GET',params?:Params):Promise<T> {
   const clean = listParams(params)
   if (offline) return demoRequest(path,method,clean)
-  return native('request',{path,method,params:clean})
+  const data=await native<T>('request',{path,method,params:clean})
+  if(method!=='GET')read=queryGroup()
+  return data
 }
 
 export function useQuery<T=any>(path:string,params?:Params,intervalMs=0) {
   const [revision,reloadNow] = useState(0)
   const reload = useCallback(()=>reloadNow(n=>n+1),[])
-  const key = JSON.stringify([path,params])
-  const [state,set] = useState<{key:string,data?:T,loading:boolean,error:string,updated:number}>({key,loading:!!path,error:'',updated:0})
+  const key = JSON.stringify([path,listParams(params)])
+  const [state,set] = useState<QueryState<T>>({key,loading:!!path,error:'',updated:0})
   useEffect(()=>{
-    if (!path) return
+    if (!path) {
+      set(s=>s.key===key?s:{key,loading:false,error:'',updated:0})
+      return
+    }
     let dead = false, busy = false, timer:number
     async function load() {
       if (dead || busy) return
@@ -53,10 +60,10 @@ export function useQuery<T=any>(path:string,params?:Params,intervalMs=0) {
       clearTimeout(timer)
       set(s=>s.key===key?{...s,loading:true}:{key,loading:true,error:'',updated:0})
       try {
-        const data = await api<T>(path,'GET',params)
+        const data = await read(key,()=>api<T>(path,'GET',params))
         if (!dead) set({key,data,loading:false,error:'',updated:Date.now()})
       } catch (err) {
-        if (!dead) set(s=>({...s,error:(err as Error).message,loading:false}))
+        if (!dead) set(s=>failedQuery(s,path,err as Failure))
       } finally {
         busy = false
         if (!dead && intervalMs && !document.hidden) timer = window.setTimeout(load,intervalMs)

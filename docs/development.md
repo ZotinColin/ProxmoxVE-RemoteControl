@@ -7,7 +7,15 @@
 - `PveSession.kt` 处理 HTTPS、票据、CSRF 和令牌。`Certificate.kt` 处理证书固定，`Vault.kt` 使用 Android Keystore 保护本地连接。WebSocket 通过原生连接转发，文件上传从 Android 文件选择器流式读取。
 - `src/demo.ts` 提供演示资源与只读接口。演示样本不需要服务器或用户凭据。
 
+## 局部指标与重试
+
+[界面查询](../src/query.ts)在同一会话中合并参数相同、仍在等待结果的读取。请求结束后移除，切换会话或写入成功后开始新的分组。手动操作前的独立检查直接走 API。
+
+[原生请求](../app/src/main/java/com/zotincolin/pveremote/PveSession.kt)对 15 秒内出现的网络读写中断和 HTTP 408、502、503、504，错开 160 至 359 毫秒后用独立连接池再读一次，第二次最多等待 12 秒。限普通 JSON GET，跳过登录发现、文件恢复、存储扫描、URL 元数据探测、TLS 错误和服务端要求延后重试的响应。写操作和控制台票据均不在重试范围内。曲线刷新持续失败时标注上次成功时间，权限改变或数据无效时清除旧曲线。
+
 ## 控制台桥接
+
+部分 Android WebView 的 H.264 解码探测可能永不结束，见 [noVNC #2034](https://github.com/novnc/noVNC/issues/2034)。[构建配置](../vite.config.ts)对 1.7.0 回移了[上游异步探测修复](https://github.com/novnc/noVNC/commit/7834e667335fe33cc8f95f5694764514437aa69f)，探测成功前只协商其他编码。升级 noVNC 时复核此补丁。[浏览器验收](../.github/scripts/layout.mjs)让解码检测一直等待，并核对实际桌面像素。[图形控制台](../src/console/Desktop.tsx)在加载模块之前启动超时计时，申请票据、连接 WebSocket 和 RFB 握手分别计时，超时或退出后忽略迟到的票据。
 
 [QEMU termproxy](https://github.com/proxmox/qemu-server/blob/master/src/PVE/API2/Qemu.pm#L3193-L3259) 的 `serial` 参数由连接菜单选择。模拟服务同时列出设备直通和两个 socket，要求 APK 实际提交所选的 `serial1`。验收还会中断一次模拟连接，检查重连后的新输出及断线前的快照，最后通过 Monitor 提交 `info status` 并核对命令历史。
 
@@ -15,7 +23,7 @@
 
 [Android 消息桥](https://developer.android.com/develop/ui/views/layout/webapps/native-api-access-jsbridge)支持 ArrayBuffer 时，[原生层](../app/src/main/java/com/zotincolin/pveremote/ConsoleSockets.kt)按顺序发送二进制消息。开头四字节是大端通道编号，再用一个字节区分连接、数据、失败和关闭。前端写入仅带通道编号。旧 WebView 使用原 JSON 与 Base64 通道。两种方式都沿用当前登录的原生 HTTPS 与 WebSocket 会话。
 
-模拟器完成演示检查后，对[隔离服务](../.github/scripts/console_fixture.py)运行[网络验收](../.github/scripts/console_network.py)。夹具只绑定运行器的回环地址，经 adb reverse 连接，临时密钥存放在截图目录之外。测试校对临时证书指纹、Cookie、CSRF、WebSocket 子协议和票据，再验证 RFB 分段画面、按键、剪贴板及终端粘贴和回显。
+模拟器完成演示检查后，对[隔离服务](../.github/scripts/console_fixture.py)运行[网络验收](../.github/scripts/console_network.py)。服务只绑定运行器的回环地址，经 adb reverse 连接，临时密钥存放在截图目录之外。首次读取 CPU 曲线返回 503，检查 10 秒内自动重读且显示正确峰值。测试校对临时证书指纹、Cookie、CSRF、WebSocket 子协议和票据，再从截图核对分段传输的四条色带，并验证按键、剪贴板及终端粘贴和回显。
 
 测试端在 TLS 内执行 [RFB 3.8 类型 2 握手](https://www.rfc-editor.org/rfc/rfc6143.html#section-7.2.2)，分别校对 [QEMU vncproxy](https://github.com/proxmox/qemu-server/blob/master/src/PVE/API2/Qemu.pm#L2994-L3078) 返回独立密码和仅返回票据时 noVNC 的响应。两组固定向量只供模拟器验证互操作性。离线练习仍使用内存中的 RFB None。两者均未连接真实 QEMU、来宾驱动或终端进程。
 

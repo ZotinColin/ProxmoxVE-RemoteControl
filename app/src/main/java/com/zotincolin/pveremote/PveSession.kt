@@ -1,6 +1,7 @@
 package com.zotincolin.pveremote
 
 import okhttp3.Call
+import okhttp3.ConnectionPool
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -12,18 +13,28 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.Closeable
+import java.io.IOException
 import java.io.OutputStream
 import java.util.Base64
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
+import kotlin.random.Random
 
 internal class PveError(
     message: String,
     val status: Int? = null,
     val fingerprint: String? = null,
-    val challenge: String? = null
+    val challenge: String? = null,
+    val deferRetry: Boolean = false
 ) : Exception(message)
+
+internal fun Exception.temporaryReadFailure() = when (this) {
+    is PveError -> status == 408 || status == 502 || status == 503 || status == 504
+    is SSLException -> false
+    is IOException -> true
+    else -> false
+}
 
 private fun form(params: JSONObject, add: (String, String) -> Unit) {
     fun field(key: String, item: Any) {
@@ -67,8 +78,22 @@ internal class PveSession(profile: Profile) : Closeable {
         .writeTimeout(90, TimeUnit.SECONDS)
         .followRedirects(false)
         .retryOnConnectionFailure(false)
+        // OkHttp 4.12 treats 503 + Retry-After: 0 as a follow-up even on
+        // POST. Own retries here so a write or a console ticket is never replayed.
+        .addNetworkInterceptor { chain ->
+            val response = chain.proceed(chain.request())
+            if (response.code == 503 && response.header("Retry-After")?.toIntOrNull() == 0)
+                response.newBuilder().removeHeader("Retry-After").build()
+            else response
+        }
         .apply { configurePin(profile) }
         .build()
+    // A partly stale keep-alive pool can affect just one panel. Retrying on a
+    // separate pool avoids reusing another stale socket or evicting active ones.
+    private val recovery by lazy {
+        client.newBuilder().connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+            .callTimeout(12, TimeUnit.SECONDS).build()
+    }
     // An idle desktop can go quiet for minutes. Limit WebSocket heartbeats to
     // console connections and share the session's certificate pin and dispatcher.
     private val consoleClient by lazy { client.newBuilder().pingInterval(30, TimeUnit.SECONDS).build() }
@@ -180,7 +205,19 @@ internal class PveSession(profile: Profile) : Closeable {
         val body = if (inBody) FormBody.Builder().apply {
             form(params) { key, value -> add(key, value) }
         }.build() else null
-        return execute(authenticated(url, method != "GET").method(method, body).build(), preview || withTotal)
+        val request = authenticated(url, method != "GET").method(method, body).build()
+        val repeatable = method == "GET" && path != "/access/domains" &&
+            !path.endsWith("/query-url-metadata") && !path.contains("/scan/") && !path.contains("/file-restore/")
+        val started = System.nanoTime()
+        try {
+            return execute(request, preview || withTotal)
+        } catch (e: Exception) {
+            if (!repeatable || closed || !e.temporaryReadFailure() || (e is PveError && e.deferRetry) ||
+                System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(15)) throw e
+            Thread.sleep(Random.nextLong(160, 360))
+            if (closed) throw e
+            return execute(authenticated(url, false).get().build(), preview || withTotal, transport = recovery)
+        }
     }
 
     fun download(path: String, params: JSONObject, target: () -> OutputStream) {
@@ -208,8 +245,9 @@ internal class PveSession(profile: Profile) : Closeable {
         return consoleClient.newWebSocket(request, listener)
     }
 
-    private fun execute(request: Request, preview: Boolean = false, started: ((Call) -> Unit)? = null): Any {
-        val call = client.newCall(request)
+    private fun execute(request: Request, preview: Boolean = false, started: ((Call) -> Unit)? = null,
+                        transport: OkHttpClient = client): Any {
+        val call = transport.newCall(request)
         started?.invoke(call)
         return call.execute().use { response ->
             val payload = try {
@@ -228,7 +266,8 @@ internal class PveSession(profile: Profile) : Closeable {
                     else -> response.message.ifBlank { "请求失败" }
                 }
                 val message = payload?.optString("message")?.takeIf { it.isNotBlank() } ?: reason
-                throw PveError(listOfNotNull("${response.code} · $message", fields).joinToString("\n"), response.code)
+                throw PveError(listOfNotNull("${response.code} · $message", fields).joinToString("\n"), response.code,
+                    deferRetry = response.header("Retry-After") != null)
             }
             if (payload == null || !payload.has("data")) throw PveError("返回格式错误，请检查 PVE 服务地址")
             if (preview) payload else payload.get("data")

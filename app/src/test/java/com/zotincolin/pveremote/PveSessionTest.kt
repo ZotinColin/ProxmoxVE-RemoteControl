@@ -5,6 +5,7 @@ import okhttp3.WebSocketListener
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import okio.ByteString
@@ -130,6 +131,64 @@ class PveSessionTest {
             }
             assertEquals(307, redirect.status)
             assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test
+    fun interruptedChartReadRecoversOnceOnAFreshConnection() {
+        server.protocols = listOf(okhttp3.Protocol.HTTP_1_1)
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        server.enqueue(MockResponse().setBody("""{"data":[{"cpu":0.375}]}"""))
+        PveSession(profile).use { session ->
+            session.accept(JSONObject().put("ticket", "T").put("CSRFPreventionToken", "C"))
+            val series = session.request("GET", "/nodes/lab/rrddata",
+                JSONObject().put("timeframe", "hour")) as JSONArray
+            assertEquals(0.375, series.getJSONObject(0).getDouble("cpu"), 0.0001)
+            assertEquals(2, server.requestCount)
+            repeat(2) {
+                val request = server.takeRequest()
+                assertEquals("GET", request.method)
+                assertEquals("/api2/json/nodes/lab/rrddata?timeframe=hour", request.path)
+                assertEquals("PVEAuthCookie=T", request.getHeader("Cookie"))
+                assertEquals(0, request.sequenceNumber)
+            }
+        }
+    }
+
+    @Test
+    fun aSecondFailureStopsAndServerBackoffIsHonoured() {
+        server.enqueue(MockResponse().setResponseCode(502))
+        server.enqueue(MockResponse().setResponseCode(504))
+        server.enqueue(MockResponse().setResponseCode(503).addHeader("Retry-After", "60"))
+        server.enqueue(MockResponse().setResponseCode(403))
+        server.enqueue(MockResponse().setBody("""{"data":[]}"""))
+        PveSession(profile).use { session ->
+            for (status in listOf(504, 503, 403)) {
+                val error = assertThrows(PveError::class.java) {
+                    session.request("GET", "/cluster/resources", JSONObject())
+                }
+                assertEquals(status, error.status)
+                assertEquals(status != 403, error.temporaryReadFailure())
+            }
+            assertFalse(javax.net.ssl.SSLHandshakeException("certificate").temporaryReadFailure())
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test
+    fun temporaryFailureDoesNotReplayWritesConsoleTicketsOrActiveProbes() {
+        val operations = listOf("POST" to "/nodes/lab/qemu/201/vncproxy",
+            "POST" to "/nodes/lab/qemu/201/status/start", "PUT" to "/nodes/lab/qemu/201/config",
+            "DELETE" to "/nodes/lab/qemu/201", "GET" to "/nodes/lab/scan/nfs")
+        repeat(operations.size) { server.enqueue(MockResponse().setResponseCode(503).addHeader("Retry-After", "0")) }
+        server.enqueue(MockResponse().setBody("""{"data":null}"""))
+        PveSession(profile).use { session ->
+            for ((method, path) in operations) {
+                val error = assertThrows(PveError::class.java) { session.request(method, path, JSONObject()) }
+                assertEquals(503, error.status)
+                assertEquals(method, server.takeRequest().method)
+            }
+            assertEquals(operations.size, server.requestCount)
         }
     }
 

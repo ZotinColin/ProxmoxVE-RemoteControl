@@ -476,5 +476,5 @@ finally:
 
 sys.path.insert(0, '.github/scripts')
 from console_network import run
-run(package, adb, hierarchy, tap, bounds, verify)
+run(package, adb, hierarchy, tap, bounds, verify, out)
 PY
