@@ -2,12 +2,12 @@
 // This field depends only on the outline and never contains application pixels.
 export const scale=64
 
-export function lensMap(width:number,height:number,radius:number){
+export function lensMap(width:number,height:number,radius:number,maxBevel=22){
   const sample=Math.min(1,512/Math.max(width,height))
   const cols=Math.max(1,Math.round(width*sample)),rows=Math.max(1,Math.round(height*sample))
   const data=new Uint8ClampedArray(cols*rows*4)
   const r=Math.min(width/2,height/2,radius)
-  const bevel=Math.min(22,r*.74)
+  const bevel=Math.min(maxBevel,r*.74)
 
   // Trace a cross-section once. A round crown transitions smoothly to a
   // flat centre. Every side, including the ends, samples INWARD.

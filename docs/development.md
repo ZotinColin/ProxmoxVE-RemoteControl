@@ -48,17 +48,19 @@ Android 模拟器另外以 320 dp 宽度和系统字号 1.25 验证登录、概�
 
 ### 玻璃材质
 
-顶部工具栏和主导航保留自己的布局空间。[位移图](../src/refraction.ts)按圆角矩形的法线和边缘斜率计算折射，靠近列表的一侧额外采样邻近颜色。[WebView 合成层](../src/GlassOptic.tsx)用 `backdrop-filter` 轻微柔化背景，再用独立的 `filter` 仅对玻璃层应用 SVG 位移。文字和图标单独绘制。位移图最长边 512 像素，仅在尺寸或形状改变时重新生成。画布只接触计算得到的向量，不读取用户界面、VNC 帧或终端文字。
+[滚动与合成](../src/GlassOptic.tsx)依据顶栏、底栏的实际高度扩展滚动区。等量的内边距保留首尾控件的原位置，`scroll-padding` 给焦点定位留出空间。浮窗使用扣除导航后的区域。平板侧栏单独布局，应用底部有任务日志时正文在日志上方结束。
 
-有些 Android WebView 会把背景限制在栏位内部。为保留邻近面板的反光，滚动或页面布局改变后，应用在下一帧检查栏位左、中、右三处相邻的面板背景色。颜色改变时才更新边缘 10 像素内的渐变。此过程只查询面板的 CSS 样式，不截屏或读取文本。
+[概览封面](../src/overview-light.svg)属于手机端的负载卡片，会随图表一起离开屏幕。栏内的颜色来自 WebView 当帧的背景。深色负载卡片和日志经过栏位时，根据相交面积切换前景明暗。深浅内容同时经过时，短暂增强底色以保护文字对比度。应用不截取窗口，也不读取表单、终端或桌面像素。
 
-底栏按压时高光跟随触点，释放后选中块归位。弹窗仅让标题与操作区透光，浮窗只处理标题栏。开启「降低透明度」时不创建位移图。系统减少透明度或缺少背景滤镜支持时使用实色。普通模糊可用而 SVG 滤镜不可用时仍保留模糊背景。
+[透镜](../src/refraction.ts)把曲面截面离散成 256 个采样点，按折射角和厚度计算偏移量，再沿圆角边框的法线生成二维位移图。四边向内采样，中间平坦，控件文字和图标独立绘制。位移图最长边 512 像素，只在形状变化时生成。背景先由 `backdrop-filter` 柔化，再对玻璃层单独应用 SVG 位移。
 
-实现时参考了 [AndroidLiquidGlass 的底栏交互](https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components/LiquidBottomTabs.kt)、[css-liquid-glass 的背景折射说明](https://github.com/nordify/css-liquid-glass/blob/main/HOW-IT-WORKS.md)和 [Apple 对层级及可读性的说明](https://developer.apple.com/videos/play/wwdc2025/219/)。这里沿用应用内的 React 与 WebView，未引入额外运行库。
+[导航手势](../src/glass.ts)根据指尖位置调整边缘高光，拖动速度决定选中块沿滑动轴的伸展和垂直轴的收缩。松手后回到目标位置，滑出再松手可取消。系统减少动态效果时仍能拖动切换。开启「降低透明度」后卸载透镜并恢复实色。
 
-[材质验收](../.github/scripts/glass.mjs)在离线演示页分别替换底色、切换透明度、禁用位移、滚动列表和拖动导航。脚本从整屏截图中读取相同区域，比较 RGB 通道差值，结果写入 `layout/glass.json`。另用 2 倍和 3 倍像素密度重新渲染，记录在 `glass-2x`、`glass-3x` 子目录中。通道差值用于发现渲染退化，不能直接换算为材料透光率。参见[玻璃和实色的对照图](layout-audit.md)。
+设计参考 [Apple 的滚动边缘与可读性演示](https://developer.apple.com/videos/play/wwdc2025/219/)、[AndroidLiquidGlass 的底栏手势](https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components/LiquidBottomTabs.kt)和[曲面着色器](https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/backdrop/src/commonMain/kotlin/com/kyant/backdrop/internal/Shaders.kt)，以及 [Kube 的曲面折射实验](https://kube.io/blog/liquid-glass-css-svg/)。实现沿用 React 与 WebView，无新增运行时依赖。
 
-Android 使用签名 APK，先在概览截图中核实内存和根分区两条进度条，随后滑到列表下方。脚本从无障碍树确定滚动区的上边界，在系统栏下方比较同一段玻璃边缘的颜色。切换「降低透明度」后，再检查实色与恢复玻璃的实际画面。截图读取工具只安装到云端验收环境。
+[浏览器验收](../.github/scripts/glass.mjs)对照真实列表滚动、切换实色和人工斜纹三类画面。分别以 1、2、3 倍像素密度渲染整屏，取出同一区域比较 RGB 通道差值。差值用于发现退化，不能换算成透光率。设置 `GLASS_RECORD=1` 会把滚动与拖动的逐帧截图存到 `dist/glass-frames/`。工作流用 Pillow 将这些截图打包成演示动画。
+
+[Android 验收](../.github/scripts/smoke.sh)在签名 APK 中实际滑动，用「实例」标题的位置核对图表是否滚到顶栏后面。分别取顶栏中间的空白和底栏中心带，对比首屏、负载卡片和实例列表的画面。再开关「降低透明度」，核对两栏是否恢复，并检查概览的内存和根分区用量条。参见[材质对照图](layout-audit.md)。
 
 ## GitHub Actions 构建与发布
 

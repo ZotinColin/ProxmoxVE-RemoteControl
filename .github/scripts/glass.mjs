@@ -92,13 +92,25 @@ export async function checkGlass(page,output,capture){
   const solidA=await color(a),solidB=await color(b)
   await color('')
   await setSolid(false)
+  let moving,stationary
   if(capture){
     await page.emulateMedia({reducedMotion:'no-preference'})
     const box=await nav.boundingBox()
     await page.mouse.move(box.x+box.width*.125,box.y+box.height/2)
     await page.mouse.down()
-    await page.mouse.move(box.x+box.width*.57,box.y+box.height/2,{steps:7})
-    await page.waitForSelector('nav.tracking')
+    await page.mouse.move(box.x+box.width*.49,box.y+box.height/2,{steps:7})
+    await page.waitForSelector('nav.tracking .glass-thumb')
+    await page.waitForFunction(()=>document.querySelector('.app>nav')?.style.getPropertyValue('--thumb-refraction'))
+    await page.waitForTimeout(240)
+    moving=await sample(nav)
+    const thumb=await nav.evaluate(el=>{
+      const previous=el.style.getPropertyValue('--thumb-refraction')
+      el.style.setProperty('--thumb-refraction','brightness(1)')
+      return previous
+    })
+    stationary=await sample(nav)
+    await nav.evaluate((el,v)=>el.style.setProperty('--thumb-refraction',v),thumb)
+    await page.mouse.move(box.x+box.width*.61,box.y+box.height/2,{steps:3})
     await capture('sliding',['phone'])
     await page.mouse.move(box.x+box.width*.57,box.y-24)
     await page.mouse.up()
@@ -138,7 +150,7 @@ export async function checkGlass(page,output,capture){
       }
       return +(sum/n).toFixed(2)
     }
-    const [light,warm,solidA,solidB,lens,plain,top,bottom,chart,navTop,navBottom,flatTop,flatBottom]=await Promise.all(frames.map(decode))
+    const [light,warm,solidA,solidB,lens,plain,top,bottom,chart,navTop,navBottom,flatTop,flatBottom,moving,stationary]=await Promise.all(frames.map(decode))
     const centre=(y,h)=>y>h*.35&&y<h*.65
     const metrics={
       transmission:diff(light,warm,centre),opaque:diff(solidA,solidB,centre),
@@ -147,10 +159,12 @@ export async function checkGlass(page,output,capture){
       transition:diff(chart,bottom,centre),navFlow:diff(navTop,navBottom,centre),
       solidFlow:diff(flatTop,flatBottom,centre,Math.ceil(flatTop.width*.55))
     }
+    if(moving)metrics.thumb=diff(moving,stationary,()=>true)
     return {metrics,panels}
   },[light,warm,solidA,solidB,{...lens,name:'refracted'},{...plain,name:'diffuse'},
     {...top,name:'header-before'},{...bottom,name:'header-after'},{...chart,name:'header-chart'},
-    {...navTop,name:'nav-before'},{...navBottom,name:'nav-after'},flatTop,flatBottom])
+    {...navTop,name:'nav-before'},{...navBottom,name:'nav-after'},flatTop,flatBottom,
+    ...(moving?[{...moving,name:'thumb'},{...stationary,name:'thumb-plain'}]:[])])
   for(const [name,png] of Object.entries(panels)){
     await writeFile(output+'/'+name+'.png',Buffer.from(png,'base64'))
   }

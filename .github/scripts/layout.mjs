@@ -67,6 +67,11 @@ function inspect(){
     if(bottom)check(box.bottom-foot<=bounds(bottom).top+1,'unsafe bottom inset')
     if(nav&&w>=860)check(box.left>=bounds(nav).right,'rail overlaps content')
     check(parseFloat(style.scrollPaddingTop)>=head&&parseFloat(style.scrollPaddingBottom)>=foot,'focus behind glass')
+    if(root===document&&innerWidth<860&&foot){
+      const corner=bounds(nav)
+      const hit=document.elementFromPoint(corner.left+1,corner.top+1)
+      check(!main.contains(hit),'covered row can receive taps through the navigation corner')
+    }
     if(main.scrollTop<=1&&root===document){
       const action=first('button:not(:disabled),input,select',main)
       if(action)check(bounds(action).top>=bounds(bar).bottom-1,'first control under toolbar')
@@ -89,9 +94,9 @@ function inspect(){
   for(const el of all('.activity-dock .dock-open'))inside(el,bounds(el.closest('.activity-dock')))
   for(const el of all('main,.sheet,.sheet-body,.tabs,.app-bar,.server-switch small,.console-dock,.remote-bar,.guest-quick,.section-head,.actions,.key-grid',root))noOverflow(el)
   for(const group of all('.app-bar,.app>nav,.tabs,.section-head,.actions,.sheet>footer,.guest-quick,.guest-power,.key-grid,.console-dock,.remote-bar',root)){
-    separate(Array.from(group.children).filter(el=>active(el)&&!el.matches('.tab-sizes,.glass-optic')))
+    separate(Array.from(group.children).filter(el=>active(el)&&!el.matches('.tab-sizes,.glass-optic,.glass-thumb')))
   }
-  for(const pane of all('.glass-optic')){
+  for(const pane of all('.glass-optic,.glass-thumb')){
     inside(pane,bounds(pane.parentElement))
     check(getComputedStyle(pane).pointerEvents==='none','material intercepts taps')
   }

@@ -243,6 +243,14 @@ missing_gauges = []
 def check_gauges(stage):
     nodes = list(ET.parse(out / 'last.xml').iter('node'))
     with Image.open(out / (stage + '.png')) as image:
+        # The copper cover must not reappear behind the chart. The gaps
+        # between gauge labels and values should not contain another title.
+        graph = next(rect(n) for n in nodes if '峰值' in label(n) and rect(n))
+        plot = image.crop(graph).convert('RGB')
+        copper = sum(count for count, (r, g, b) in plot.getcolors(plot.width*plot.height)
+                     if r > 140 and g < 117 and b < 58)
+        if copper > plot.width*plot.height*.035:
+            raise RuntimeError(f'Repeated cover in the CPU graph on {stage}')
         for name in ['内存', '根分区']:
             position = next(rect(n) for n in nodes if label(n).strip() == name and rect(n))
             x, y = position[0], position[3]
@@ -251,6 +259,9 @@ def check_gauges(stage):
                        if r > 215 and 85 < g < 185 and b < 135)
             if fill < 100:
                 missing_gauges.append((stage, name, position))
+            gap = image.crop((x + 92, position[1], x + 180, y)).convert('RGB')
+            if sum(count for count, rgb in gap.getcolors(gap.width*gap.height) if min(rgb) > 200) > 60:
+                raise RuntimeError(f'Repeated title next to {name} on {stage}')
 
 check_gauges('02-overview')
 
@@ -279,7 +290,10 @@ for attempt in range(3):
         start = origin
     adb('shell', 'input', 'swipe', str(centre), str(start), str(centre), str(goal), str(1000 + attempt * 300))
     time.sleep(1)
-    start = heading_y(hierarchy().iter('node'))
+    at_card = list(hierarchy().iter('node'))
+    if named_box(at_card, '搜索') != (sx, sy, ex, ey):
+        raise RuntimeError('The fixed toolbar accessibility coordinates moved during a swipe')
+    start = heading_y(at_card)
     print(f'WebView card moved {origin - start}px, expected {low}..{high}', flush=True)
     if low <= origin - start <= high:
         break

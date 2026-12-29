@@ -25,6 +25,11 @@ test('the bevel curls at the perimeter and relaxes continuously towards the cent
   const [x,y]=sample(map,9,9)
   assert.ok(x>6&&y>6)
 })
+test('the sliding lens bends only the perimeter, keeping the label and icon clear',()=>{
+  const thumb=lensMap(86,56,28,9)
+  assert.ok(sample(thumb,43,0)[1]>6)
+  for(const y of [9,13,27,42,46])assert.ok(sample(thumb,43,y).every(n=>Math.abs(n)<.15))
+})
 test('vertical and horizontal glass use the same profile without overscan',()=>{
   const rail=lensMap(60,320,30),bar=lensMap(320,60,30)
   assert.equal(rail.rows,320)

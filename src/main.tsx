@@ -298,7 +298,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
       </aside>}
       {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">
         {destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{t(name)}</button>)}
-        {!solid&&<GlassOptic bar="nav"/>}
+        {!solid&&<><GlassOptic bar="nav"/><GlassOptic bar="thumb"/></>}
       </nav>}
     </div>
     {remote&&<Floating floating={floating} setFloat={setFloat} close={requestClose} sessions={sessions}
