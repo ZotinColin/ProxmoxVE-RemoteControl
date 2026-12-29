@@ -88,10 +88,10 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
   const groups=Object.entries(sections).filter(allowed).filter(matches),advanced=Object.entries(categories).filter(allowed).filter(matches)
   const node=matches(['node',['节点与系统',HardDrive]])
   return <div className="stack">
-    <Group><Row title={profile.name} sub={profile.user+' · '+(demo?'演示集群':profile.url)} icon={Server} onClick={settings} end={version.data?.version&&'PVE '+version.data.version}/></Group>
-    <input aria-label="搜索管理功能" type="search" placeholder="搜索管理功能" value={term} onChange={e=>search(e.target.value)}/>
+    <Group><Row title={profile.name} sub={profile.user+' · '+(demo?t('演示集群'):profile.url)} icon={Server} onClick={settings} end={version.data?.version&&'PVE '+version.data.version}/></Group>
+    <input aria-label="搜索管理功能" type="search" placeholder={t('搜索管理功能')} value={term} onChange={e=>search(e.target.value)}/>
     {(node||!!groups.length)&&<Section title="集群"><Group>
-      {node&&<Row title="节点与系统" icon={HardDrive} onClick={()=>browse('node')}/>}
+      {node&&<Row title={t('节点与系统')} icon={HardDrive} onClick={()=>browse('node')}/>}
       {groups.map(([initial,[text,icon]])=><Row key={initial} icon={icon} title={t(text)} onClick={()=>open({kind:'datacenter',initial})}/>)}
     </Group></Section>}
     {!!advanced.length&&<Section title="高级管理"><Group>
@@ -100,7 +100,7 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
     {!node&&!groups.length&&!advanced.length&&<div className="state">未找到管理功能</div>}
     <Group>
       {!demo&&<Row icon={ExternalLink} title="在浏览器打开 PVE" onClick={()=>native('openWeb').catch(e=>toast(e.message))}/>}
-      <Row title="连接与外观" icon={Settings2} onClick={settings}/>
+      <Row title={t('连接与外观')} icon={Settings2} onClick={settings}/>
     </Group>
     <small className="version">PVE Remote · {import.meta.env.VITE_APP_VERSION || '0.1.1'}</small>
   </div>
@@ -243,7 +243,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
           {target&&<Button variant="plain" aria-label={pinned?'取消置顶':'置顶'} icon={pinned?PinOff:Pin} onClick={()=>{pin(pinned?pins.filter(k=>k!==target.id):[...pins,target.id]);toast(pinned?'已取消置顶':'已置顶到概览')}}/>}</>:<>
           {tab==='home'?<button className="server-switch" onClick={()=>sheet('settings')}><Logo/><span>
             <strong>{profile.name} <ChevronDown size={16}/></strong>
-            <small><i className={'dot'+(resources.error?' bad':'')}/>{demo?t('演示集群'):resources.error?'更新失败':updated?'已连接':'连接中'}{updated?' · '+clock(updated,true):''}</small>
+            <small><i className={'dot'+(resources.error?' bad':'')}/>{demo?t('演示集群'):t(resources.error?'更新失败':updated?'已连接':'连接中')}{updated?' · '+clock(updated,true):''}</small>
           </span></button>:<h1>{t(rootTitle)}</h1>}
           {tab==='home'&&<Button variant="plain" icon={Search} aria-label="搜索" onClick={()=>browse('all',true)}/>}
           {tab!=='tasks'&&<Button variant="plain" className={loading?'spin':''} icon={RefreshCw} aria-label="刷新" onClick={()=>{resources.reload();redraw(t=>t+1)}}/>}
@@ -272,14 +272,14 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     </Sheet>}
     {modal==='activity'&&<Sheet title="任务与日志" onClose={()=>sheet('')}><Activity/></Sheet>}
     {modal==='create'&&<Sheet title="创建" onClose={()=>sheet('')}><Group>
-      <Row icon={Monitor} title="虚拟机" sub="QEMU / KVM" onClick={()=>open({kind:'create',type:'qemu'})}/>
-      <Row icon={Box} title="容器" sub="LXC" onClick={()=>open({kind:'create',type:'lxc'})}/>
+      <Row icon={Monitor} title={t('虚拟机')} sub="QEMU / KVM" onClick={()=>open({kind:'create',type:'qemu'})}/>
+      <Row icon={Box} title={t('容器')} sub="LXC" onClick={()=>open({kind:'create',type:'lxc'})}/>
     </Group></Sheet>}
-    {modal==='settings'&&<Sheet title="连接与外观" onClose={()=>sheet('')}><div className="stack">
-      <div><strong>{profile.name}</strong><p className="muted">{profile.user} · {demo?'演示集群':profile.url}</p></div>
+    {modal==='settings'&&<Sheet title={t('连接与外观')} onClose={()=>sheet('')}><div className="stack">
+      <div><strong>{profile.name}</strong><p className="muted">{profile.user} · {demo?t('演示集群'):profile.url}</p></div>
       <Field label="主题"><Tabs value={theme} onChange={onTheme} items={[{value:'auto',label:'跟随系统'},{value:'light',label:'浅色'},{value:'dark',label:'深色'}]}/></Field>
       <label className="actions"><input type="checkbox" checked={solid} onChange={e=>reduce(e.target.checked)}/>{t('降低透明度')}</label>
-      <Field label="资源自动刷新"><select value={interval} onChange={e=>auto(+e.target.value)}>{[0,5,15,30,60].map(n=><option key={n} value={n}>{n?n+' 秒':'手动'}</option>)}</select></Field>
+      <Field label="资源自动刷新"><select value={interval} onChange={e=>auto(+e.target.value)}>{[0,5,15,30,60].map(n=><option key={n} value={n}>{n?n+(language==='en'?' s':' 秒'):t('手动')}</option>)}</select></Field>
       <Preferences language={language} setLanguage={setLanguage} refresh={()=>{redraw(v=>v+1);hideDock(false)}} close={()=>sheet('')}/>
       <Button icon={LogOut} onClick={logout}>{t(demo?'退出演示':'断开并切换服务器')}</Button>
     </div></Sheet>}

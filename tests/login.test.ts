@@ -26,3 +26,9 @@ test('challenge parsing retains recovery IDs and excludes unavailable factors',(
   assert.deepEqual(availableFactors(readChallenge(ticket)),['totp','webauthn','yubico','recovery'])
   assert.deepEqual(availableFactors({totp:false,recovery:[],u2f:{}}),[])
 })
+
+test('legacy U2F is selectable only for a challenge with registered keys',()=>{
+  const challenge={appId:'https://pve.example:8006',challenge:'YWJj'}
+  assert.deepEqual(availableFactors({u2f:{challenge,keys:[{keyHandle:'YWJj'}]}}),['u2f'])
+  assert.deepEqual(availableFactors({u2f:{challenge,keys:[]}}),[])
+})

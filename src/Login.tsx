@@ -36,7 +36,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
   const [notice,notify]=useState<{profile:Profile,text:string}>()
   const options=readChallenge(challenge)
   const factors=availableFactors(options)
-  const names:Record<Factor,string>={totp:t('动态验证码','TOTP'),recovery:t('恢复码','Recovery key'),yubico:'Yubico OTP',webauthn:'WebAuthn'}
+  const names:Record<Factor,string>={totp:t('动态验证码','TOTP'),recovery:t('恢复码','Recovery key'),yubico:'Yubico OTP',webauthn:'WebAuthn',u2f:t('U2F 安全密钥','U2F security key')}
   const chooser=profiles.length>0&&!form
   const saved=profiles.find(p=>p.id===profile.id)
   const reuse=saved?.remember&&saved.url===profile.url&&saved.user===profile.user&&saved.token===profile.token
@@ -96,6 +96,7 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
       }else{
         let response=otp.trim()
         if(challenge&&factor==='webauthn')response=JSON.stringify(await native('passkey',{profile:p,publicKey:options.webauthn?.publicKey}))
+        if(challenge&&factor==='u2f')response=JSON.stringify(await native('securityKey',{profile:p,request:options.u2f}))
         Object.assign(args,{secret,otp:response,challenge,factor})
       }
       const result=await native<Profile>('login',args)
@@ -185,9 +186,9 @@ export function Login({connected}:{connected:(p:Profile,demo:boolean)=>void}){
         {options.recovery&&options.recovery.length<=3&&<small className="danger-text">{t('剩余恢复码','Recovery codes left')} · {options.recovery.length}</small>}
         {factor==='recovery'&&<small>{t('可用编号','Available IDs')} · {options.recovery?.join(', ')}</small>}
         {factor==='webauthn'?<small>{t('域名需关联此应用，且服务器须接受 Android 凭据。','This domain must be linked to the app and accept Android credentials.')}</small>:
-          !!factors.length&&<Field label={names[factor]}><input disabled={busy} required autoFocus autoComplete="one-time-code"
+          factor!=='u2f'&&!!factors.length&&<Field label={names[factor]}><input disabled={busy} required autoFocus autoComplete="one-time-code"
             inputMode={factor==='totp'?'numeric':'text'} autoCapitalize="none" spellCheck={false} value={otp} onChange={e=>setOtp(e.target.value)}/></Field>}
-        {!!options.u2f&&<small>{t('旧版 U2F 需在兼容浏览器中完成。','Legacy U2F requires a compatible browser.')}</small>}
+        {factor==='u2f'&&<small>{t('请准备已登记的安全密钥。需 Google Play 服务及服务器认可的应用来源。','Requires a registered security key, Google Play services and a trusted app origin.')}</small>}
         {!factors.length&&<p className="danger-text">{t('当前没有可用的验证方式。','No supported factor available.')}</p>}
         <Button variant="plain" disabled={busy} onClick={resetChallenge}>{t('返回登录','Back to sign in')}</Button>
       </>}

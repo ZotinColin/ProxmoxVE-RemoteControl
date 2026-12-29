@@ -187,9 +187,26 @@ class PveSessionTest {
     }
 
     @Test
+    fun legacySecurityKeyRequiresSameAppIdAndChallenge() {
+        val origin = profile.url
+        val challenge = JSONObject().put("appId", origin.toString()).put("challenge", "YWJj")
+        val key = JSONObject().put("version", "U2F_V2").put("keyHandle", "YWJj")
+        val request = JSONObject().put("challenge", challenge).put("keys", JSONArray().put(key))
+        assertEquals(1, verifyLegacyRequest(origin, request).length())
+        key.put("appId", "https://other.example")
+        assertThrows(IllegalArgumentException::class.java) { verifyLegacyRequest(origin, request) }
+        key.remove("appId")
+        key.put("challenge", "ZGVm")
+        assertThrows(IllegalArgumentException::class.java) { verifyLegacyRequest(origin, request) }
+        key.remove("challenge")
+        challenge.put("appId", "https://other.example")
+        assertThrows(IllegalArgumentException::class.java) { verifyLegacyRequest(origin, request) }
+    }
+
+    @Test
     fun secondFactorUsesTheChosenMethodAndNeverResendsPassword() {
         PveSession(profile).use { session ->
-            for (factor in listOf("recovery", "yubico", "webauthn")) {
+            for (factor in listOf("recovery", "yubico", "webauthn", "u2f")) {
                 server.enqueue(MockResponse().setResponseCode(401).setBody("""{"message":"bad code"}"""))
                 val error = assertThrows(PveError::class.java) {
                     session.login("secret", "response", "PVE:!tfa!test", factor)

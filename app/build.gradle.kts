@@ -24,6 +24,7 @@ android {
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.credentials:credentials:1.5.0")
+    implementation("com.google.android.gms:play-services-fido:21.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.webkit:webkit:1.13.0")

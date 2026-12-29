@@ -65,12 +65,12 @@ export function Preferences({close,refresh,language,setLanguage}:{close:()=>void
     {panel==='tfa'&&<Sheet title={t('双因素认证')} onClose={()=>show('')}><TwoFactor initial={me}/></Sheet>}
     {panel==='layout'&&<Sheet title={t('布局与偏好')} onClose={()=>{refresh();show('')}} footer={<><Button onClick={reset}>{t('重置布局')}</Button><Button variant="primary" onClick={()=>{refresh();show('')}}>{t('完成')}</Button></>}>
       <div className="stack">
-        <Field label="概览列数" hint="窄屏自动收为单列"><select value={cols} onChange={e=>layout(e.target.value)}>{['auto','1','2','3'].map(v=><option key={v} value={v}>{v==='auto'?'自动':v}</option>)}</select></Field>
+        <Field label="概览列数" hint="窄屏自动收为单列"><select value={cols} onChange={e=>layout(e.target.value)}>{['auto','1','2','3'].map(v=><option key={v} value={v}>{v==='auto'?t('自动'):v}</option>)}</select></Field>
         <Section title="计入概览的存储" action={<Button variant="plain" onClick={()=>choose([])}>全部</Button>}>
           <div className="actions infra-actions">{stores.map(k=><Button key={k} variant={!scope.length||scope.includes(k)?'primary':'soft'} onClick={()=>choose((scope.length?scope:stores).includes(k)?(scope.length?scope:stores).filter(t=>t!==k):[...scope,k])}>{k}</Button>)}</div>
         </Section>
-        <Field label="实例备注"><select value={note} onChange={e=>fold(e.target.value)}><option value="auto">空时收起</option><option value="open">始终展开</option><option value="closed">默认收起</option></select></Field>
-        <label className="actions"><input type="checkbox" checked={dbl} onChange={e=>enable(e.target.checked)}/>双击备注开始编辑</label>
+        <Field label="实例备注"><select value={note} onChange={e=>fold(e.target.value)}><option value="auto">{t('空时收起')}</option><option value="open">{t('始终展开')}</option><option value="closed">{t('默认收起')}</option></select></Field>
+        <label className="actions"><input type="checkbox" checked={dbl} onChange={e=>enable(e.target.checked)}/>{t('双击备注开始编辑')}</label>
         <Field label={'资源表首列 · '+column+' px'}><input type="range" value={column} min={120} max={300} step={10} onChange={e=>change('--object-width',+e.target.value,setColumn)}/></Field>
         <Field label={'平板侧栏 · '+width+' px'}><input type="range" min={76} max={140} value={width} onChange={e=>change('--rail',+e.target.value,resize)}/></Field>
         <Field label={'底部任务与日志 · '+(log?log+' px':'收起')}><input type="range" min={0} step={100} max={500} value={log} onChange={e=>{setLog(+e.target.value);refresh()}}/></Field>

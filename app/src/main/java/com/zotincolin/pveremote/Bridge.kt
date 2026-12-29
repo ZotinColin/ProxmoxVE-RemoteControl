@@ -23,6 +23,7 @@ internal class Bridge(
     private val setTheme: (Boolean) -> Unit,
     private val pickFile: ((Uri?) -> Unit) -> Unit,
     private val createFile: (String, String, (Uri?) -> Unit) -> Unit,
+    private val securityKey: (okhttp3.HttpUrl, JSONObject, (JSONObject?) -> Unit) -> Unit,
     private val passkey: (String, Boolean, (String?) -> Unit) -> Unit
 ) : Closeable {
     private val vault = Vault(context)
@@ -177,6 +178,14 @@ internal class Bridge(
             when (op) {
                 "cancelOpenId" -> respond(id) { openId?.close(); true }
                 "saveText", "readText", "download" -> document(id, op, message)
+                "securityKey" -> {
+                    val origin = Profile.parse(message.getJSONObject("profile")).url
+                    securityKey(origin, message.getJSONObject("request")) { result ->
+                        respond(id) {
+                            result ?: throw PveError("U2F 验证未完成，请检查安全密钥、服务端来源和 Google Play 服务")
+                        }
+                    }
+                }
                 "passkey", "registerPasskey" -> {
                     val register = op == "registerPasskey"
                     val active = if (register) session() else null

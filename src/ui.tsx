@@ -60,7 +60,7 @@ export function Field({label,hint,children}:{label:string,hint?:string,children:
 }
 export function State({loading,error,empty,retry}:{loading?:boolean,error?:string,empty?:boolean,retry?:()=>void}) {
   if(!loading&&!error&&!empty)return null
-  return <div className="state" role={error?'alert':'status'}>{loading?<><LoaderCircle className="spin" size={18}/>加载中</>:error?<><span className="danger-text">{error}</span>{retry&&<Button icon={RefreshCw} onClick={retry}>重试</Button>}</>:'暂无记录'}</div>
+  return <div className="state" role={error?'alert':'status'}>{loading?<><LoaderCircle className="spin" size={18}/>{t('加载中')}</>:error?<><span className="danger-text">{error}</span>{retry&&<Button icon={RefreshCw} onClick={retry}>重试</Button>}</>:t('暂无记录')}</div>
 }
 export function Status({value}:{value?:string}) {
   const map:Record<string,string>={online:'在线',running:'运行中',offline:'离线',active:'可用',available:'可用',stopped:'已停止',paused:'已暂停',suspended:'已挂起',unknown:'未知',disabled:'已禁用',enabled:'已启用',OK:'成功',ERROR:'失败',pending:'等待中',mounted:'已挂载',inactive:'未激活',warning:'警告'}

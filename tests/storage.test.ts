@@ -42,4 +42,8 @@ test('links restore an authorized resource tab without embedding profile or term
   assert.equal(pageFor(route,[],[],[]).page,undefined)
   assert.equal(locationFor('home',{kind:'console',resource:r,cmd:'upgrade'}),'#tab=home')
   assert.equal(score(r,'guest-unique'),10000)
+  const history={kind:'tasks',node:'alpha',vmid:300} as const
+  const url=locationFor('home',history)
+  assert.deepEqual(pageFor(url,[r],[],[]).page,history)
+  assert.equal(pageFor(url,[],[],[]).page,undefined)
 })

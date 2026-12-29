@@ -106,3 +106,15 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
   html[data-columns="3"] .app:has(.overview):not(:has(.details)) {max-width:1500px}
   html[data-columns="3"] .overview {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+@media(prefers-reduced-motion:no-preference) {
+  .app nav.tracking::before,.tabs.tracking::before {
+    transition:transform .12s ease-out,width .12s ease-out;
+    transform:translate3d(var(--lens-x),var(--lens-y),0) scale(1.08,1.06);
+    background:radial-gradient(80px 54px at calc(var(--glint-x) - var(--lens-x)) calc(var(--glint-y) - var(--lens-y)),var(--edge),transparent),linear-gradient(140deg,var(--gleam),transparent 58%,var(--lens-shade)),var(--lens);
+    box-shadow:var(--edge-light),0 4px 14px var(--under),inset 0 -2px 3px var(--rim);
+  }
+}
+.app nav,.tabs {touch-action:pan-y pinch-zoom}
+@media(min-width:860px) {
+  .app nav {touch-action:pan-x pinch-zoom}
+}

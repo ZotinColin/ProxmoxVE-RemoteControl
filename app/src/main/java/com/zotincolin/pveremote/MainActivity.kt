@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private lateinit var bridge: Bridge
+    private val legacyKey = LegacySecurityKey(this)
     private var printView: WebView? = null
     private var upload: ((Uri?) -> Unit)? = null
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -174,6 +175,7 @@ class MainActivity : ComponentActivity() {
                 })
                 upload = callback
             },
+            securityKey = legacyKey::start,
             passkey = ::usePasskey
         )
         WebViewCompat.addWebMessageListener(web, "Native", setOf(ORIGIN)) { _, message, _, main, _ ->
@@ -198,6 +200,13 @@ class MainActivity : ComponentActivity() {
     private fun evaluate(source: String) {
         runOnUiThread {
             if (!isDestroyed && !isFinishing) web.evaluateJavascript(source, null)
+        }
+    }
+
+    @Deprecated("The legacy Google U2F provider uses an Activity request code")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!legacyKey.receive(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
         }
     }
 

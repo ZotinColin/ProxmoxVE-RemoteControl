@@ -152,5 +152,14 @@ verify('08-restored', ['计算与内存', '启动顺序'], '返回')
 verify('09-home', ['HomeLab', 'pve-01'], '管理')
 verify('10-management', ['数据中心', '存储配置'], '存储配置')
 verify('11-storage', ['SAN与共享LVM', '集群存储'], 'SAN与共享LVM')
-verify('12-san', ['存储区域网络', 'home-shared', '创建共享LVM'])
+verify('12-san', ['存储区域网络', 'home-shared', '创建共享LVM'], '关闭')
+verify('13-close-san', ['SAN与共享LVM', '集群存储'], '返回')
+verify('14-back-to-tabs', ['数据中心', '存储配置', '概览'])
+# Drag the selected segment from Manage to Tasks. A single tap would miss the gesture path.
+visible = [n for n in hierarchy().iter('node') if n.get('package') == package and bounds(n)]
+def nav_point(name):
+    return max((bounds(n) for n in visible if name in label(n)), key=lambda p: p[1])
+start, end = nav_point('管理'), nav_point('任务')
+adb('shell', 'input', 'swipe', *map(str, (*start, *end)), '500')
+verify('15-drag', ['任务记录', '集群日志', '集群最近任务'])
 PY

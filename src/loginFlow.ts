@@ -3,8 +3,8 @@ import type {Profile} from './model.ts'
 export type Realm={realm:string,type:string,comment?:string,default?:boolean|number}
 export type Discovery={realms:Realm[],consent:string}
 export type Saved=Profile&{resumable?:boolean}
-export type Factor='totp'|'yubico'|'recovery'|'webauthn'
-export type Challenge={totp?:boolean,yubico?:boolean,recovery?:number[],webauthn?:{publicKey:object},u2f?:unknown}
+export type Factor='totp'|'yubico'|'recovery'|'webauthn'|'u2f'
+export type Challenge={totp?:boolean,yubico?:boolean,recovery?:number[],webauthn?:{publicKey:object},u2f?:{challenge?:{challenge?:string,appId?:string},keys?:{keyHandle?:string}[]}}
 
 export function normalizeServer(p:Profile):Profile{
   const raw=p.url.trim()
@@ -33,6 +33,8 @@ export function readChallenge(ticket:string):Challenge{
   return {totp:true}
 }
 export function availableFactors(challenge:Challenge):Factor[]{
-  const supported:Factor[]=['totp','webauthn','yubico','recovery']
-  return supported.filter(k=>k==='recovery'?!!challenge.recovery?.length:!!challenge[k])
+  const supported:Factor[]=['totp','webauthn','yubico','recovery','u2f']
+  const key=challenge.u2f
+  const legacy=!!(key?.challenge?.challenge&&key.challenge.appId&&key.keys?.length&&key.keys.every(k=>k.keyHandle))
+  return supported.filter(k=>k==='u2f'?legacy:k==='recovery'?!!challenge.recovery?.length:!!challenge[k])
 }

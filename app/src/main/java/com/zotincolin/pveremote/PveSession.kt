@@ -96,7 +96,7 @@ internal class PveSession(profile: Profile) : Closeable {
             } else {
                 val params = JSONObject().put("username", profile.user)
                 if (challenge.isNotBlank()) {
-                    require(factor in setOf("totp", "recovery", "yubico", "webauthn")) { "不支持的验证方式" }
+                    require(factor in setOf("totp", "recovery", "yubico", "webauthn", "u2f")) { "不支持的验证方式" }
                     if (otp.isBlank()) throw PveError("请完成二次验证", challenge = challenge)
                     params.put("tfa-challenge", challenge).put("password", "$factor:$otp")
                 } else {

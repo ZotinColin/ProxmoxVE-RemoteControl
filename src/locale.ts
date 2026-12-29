@@ -17,6 +17,26 @@ const english:Record<string,string>={
   内存:'Memory',容量:'Capacity',终端:'Shell',密码:'Password',用户名:'Username',端口:'Port',地址:'Address',名称:'Name',
   开始时间:'Started',结束时间:'Finished',时间:'Time',状态:'Status',监控:'Metrics',内容:'Content',权限:'Permissions',
   搜索:'Search',全部类型:'All types',切换节点:'Switch node',历史任务:'History',正常关机:'Shutdown',恢复:'Restore',
+  搜索管理功能:'Search settings',节点与系统:'Nodes and system',高级管理:'Advanced',集群:'Cluster',连接中:'Connecting',
+  已连接:'Connected',更新失败:'Update failed',手动:'Manual',加载中:'Loading',重试:'Retry',暂无记录:'No records',按节点:'By node',
+  按类型:'By type',按资源池:'By pool',按标签:'By tag',列表:'List',横向比较:'Compare',筛选:'Filters',清除筛选:'Clear filters',
+  '名称、ID、节点或标签':'Name, ID, node or tag',加载更多:'Load more',未找到匹配的资源:'No resources found',全部选项列表:'Options',
+  任务节点:'Task node',集群最近任务:'Recent cluster tasks',搜索任务:'Search tasks',筛选任务:'Filter tasks',筛选节点任务:'Filter node tasks',
+  查看结果:'Show results',开始日期:'Start date',结束日期:'End date',任务结果:'Result',操作用户:'User',操作:'Action',错误:'Error',
+  进行中:'In progress',异常:'Issues',任务详情:'Task details',任务日志:'Task log',完整日志:'Download log',停止任务:'Stop task',
+  启动虚拟机:'Start VM',启动容器:'Start CT',关闭虚拟机:'Shut down VM',关闭容器:'Shut down CT',创建虚拟机快照:'VM snapshot',
+  创建容器快照:'CT snapshot',迁移虚拟机:'Migrate VM',迁移容器:'Migrate CT',虚拟机与容器:'VMs and containers',
+  当前密码:'Current password',新密码:'New password',重复新密码:'Confirm password',安全:'Security',备注设置:'Notes',
+  概览列数:'Dashboard columns',计入概览的存储:'Included storage',实例备注:'Guest notes',自动:'Automatic',空时收起:'Collapse when empty',
+  始终展开:'Expand',默认收起:'Collapse',双击备注开始编辑:'Double-tap notes to edit',收起:'Collapse',展开:'Expand',
+  'CPU 使用率':'CPU usage',根分区:'Root volume',过去一小时:'Last hour',模板:'Template',创建时间:'Created',版本:'Version',更新索引:'Refresh index',
+  打印:'Print',复制:'Copy',网络唤醒:'Wake on LAN',系统升级:'Upgrade',软件源:'Repositories',存储区域网络:'Storage area network',
+  搜索管理:'Search settings',创建共享卷:'Shared LVM',节点信息:'Node details',服务管理:'Services',存储内容:'Contents',
   备份与恢复:'Backup and restore',连接设置:'Connection',创建容器:'Create CT',创建虚拟机:'Create VM',恢复备份:'Restore',
 }
-export const t=(label:string)=>localStorage.getItem('login-language')==='"en"'?english[label]||label:label
+export const t=(label:string)=>{
+  if(typeof label!=='string'||localStorage.getItem('login-language')!=='"en"')return label
+  const suffix=label.endsWith(' *')?' *':''
+  const key=suffix?label.slice(0,-2):label
+  return Object.hasOwn(english,key)?english[key]+suffix:label
+}

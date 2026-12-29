@@ -1,6 +1,6 @@
 # 控制台与全局交互差异
 
-基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.4][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
+基准为 [pve-manager 9.3.1][manager] 的 Ext JS 桌面前台、[proxmox-widget-toolkit 5.2.24][toolkit]、[pve-xtermjs 6.0.0-4][xversion] 和 [novnc-pve 1.7.0-3][vversion]。对照 [PVE Remote 0.1.5][build] 的页面、事件处理器与原生连接代码。判定反映源码提供的操作，未在真实 PVE 节点上验证。权限、认证域、客户机配置和服务器安装的组件版本都可能改变可见入口。App 的演示模式和“在浏览器打开 PVE”均不算功能覆盖。
 
 **noVNC 的核验范围。** [pveproxy][proxy] 选择 Proxmox 打包后的模板。本次核对了[官方 trixie 软件包][deb]中的 `index.html.tpl` 和 `app.js`，并逐项比对[补丁顺序][patches]。该包 SHA-256 为 `ec0a9dc0a2d693cfd5daf613e97ab7abf6fbaa12a79a7baf0ef9ffd99eaa041c`。App 仅引入 [noVNC 的 RFB 客户端][console]，有无具体控件以实际页面为准。
 
@@ -24,7 +24,7 @@
 | C10 | [使用 WebAuthn 验证器][tfa] | 部分覆盖 | [登录页][alogin]通过 [Android 凭据管理器][activity]申请公钥凭据。需要[域名关联及 Android 来源支持][authenv]，普通自托管 PVE 的浏览器凭据未必可用。 |
 | C11 | [查看可用恢复码编号、余量警告并用恢复码登录][tfa] | 已覆盖 | [二次验证][alogin]展示可用编号，余量不超过 3 时提示。用完后不允许选择恢复码。 |
 | C12 | [使用 Yubico OTP 登录][tfa] | 已覆盖 | [连接页][alogin]可选择服务器提供的 Yubico OTP，[原生层][session]提交 yubico 响应。 |
-| C13 | [旧环境的 U2F 验证][tfa] | 未覆盖 | [连接页][alogin]识别 U2F 挑战并提示兼容性，未接入旧版 U2F 签名接口。 |
+| C13 | [旧环境的 U2F 验证][tfa] | 部分覆盖 | 可调用 [Google Play 服务的旧 U2F 接口](../../app/src/main/java/com/zotincolin/pveremote/LegacySecurityKey.kt)请求已登记的安全密钥，并提交 [PVE 二次验证](../../app/src/main/java/com/zotincolin/pveremote/PveSession.kt)。仅限同源 AppID，受设备服务、可信应用来源和旧接口可用性限制，未实测硬件。 |
 | C14 | [以有效票据恢复当前 Web 会话][workspace] | 已覆盖 | 选择保存密码和会话后，[本地加密记录][vault]保留有效期内的票据。[恢复入口][alogin]由[原生层][bridge]向原服务器续签后进入，主动退出清除会话。 |
 | C15 | [每 15 分钟使用旧票据续签][workspace] | 已覆盖 | [认证队列][bridge]每 15 分钟用[现有票据][session]申请新票据并同步替换 CSRF 凭据。令牌连接不续签。 |
 | C16 | [反复收到 401 后自动回到登录窗口][workspace] | 已覆盖 | [原生请求][bridge]连续收到六次 401 或续签被拒绝后发出会话失效事件，[应用][main]断开并回到登录页。 |
@@ -73,7 +73,7 @@
 | C49 | [从资源树或表格打开对象快捷命令][tree] | 已覆盖 | 行尾菜单和长按均可打开对象操作。 [实现](../../src/Overview.tsx) |
 | C50 | [双击非模板客户机直接开默认控制台][viewer] | 已覆盖 | 非模板客户机支持双击打开默认控制台。 [实现](../../src/Overview.tsx) |
 | C51 | [调整导航与日志区域大小、收起日志][workspace] | 已覆盖 | 平板可调整侧栏宽度，底部任务与日志可调高度及收起。 [实现](../../src/Preferences.tsx) |
-| C52 | [页面后退、前进及通过 URL 恢复对象和标签页][history] | 部分覆盖 | 详情页提供后退和前进，URL 片段可恢复节点、实例、存储和主标签。尚未覆盖全部子页，也未注册系统级外部深链。 [实现](../../src/routes.ts) |
+| C52 | [页面后退、前进及通过 URL 恢复对象和标签页][history] | 部分覆盖 | 详情页提供后退和前进，URL 片段可恢复节点、实例、存储、主标签以及按实例过滤的历史任务。尚未覆盖全部子页，也未注册系统级外部深链。 [实现](../../src/routes.ts) |
 | C53 | [切换视图后记住上次资源树模式][views] | 已覆盖 | 记住资源分组模式、表格模式及筛选偏好。 [实现](../../src/Overview.tsx) |
 | C54 | [用名称、VMID、类型、节点、池名或标签搜索实例][search] | 已覆盖 | [资源搜索][overview]对这些字段做不区分大小写的子串匹配。 |
 | C55 | [全局检索节点、存储和资源池对象并跳转][search] | 已覆盖 | 可搜索节点、存储和资源池并访问对应详情。 [实现](../../src/Overview.tsx) |

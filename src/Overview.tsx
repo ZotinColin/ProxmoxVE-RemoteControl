@@ -18,10 +18,10 @@ function Summary({node,choose}:{node:Resource,choose:()=>void}){
       <button className="choose" onClick={choose}><Server size={20}/>{node.node}<ChevronDown size={17}/></button>
       <button className="node-link" onClick={()=>open({kind:'node',resource:node})}><Status value={node.status}/><ChevronRight size={16}/></button>
     </div>
-    <div className="load-copy"><div><small>CPU 使用率</small><strong>{percent(node.cpu)}</strong></div>
-      <div><small>过去 1 小时</small><small>{isOn(node)&&node.uptime?'运行 '+duration(node.uptime):''}</small></div></div>
+    <div className="load-copy"><div><small>{t('CPU 使用率')}</small><strong>{percent(node.cpu)}</strong></div>
+      <div><small>{t('过去一小时')}</small><small>{isOn(node)&&node.uptime?'运行 '+duration(node.uptime):''}</small></div></div>
     {history.data&&!history.error?<Trend data={history.data}/>:<div className="chart-error">{isOn(node)?<State {...history} retry={history.reload}/>:<small>节点离线</small>}</div>}
-    <div className="gauge-pair"><Gauge name="内存" current={node.mem} max={node.maxmem}/><Gauge name="根分区" current={node.disk} max={node.maxdisk}/></div>
+    <div className="gauge-pair"><Gauge name={t('内存')} current={node.mem} max={node.maxmem}/><Gauge name={t('根分区')} current={node.disk} max={node.maxdisk}/></div>
   </section>
 }
 function Gauge({name,current,max}:{name:string,current:number,max:number}){
@@ -35,7 +35,7 @@ function ResourceList({items,pins}:{items:Resource[],pins:string[]}){
     return <button type="button" key={r.id} className="row resource" onClick={()=>open({kind:resourceKind(r),resource:r})}>
       <span className="tile"><Icon size={21}/></span><span className="row-copy"><span>{label(r)}{pins.includes(r.id)&&<Pin size={13}/>}</span>
         <small>{r.type==='node'?r.maxcpu+' 核 · '+bytes(r.maxmem):[r.vmid||r.plugintype,r.node].filter(Boolean).join(' · ')}</small></span>
-      {r.template?<small>模板</small>:<Status value={r.status}/>}<ChevronRight size={16} className="chev"/>
+      {r.template?<small>{t('模板')}</small>:<Status value={r.status}/>}<ChevronRight size={16} className="chev"/>
     </button>
   })}</Group>
 }
@@ -57,7 +57,7 @@ export function Overview({browse,pins}:{browse:(kind:string)=>void,pins:string[]
       })}</div>
     </div>
     <div className="stack">
-      {!!items.length&&<Section title={pinned.length?'已置顶':'实例'} action={<Button variant="plain" onClick={()=>browse('all')}>全部资源 <ChevronRight size={15}/></Button>}>
+      {!!items.length&&<Section title={pinned.length?'已置顶':'实例'} action={<Button variant="plain" onClick={()=>browse('all')}>{t('全部资源')} <ChevronRight size={15}/></Button>}>
         <ResourceList items={items} pins={pins}/></Section>}
     </div>
     <div className="stack">
@@ -116,7 +116,7 @@ export function Inventory({kind,change,pins,focus}:{kind:string,change:(k:string
         <span className="tile"><Icon size={21}/></span><span className="row-copy"><span>{title} {pins.includes(r.id)&&<Pin size={13}/>}</span>
         <small>{[r.vmid??r.plugintype,r.type==='node'?r.maxcpu+' 核':r.node,r.type==='storage'&&r.maxdisk?percent(r.disk/r.maxdisk):''].filter(Boolean).join(' · ')}</small>
         {r.tags&&<small className="tree-tags">{tagsOf(r).map(t=><span key={t}><i style={{background:'hsl('+Array.from(t).reduce((v,c)=>(v*31+c.charCodeAt(0))%360,0)+' 60% 53%)'}}/>{t}</span>)}</small>}</span>
-        {r.template?<small>模板</small>:r.status&&<Status value={r.status}/>}</button>
+        {r.template?<small>{t('模板')}</small>:r.status&&<Status value={r.status}/>}</button>
       <Button variant="plain" icon={Ellipsis} aria-label={title+' 快捷命令'} onClick={()=>showMenu(r)}/>
     </div>
   }
@@ -153,17 +153,17 @@ export function Inventory({kind,change,pins,focus}:{kind:string,change:(k:string
     }else if(e.key==='Enter'&&e.target instanceof HTMLInputElement&&list[0])visit(list[0])
     else if(e.key==='Escape'){clear();(e.target as HTMLElement).blur()}
   }}>
-    <div className="search-line"><div><Search size={19}/><input aria-label="搜索资源" autoFocus={focus} type="search" value={query} onChange={e=>search(e.target.value)} placeholder="名称、ID、节点或标签"/></div>
+    <div className="search-line"><div><Search size={19}/><input aria-label="搜索资源" autoFocus={focus} type="search" value={query} onChange={e=>search(e.target.value)} placeholder={t('名称、ID、节点或标签')}/></div>
       <Button icon={SlidersHorizontal} aria-label="筛选" variant={node||state||sort!=='id'?'primary':'soft'} onClick={()=>show(true)}/></div>
     <Tabs items={Object.entries({all:'全部',...resourceKinds}).map(([value,label])=>({value,label}))} value={kind} onChange={change}/>
     <div className="between"><select aria-label="资源视图" className="tree-mode" value={mode} onChange={e=>{group(e.target.value);restrict('')}}>
-      {Object.entries({'':'列表',node:'按节点',type:'按类型',pool:'按资源池',tags:'按标签'}).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select>
+      {Object.entries({'':'列表',node:'按节点',type:'按类型',pool:'按资源池',tags:'按标签'}).map(([v,name])=><option key={v} value={v}>{t(name)}</option>)}</select>
       <small>{scope||cluster.data?.find(x=>x.type==='cluster')?.name} · {list.length} 项</small>
       {(query||node||state||scope)&&<Button icon={X} aria-label="清除筛选" variant="plain" onClick={clear}/>}
       <Button variant="plain" icon={table?List:Table2} aria-label={table?'切换列表':'横向比较'} onClick={()=>compare(!table)}/></div>
     {tree()}
     {limit<list.length&&<Button onClick={()=>more(limit+60)}>加载更多</Button>}
-    {!list.length&&<div className="state">未找到匹配的资源</div>}
+    {!list.length&&<div className="state">{t('未找到匹配的资源')}</div>}
     {filter&&<Sheet title="筛选与排序" onClose={()=>show(false)} footer={<><Button onClick={()=>{clear();order('id');last(true);separate(true);nest(true)}}>重置</Button><Button variant="primary" onClick={()=>show(false)}>查看 {list.length} 项</Button></>}>
       <div className="stack">
         <Field label="节点"><select value={node} onChange={e=>host(e.target.value)}><option value="">全部节点</option>{[...new Set(resources.map(r=>r.node).filter(Boolean))].map(n=><option key={n}>{n}</option>)}</select></Field>

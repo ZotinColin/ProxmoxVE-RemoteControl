@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef} from 'react'
 
-// Measure the active segment, including labels widened by Android font scaling.
+// Read geometry on layout changes. A drag only updates the material under the finger.
 export function useLens(active:string) {
   const node=useRef<HTMLDivElement>(null)
   useLayoutEffect(()=>{
@@ -20,7 +20,66 @@ export function useLens(active:string) {
     observer.observe(bar)
     for(const button of bar.children)observer.observe(button)
     const frame=requestAnimationFrame(()=>bar.classList.add('settled'))
-    return ()=>{cancelAnimationFrame(frame);observer.disconnect()}
+    const reduced=matchMedia('(prefers-reduced-motion:reduce)')
+    let drag:{id:number,start:number,rect:DOMRect,vertical:boolean,buttons:HTMLButtonElement[]}|undefined
+    let target:HTMLButtonElement|undefined,preview=0
+    function start(e:PointerEvent){
+      if(!bar||!e.isPrimary||e.button!==0)return
+      const rect=bar.getBoundingClientRect()
+      const vertical=rect.height>rect.width
+      const buttons=Array.from(bar.querySelectorAll<HTMLButtonElement>(':scope > button:not(.expand)'))
+      if(buttons.some(b=>b.contains(e.target as Node))){
+        drag={id:e.pointerId,start:vertical?e.clientY:e.clientX,rect,vertical,buttons}
+      }
+    }
+    function move(e:PointerEvent){
+      if(!bar||!drag||e.pointerId!==drag.id)return
+      const {vertical,rect,buttons,start}=drag
+      const axis=vertical?e.clientY:e.clientX
+      if(!target&&Math.abs(axis-start)<9)return
+      if(!target)bar.setPointerCapture(e.pointerId)
+      cancelAnimationFrame(preview)
+      const coord=axis-(vertical?rect.top:rect.left)
+      const center=(b:HTMLButtonElement)=>vertical?b.offsetTop+b.offsetHeight/2:b.offsetLeft+b.offsetWidth/2
+      target=buttons.reduce((a,b)=>Math.abs(center(a)-coord)<Math.abs(center(b)-coord)?a:b)
+      if(reduced.matches||document.documentElement.classList.contains('solid'))return
+      const selected=target
+      const offset=Math.max(-12,Math.min(12,(coord-center(selected))*.35))
+      preview=requestAnimationFrame(()=>{
+        bar.classList.add('tracking')
+        bar.style.setProperty('--lens-x',selected.offsetLeft+(vertical?0:offset)+'px')
+        bar.style.setProperty('--lens-y',selected.offsetTop+(vertical?offset:0)+'px')
+        bar.style.setProperty('--lens-w',selected.offsetWidth+'px')
+        bar.style.setProperty('--lens-h',selected.offsetHeight+'px')
+        bar.style.setProperty('--glint-x',e.clientX-rect.left+'px')
+        bar.style.setProperty('--glint-y',e.clientY-rect.top+'px')
+      })
+    }
+    function end(e:PointerEvent){
+      if(!bar||!drag||e.pointerId!==drag.id)return
+      const {rect}=drag
+      const button=target
+      drag=target=undefined
+      if(!button)return
+      cancelAnimationFrame(preview)
+      bar.classList.remove('tracking')
+      align()
+      if(e.type==='pointerup'&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)button.click()
+    }
+    bar.addEventListener('pointerdown',start)
+    bar.addEventListener('pointermove',move)
+    bar.addEventListener('pointerup',end)
+    bar.addEventListener('pointercancel',end)
+    bar.addEventListener('lostpointercapture',end)
+    return ()=>{
+      cancelAnimationFrame(frame);cancelAnimationFrame(preview);observer.disconnect()
+      bar.classList.remove('tracking')
+      bar.removeEventListener('pointerdown',start)
+      bar.removeEventListener('pointermove',move)
+      bar.removeEventListener('pointerup',end)
+      bar.removeEventListener('pointercancel',end)
+      bar.removeEventListener('lostpointercapture',end)
+    }
   },[active])
   return node
 }

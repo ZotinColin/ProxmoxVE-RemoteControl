@@ -1,3 +1,4 @@
+import {t as translate} from './locale'
 import {useEffect, useRef, useState} from 'react'
 import {CircleCheck, Download, SlidersHorizontal, CircleX, Clock3, RefreshCw, Square} from 'lucide-react'
 import {api,native,usePreference,clock, duration, enc, taskNode, timestamp, useApp, useQuery} from './core'
@@ -17,13 +18,13 @@ function TaskFilters({filters,apply,close}:{filters:typeof empty,apply:(v:typeof
       <input type="date" value={data[k]} onChange={e=>change({...data,[k]:e.target.value})}/></Field>)}</div>
     {invalid&&<small className="danger-text">结束日期不能早于开始日期</small>}
     <Field label="操作"><input placeholder="选择或输入任务类型" list="task-types" value={data.typefilter} onChange={e=>change({...data,typefilter:e.target.value})}/></Field>
-    <datalist id="task-types">{Object.entries(names).map(([v,label])=><option key={v} value={v}>{label}</option>)}</datalist>
+    <datalist id="task-types">{Object.entries(names).map(([v,label])=><option key={v} value={v}>{translate(label)}</option>)}</datalist>
     <div className="guest-pair">
       <Field label="实例 ID"><input inputMode="numeric" value={data.vmid} onChange={e=>change({...data,vmid:e.target.value.replace(/\D/g,'')})}/></Field>
       <Field label="操作用户"><input value={data.userfilter} placeholder="user@realm" autoCapitalize="none" onChange={e=>change({...data,userfilter:e.target.value})}/></Field>
     </div>
     <Section title="任务结果"><div className="guest-pair">{Object.entries(results).map(([v,l])=><label key={v} className="actions">
-      <input type="checkbox" checked={data.status.includes(v)} onChange={e=>change({...data,status:e.target.checked?[...data.status,v]:data.status.filter(x=>x!==v)})}/>{l}</label>)}</div></Section>
+      <input type="checkbox" checked={data.status.includes(v)} onChange={e=>change({...data,status:e.target.checked?[...data.status,v]:data.status.filter(x=>x!==v)})}/>{translate(l)}</label>)}</div></Section>
   </div></Sheet>
 }
 export function ClusterLog(){
@@ -55,7 +56,7 @@ export function TaskList({short=false,host='',vmid}:{short?:boolean,host?:string
     .sort((a,b)=>b.starttime-a.starttime).slice(0,short?3:limit)
   return <div className="stack">
     {!short&&<>
-      <div className="search-line"><select aria-label="任务节点" value={node} onChange={e=>{setNode(e.target.value);more(50)}}><option value="">集群最近任务</option>{resources.filter(r=>r.type==='node').map(r=><option key={r.id}>{r.node}</option>)}</select>
+      <div className="search-line"><select aria-label="任务节点" value={node} onChange={e=>{setNode(e.target.value);more(50)}}><option value="">{translate('集群最近任务')}</option>{resources.filter(r=>r.type==='node').map(r=><option key={r.id}>{r.node}</option>)}</select>
         <Button icon={RefreshCw} aria-label="刷新任务" onClick={query.reload}/></div>
       {show&&<TaskFilters filters={filters} apply={v=>{edit(v);more(50);filter('all')}} close={()=>toggle(false)}/>}
       <div className="search-line"><input type="search" placeholder="操作、ID、用户或结果" aria-label="搜索任务" value={search} onChange={e=>find(e.target.value)}/>
@@ -65,7 +66,7 @@ export function TaskList({short=false,host='',vmid}:{short?:boolean,host?:string
       <Tabs items={[{value:'all',label:'全部'},{value:'active',label:'进行中'},{value:'ok',label:'成功'},{value:'fail',label:'异常'}]} value={state} onChange={filter}/>
     </>}
     {!!tasks.length&&<Group>{tasks.map(t=><Row key={t.upid} icon={!t.endtime?Clock3:t.status==='OK'?CircleCheck:CircleX}
-      title={(names[t.type]||t.type||'任务')+(t.id?' · '+t.id:'')} sub={[t.node||taskNode(t.upid),short?clock(t.starttime*1000):timestamp(t.starttime),!short&&t.endtime&&timestamp(t.endtime),!short&&t.user].filter(Boolean).join(' · ')}
+      title={(translate(names[t.type]||t.type||'任务'))+(t.id?' · '+t.id:'')} sub={[t.node||taskNode(t.upid),short?clock(t.starttime*1000):timestamp(t.starttime),!short&&t.endtime&&timestamp(t.endtime),!short&&t.user].filter(Boolean).join(' · ')}
       end={<Status value={!t.endtime?'running':t.status==='OK'?'OK':String(t.status).startsWith('WARNINGS')?'warning':'ERROR'}/>}
       onClick={()=>open({kind:'task',node:t.node||taskNode(t.upid),upid:t.upid})}/> )}</Group>}
     <State loading={!query.data&&query.loading} error={query.error} empty={!tasks.length} retry={query.reload}/>
@@ -107,7 +108,7 @@ export function TaskDetail({node,upid}:{node:string,upid:string}){
   const s=status.data
   useEffect(()=>{if(s?.status==='stopped'&&!finished){stop(true);refresh()}},[s?.status,finished,refresh])
   return <div className="stack">
-    {s&&<Facts data={{操作:names[s.type]||s.type,节点:node,任务ID:s.id,进程:s.pid,用户:s.user,令牌:s.tokenid??s.user?.split('!')[1],结束时间:timestamp(s.endtime),状态:finished?s.exitstatus:<Status value={s.status}/>,开始时间:timestamp(s.starttime),耗时:duration((s.endtime??Date.now()/1000)-s.starttime)}}/>}
+    {s&&<Facts data={{操作:translate(names[s.type]||s.type),节点:node,任务ID:s.id,进程:s.pid,用户:s.user,令牌:s.tokenid??s.user?.split('!')[1],结束时间:timestamp(s.endtime),状态:finished?s.exitstatus:<Status value={s.status}/>,开始时间:timestamp(s.starttime),耗时:duration((s.endtime??Date.now()/1000)-s.starttime)}}/>}
     <State loading={!s&&status.loading} error={status.error} retry={status.reload}/>
     {s?.status==='running'&&<Button icon={Square} variant="danger" onClick={()=>void run({title:'停止任务',detail:upid,danger:true,method:'DELETE',path:base,after:status.reload})}>停止任务</Button>}
     <Section title="任务日志" action={<div className="actions">
