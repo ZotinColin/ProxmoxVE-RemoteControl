@@ -20,23 +20,23 @@ npm run build
 
 普通浏览器可预览演示集群。网络通信、凭据保存、文件选择和远程控制台需要 Android 原生层。最后一条命令只构建静态界面，产物写入 `app/src/main/assets/www/`，该路径不进入版本控制。
 
-## GitHub Actions
+## GitHub Actions 构建与发布
 
-[工作流](../.github/workflows/android.yml)在推送代码到 main 时运行，也可手动触发。仅更新 README 和 docs 时跳过。
+[Android APK](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/workflows/android.yml) 在推送至 `main` 时自动运行，也可在该分支手动触发。仅更新 README 和 docs 时跳过。构建由 GitHub 托管运行器完成。[工作流](../.github/workflows/android.yml)按分支串行执行。
 
-1. 安装锁定的 JS 依赖，运行参数与演示测试、类型检查并打包静态资源。
-2. 使用 JDK 17、Gradle 8.13 Wrapper、Android SDK 36 运行 JVM 端测试和 Release 构建。原生测试用 MockWebServer 验证 TLS、登录、TOTP、表单编码、请求头与 WebSocket。
-3. 使用 apksigner 验签并检查 APK 内的入口文件，生成 SHA-256 校验清单。构建产物保留 30 天。
-4. 独立作业在 Android 15 模拟器安装同一份 APK，通过 Android 无障碍树查找控件，进入演示集群和虚拟机页面，保存截图及诊断信息。模拟器产物保留 7 天。
+1. **构建**　按 [version.py](../.github/scripts/version.py) 确定版本。用锁文件安装依赖，执行前端测试、类型检查与打包。用 JDK 17、Gradle 8.13 和 Android SDK 36 运行原生单元测试，构建未签名 APK 并做 ZIP 对齐。测试覆盖 HTTPS、票据、TOTP、表单、令牌请求头和 WebSocket。
+2. **签名**　独立作业用 [sign.sh](../.github/scripts/sign.sh) 签名，检查证书指纹、签名有效性、ZIP 对齐、包名、两个版本字段及内置界面入口。签名产物保留 30 天。仅本步骤接收签名私钥。
+3. **验证升级**　下载上一正式版，首次发布则单独构建一个低版本号同签名测试包。在 Android 15 模拟器中先安装旧包，再用 `adb install -r` 覆盖安装待发布的包。检查版本号确实上升，启动并通过[无障碍树检查](../.github/scripts/smoke.sh)登录、演示集群、实例和硬件页面，保留截图 7 天。首次测试包仅用于覆盖安装验证，不作为 Release 附件。
+4. **发布**　仅发布作业获得仓库内容写权限。校验上一步所用安装包的 SHA-256，通过仓库自带的 GitHub 令牌创建版本标签及 [Release](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases)，上传 `PVE-Remote.apk` 和 `SHA256SUMS`。前序作业失败时跳过发布。
 
-## 固定签名
+### 版本规则
 
-若需要从多个构建连续覆盖升级，首次分发前在仓库的 Actions Secrets 配置以下三项。建议妥善备份密钥库。请勿将密钥库、密钥或密码加入 Git。
+- [package.json](../package.json) 的 `version` 是起始版本或版本下限。新版本取该下限和最高稳定标签（`v主.次.修订`）的下一修订版中较高者。日常发布不需要手动改版本或打标签。提升版本下限时同步更新 lockfile 和本地开发默认显示值。
+- 工作流向界面和 Android 注入相同版本名。`versionCode = 主 × 1,000,000 + 次 × 1,000 + 修订`。例如 v0.1.1 对应 1001，v0.1.2 对应 1002。每段次版本和修订号取 0–999。稳定版标签保留给自动发布。
 
-| Secret | 内容 |
-| --- | --- |
-| `PVE_KEYSTORE_BASE64` | PKCS#12 签名密钥库的 Base64 内容 |
-| `PVE_SIGN_ALIAS` | 密钥别名 |
-| `PVE_SIGN_PASSWORD` | 密钥库与密钥共用的密码 |
+## 签名与恢复
 
-工作流仅在构建期间把密钥库写到运行器临时目录。缺少密钥库时生成一次性签名。Android 的版本号取工作流运行编号。
+- 正式包名为 `com.zotincolin.pveremote`。签名使用 RSA 3072，公开证书为 [release-cert.pem](../.github/release-cert.pem)。证书 SHA-256 指纹为 `75:D1:50:FE:EC:E4:6E:DF:A6:42:69:25:CC:6E:F9:4C:DB:31:32:00:C3:30:66:00:4F:D2:26:57:65:11:74:FD`。这是签名者的长期标识，单个 APK 的哈希随版本变化。
+- 仓库只需要一个 [Actions Secret](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/settings/secrets/actions)，名称为 `PVE_SIGNING_KEY`，值是与上述证书配对的未加密 PEM 私钥全文，含首尾行和换行。签名步骤在运行器临时目录创建仅当前用户可读的 PKCS#8 文件，结束时删除。密钥缺失或与证书不匹配将阻止发布。
+- 在仓库外安全备份原私钥及公开证书，建议另存一份离线加密备份。恢复发布时用原私钥重新设置同名 Secret。保持原包名和签名身份，新版才可直接更新现有安装。临时签名的预览版需要先卸载。
+- 在有 Android SDK Build Tools 的环境可运行 `apksigner verify --verbose --print-certs PVE-Remote.apk` 检查签名。可用 `openssl x509 -in .github/release-cert.pem -noout -sha256 -fingerprint` 核对证书。详见 [Android 应用签名](https://developer.android.com/studio/publish/app-signing)与 [GitHub Actions Secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)。

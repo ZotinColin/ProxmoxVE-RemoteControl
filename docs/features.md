@@ -2,6 +2,8 @@
 
 按 [Proxmox VE Web 前台](https://github.com/proxmox/pve-docs/blob/master/pve-gui.adoc)的管理对象整理。各页面直接调用 PVE 的 [REST API](https://pve.proxmox.com/pve-docs/api-viewer/)。表内记录客户端已提供的操作，实际兼容性还需结合目标环境验证。
 
+下表只概括已有操作。请参阅[与桌面 Web 前台的逐项对照](audit/README.md)，查看每个页面中尚缺的操作、表单字段、前置检查和交互细节。
+
 ## 虚拟机和容器
 
 | 入口 | 可用操作 |

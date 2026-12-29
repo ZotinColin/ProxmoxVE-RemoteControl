@@ -12,11 +12,10 @@
 
 支持 Android 8.0 起的设备。请将 Android System WebView 或系统使用的 Chrome 更新到 105 或更高版本。
 
-1. 登录 GitHub，打开 [Android APK 构建记录](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/actions/workflows/android.yml)，选择通过的构建。
-2. 下载 Artifacts 下的 **PVE-Remote-Android** 并解压。压缩包包含 `PVE-Remote.apk` 和 `SHA256SUMS`。可以在解压目录执行 `sha256sum -c SHA256SUMS`。
-3. 安装 APK。第一次可以点「体验演示集群」，无需联网和账号。演示模式不提交写操作。
+1. 从 [最新正式版](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases/latest) 下载 [PVE-Remote.apk](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases/latest/download/PVE-Remote.apk)。需要校验时将同一版本的 [SHA256SUMS](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases/latest/download/SHA256SUMS) 放在同一目录，运行 `sha256sum -c SHA256SUMS`。
+2. 安装并打开应用。第一次可以点「体验演示集群」，无需联网和账号。演示模式不提交写操作。
 
-未配置固定签名的构建使用一次性证书。安装不同签名的新版时需先卸载旧版，原有连接资料、保存的凭据和偏好也会被清除。
+**升级**　从 v0.1.1 起使用[固定签名](.github/release-cert.pem)，下载新版直接覆盖安装。若已安装早期临时签名预览版，请先记下服务器、用户名和偏好，并确认有可用的登录凭据。首次换到正式版需要卸载预览版，这会清除其本地数据。
 
 ## 连接
 
@@ -38,7 +37,7 @@
 
 在资源详情右上角置顶，常用对象会出现在概览页。点概览左上角服务器名称可以切换主题、设置资源刷新间隔或断开连接。
 
-[功能明细与限制](docs/features.md) · [开发、构建与签名](docs/development.md) · [官方 API 浏览器](https://pve.proxmox.com/pve-docs/api-viewer/)
+[与 PVE Web 逐项对照](docs/audit/README.md) · [功能明细与限制](docs/features.md) · [开发、构建与签名](docs/development.md) · [官方 API 浏览器](https://pve.proxmox.com/pve-docs/api-viewer/)
 
 ## 许可
 
