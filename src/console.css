@@ -76,6 +76,7 @@ dialog .remote-key,dialog .quick-chords button {background:var(--bg)}
   .session-title {min-height:44px}
   .console-dock {padding-block:1px}
   .dock-button {min-height:42px;flex-direction:row;gap:6px;font-size:.8125rem}
+  .viewer-window.floating .dock-button {flex-direction:column;gap:2px;font-size:.6875rem;min-height:48px}
   .key-row .remote-key {min-height:40px}
   .practice-caption {display:none}
   .viewer-window.immersive .full-tools .button {width:42px;min-height:40px}

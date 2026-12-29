@@ -3,6 +3,7 @@ package com.zotincolin.pveremote
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -223,9 +224,31 @@ class MainActivity : ComponentActivity() {
         } else WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
         if (full) controller.hide(WindowInsetsCompat.Type.systemBars())
         else controller.show(WindowInsetsCompat.Type.systemBars())
-        val orientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        if (requestedOrientation != orientation) requestedOrientation = orientation
+        setConsoleOrientation(landscape)
+    }
+
+    private var originalOrientation: Int? = null
+
+    private fun setConsoleOrientation(landscape: Boolean) {
+        if (landscape && originalOrientation == null) {
+            originalOrientation = resources.configuration.orientation
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else if (!landscape && originalOrientation != null) {
+            // An unspecified request can retain the forced landscape rotation.
+            // Restore the previous axis once, then hand rotation back to Android.
+            val portrait = originalOrientation == Configuration.ORIENTATION_PORTRAIT
+            originalOrientation = null
+            requestedOrientation = if (portrait && resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT)
+                ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_USER
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (newConfig.orientation == Configuration.ORIENTATION_PORTRAIT &&
+            requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
+        }
     }
 
     private fun setPalette(dark: Boolean) {

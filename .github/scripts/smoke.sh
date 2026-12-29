@@ -31,6 +31,7 @@ adb shell wm dismiss-keyguard
 adb shell cmd statusbar collapse
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
+adb shell wm user-rotation lock 0
 adb shell settings put system font_scale 1.0
 adb shell wm size 864x2016
 adb shell wm density 320
@@ -174,6 +175,11 @@ verify('06-floating', ['OpenWrt', '返回全屏会话', '收起'], '收起')
 with (out / '06-floating.png').open('rb') as capture:
     w, h = struct.unpack('>II', capture.read(24)[16:])
     if w >= h:
+        print(adb('shell', 'wm', 'user-rotation').decode(), flush=True)
+        display = adb('shell', 'dumpsys', 'window', 'displays').decode(errors='replace')
+        for line in display.splitlines():
+            if any(tag in line for tag in ('mLastOrientation', 'mUserRotation', 'mCurrentAppOrientation', 'mRotation=')):
+                print(line.strip(), flush=True)
         raise RuntimeError('Floating mode did not restore the original orientation')
 verify('07-minimized', ['展开', '计算与内存', '启动顺序'], '展开')
 verify('07b-resume', ['触控板', '返回全屏会话'], '返回全屏会话')
