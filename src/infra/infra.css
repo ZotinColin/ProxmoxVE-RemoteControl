@@ -10,3 +10,7 @@
 .infra-actions>.button {flex:auto}
 .infra-alert {font-size:.875rem;color:var(--accent)}
 select.infra-content {min-height:48px;width:auto;padding:8px 12px}
+.infra-editor-section {border-top:1px solid var(--line)}
+.infra-editor-section summary {padding:13px 0;cursor:pointer;font-weight:600}
+.infra-many {max-height:220px;overflow:auto}
+.infra-many label {min-height:42px;overflow-wrap:anywhere}

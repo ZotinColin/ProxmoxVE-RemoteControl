@@ -1,6 +1,8 @@
+import {TwoFactor} from './infra/TwoFactor'
+import {SyncJobs,realmAdvanced,realmParams,realmSource,removeOptions,syncParams} from './infra/RealmSync'
 import {useState} from 'react'
 import {BadgeCheck, Fingerprint, Globe, KeyRound, RefreshCw, ShieldCheck, Upload} from 'lucide-react'
-import {enc,timestamp,useApp,useQuery} from './core'
+import {enc,timestamp,useApp,useCapabilities,useQuery} from './core'
 import {Button,Facts,Field,Group,Row,Section,Sheet,State,Status} from './ui'
 import {choice,Editor,flag,join,Records,Selector,text,yesNo,type Input,type Item} from './infra/shared'
 
@@ -12,17 +14,19 @@ const optional=(key:string,label:string,placeholder?:string):Input=>({...text(ke
 type Detail={item:Item,close:()=>void,reload:()=>void}
 
 export function AccessExtras({node}:{node:string}){
-  const [view,show]=useState('realms')
+  const audit=useCapabilities().can('/','Sys.Audit')
+  const [view,show]=useState('realms'),visible=audit?view:'tfa'
   const base='/nodes/'+enc(node)
   return <div className="stack">
-    <Selector labels={{realms:'认证域',tfa:'双因素',cert:'节点证书',acme:'ACME',subscription:'订阅'}} value={view} onChange={show}/>
-    {view==='realms'&&<Records title="认证域" path={realms} create="添加"
-      row={(r,select)=><Row icon={Globe} title={r.realm} sub={join(realmName(r.type),r.comment)} end={flag(r.default)?'默认':r.tfa} onClick={select}/>}
+    {audit&&<Selector labels={{realms:'认证域',sync:'同步计划',tfa:'双因素',cert:'节点证书',acme:'ACME',subscription:'订阅'}} value={view} onChange={show}/>}
+    {visible==='realms'&&<Records title="认证域" path={realms} create="添加"
+      row={(r,select)=><Row icon={Globe} title={r.realm} sub={join(realmName(r.type),r.comment)} end={flag(r.default)?'默认':r.tfa?'双因素':undefined} onClick={select}/>}
       details={(item,close,reload)=><Realm {...{item,close,reload}}/>}/>}
-    {view==='tfa'&&<TwoFactor/>}
-    {view==='cert'&&node&&<Certificates key={node} node={node} base={base}/>}
-    {view==='acme'&&<Accounts/>}
-    {view==='subscription'&&node&&<Subscription key={node} node={node} path={base+'/subscription'}/>}
+    {visible==='sync'&&<SyncJobs/>}
+    {visible==='tfa'&&<TwoFactor/>}
+    {visible==='cert'&&node&&<Certificates key={node} node={node} base={base}/>}
+    {visible==='acme'&&<Accounts/>}
+    {visible==='subscription'&&node&&<Subscription key={node} node={node} path={base+'/subscription'}/>}
     {!node&&(view==='cert'||view==='subscription')&&<State error="请先选择节点"/>}
   </div>
 }
@@ -34,35 +38,42 @@ function Realm({item,close,reload}:Detail){
   const editing=!!item.realm
   const directory=(type:string)=>type==='ldap'||type==='ad'
   if(editing&&!q.data)return <Sheet title={item.realm} onClose={close}>
-    <Facts data={{类型:realmName(item.type),备注:item.comment,双因素:item.tfa}}/>
+    <Facts data={{类型:realmName(item.type),备注:item.comment,双因素:item.tfa?'已配置':'未配置'}}/>
     <State {...q} retry={q.reload}/>
   </Sheet>
-  if(sync)return <Editor title={'同步 '+item.realm} onClose={()=>startSync(false)} after={close}
-    request={{path:path+'/sync',title:'同步目录',detail:item.realm+' · 实际同步可能覆盖已有的用户或组。'}}
+  if(sync)return <Editor key="sync" title={'同步 '+item.realm} onClose={()=>startSync(false)} after={close}
+    request={{path:path+'/sync',title:'同步目录',danger:true,detail:item.realm+' · 实际同步可能覆盖用户、组、属性及授权。'}}
     fields={[
       {...choice('scope','范围',{both:'用户和组',users:'仅用户',groups:'仅组'},'both'),required:true},
       {...choice('dry-run','同步模式',{1:'仅预览',0:'执行同步'},'1'),required:true},
-      choice('enable-new','启用新增用户',yesNo)
-    ]} submit="继续"/>
+      choice('enable-new','启用新增用户',yesNo),removeOptions
+    ]} transform={syncParams} submit="继续"/>
   const type=(v:Item)=>item.type||v.type
   const ldap:Input[]=[
     text('server1','主服务器','ldap.example.org',true),optional('server2','备用服务器'),
     {...optional('port','端口'),kind:'number',min:1},
     choice('mode','连接方式',{ldaps:'LDAPS','ldap+starttls':'LDAP + STARTTLS',ldap:'LDAP'},editing?undefined:'ldaps'),
     choice('verify','验证 TLS 证书',yesNo,editing?undefined:'1'),
+    choice('case-sensitive','区分大小写',yesNo),
     optional('bind_dn','绑定 DN'), password('password',editing?'绑定密码（留空不变）':'绑定密码'),
-    optional('filter','用户过滤器'),optional('group_dn','组 DN'),optional('group_filter','组过滤器'),
+    {...optional('filter','用户过滤器'),section:'同步属性与筛选'},optional('group_dn','组 DN'),optional('group_filter','组过滤器'),
+    optional('sync_attributes','属性映射','email=mail,firstname=givenName'),optional('group_name_attr','组名称属性'),
+    optional('user_classes','用户对象类'),optional('group_classes','组对象类'),
     choice('check-connection','检查连接',yesNo),
   ]
   const oidc:Input[]=[
-    {...text('issuer-url','签发方 URL','https://',true),kind:'url'},
+    {section:'OpenID Connect',...text('issuer-url','签发方 URL','https://',true),kind:'url'},
     text('client-id','客户端 ID',undefined,true),password('client-key',editing?'客户端密钥（留空不变）':'客户端密钥'),
     ...(!editing?[text('username-claim','用户名声明','preferred_username')]:[]),
     choice('autocreate','自动创建用户',yesNo),optional('scopes','授权范围'),
-    optional('groups-claim','组声明'),choice('groups-autocreate','自动创建组',yesNo)
+    optional('groups-claim','组声明'),choice('groups-autocreate','自动创建组',yesNo),choice('groups-overwrite','覆盖已有组',yesNo),
+    {...choice('prompt','提示方式',{none:'无',login:'登录',consent:'同意',select_account:'选择账户'}),clear:'delete',section:'高级认证'},
+    optional('acr-values','ACR 值'),choice('query-userinfo','查询用户信息',yesNo),optional('audiences','附加受众')
   ]
   return <Editor title={editing?item.realm+' · '+realmName(item.type):'添加认证域'}
-    source={{...q.data,password:'','client-key':''}} onClose={close} after={reload}
+    source={realmSource(q.data||{})} transform={(p,v)=>realmParams(p,v,q.data||{})}
+    validate={v=>type(v)!=='openid'&&v.auth==='yubico'&&(!v.yubiId||(!v.yubiKey&&!q.data?.tfa))?'请填写 Yubico ID 与密钥':undefined}
+    onClose={close} after={reload}
     request={{path,title:editing?'更新认证域':'添加认证域',detail:item.realm,method:editing?'PUT':'POST',params:{digest:q.data?.digest}}}
     remove={editing&&item.type in realmTypes?{title:'删除认证域',detail:item.realm+' 的用户将无法通过该域登录。',path,method:'DELETE'}:undefined}
     fields={[
@@ -72,24 +83,10 @@ function Realm({item,close,reload}:Detail){
       {...text('base_dn','基础 DN','dc=example,dc=org',true),when:v=>type(v)==='ldap'},
       {...text('user_attr','用户属性','uid',true),when:v=>type(v)==='ldap'},
       ...ldap.map(f=>({...f,when:(v:Item)=>directory(type(v))})),
-      ...oidc.map(f=>({...f,when:(v:Item)=>type(v)==='openid'}))
+      ...oidc.map(f=>({...f,when:(v:Item)=>type(v)==='openid'})),...realmAdvanced(type)
     ]}>
     {directory(item.type)&&<Button onClick={()=>startSync(true)}>同步用户与组</Button>}
   </Editor>
-}
-
-function TwoFactor(){
-  const locked=(u:Item)=>flag(u['totp-locked'])||u['tfa-locked-until']>Date.now()/1000
-  return <Records title="双因素认证" path="/access/tfa" search="搜索用户或验证方式"
-    row={(u,select)=><Row title={u.userid} icon={Fingerprint} onClick={select}
-      sub={(u.entries??[]).map((e:Item)=>e.type.toUpperCase()).join(' · ')||'未配置'}
-      end={locked(u)?'已锁定':undefined}/>}
-    details={(u,close)=><Sheet title={u.userid} onClose={close}><div className="stack">
-      {locked(u)&&<p className="danger-text">{flag(u['totp-locked'])?'TOTP 已锁定':'锁定至 '+timestamp(u['tfa-locked-until'])}</p>}
-      <Group>{u.entries?.map((e:Item)=><Row key={e.id} title={e.description||e.type.toUpperCase()}
-        sub={join(e.type,timestamp(e.created))} end={<Status value={flag(e.enable??1)?'enabled':'disabled'}/>}/>)}</Group>
-      <State empty={!u.entries?.length}/>
-    </div></Sheet>}/>
 }
 
 function Certificates({base,node}:{base:string,node:string}){

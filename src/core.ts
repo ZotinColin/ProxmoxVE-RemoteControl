@@ -1,5 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useState} from 'react'
 import {listParams, type Page, type Params, type Profile, type Resource} from './model.ts'
+import {access} from './permissions'
 import {demoRequest} from './demo.ts'
 export * from './model.ts'
 
@@ -71,13 +72,15 @@ export function useQuery<T=any>(path:string,params?:Params,intervalMs=0) {
   return {data,loading,error,updated,reload}
 }
 
-export type Operation = {title:string,preflight?:()=>Promise<void>,verify?:string,delay?:number,detail?:string,danger?:boolean,path:string,method?:string,params?:Params,after?:()=>void}
+export type Operation = {title:string,stay?:boolean,preflight?:()=>Promise<void>,verify?:string,delay?:number,detail?:string,danger?:boolean,path:string,method?:string,params?:Params,after?:()=>void}
 export type App = {
+  permissions:ReturnType<typeof access>,
   profile:Profile, resources:Resource[], open:(page:Page)=>void, back:()=>void, refresh:()=>void,
   toast:(text:string)=>void,demo:boolean,run:(options:Operation)=>Promise<boolean>
 }
 export const Context = createContext<App|null>(null)
 export const useApp = () => useContext(Context)!
+export const useCapabilities=()=>useApp().permissions
 export function usePreference<T>(key:string,initial:T):[T,(v:T)=>void] {
   const [value,set] = useState<T>(()=>JSON.parse(localStorage.getItem(key)??'null')??initial)
   return [value,(v:T)=>{localStorage.setItem(key,JSON.stringify(v));set(v)}]

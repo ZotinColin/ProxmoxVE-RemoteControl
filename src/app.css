@@ -71,3 +71,25 @@
 
 .actions.storage-sort {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) auto;gap:8px}
 .storage-sort select {width:100%;min-width:0;max-width:none}
+.metrics-panel select {min-width:0;height:48px;min-height:48px;padding:6px;border:none;background:var(--soft);font-size:.875rem}
+.metrics-panel .between {display:flex;gap:6px}
+.metrics-panel input[type=range] {min-width:0;width:48%}
+.metrics-panel .button {white-space:nowrap;flex:none;padding:8px 12px;font-size:.875rem}
+.graph-readings {display:flex;flex-wrap:wrap;gap:12px 22px}
+.graph-readings i {display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%}
+.graph-readings strong {display:block;font-size:1.0625rem}
+.inventory-item {display:flex;align-items:center;padding-right:6px}
+.inventory-item+.inventory-item {border-top:1px solid var(--line)}
+.inventory-item .resource {flex:1;min-width:0;padding-right:4px;border:none}
+.tree-tags {display:flex;gap:3px 8px;flex-wrap:wrap}
+.tree-tags i {display:inline-block;width:8px;height:8px;border-radius:9px;margin-right:4px}
+select.tree-mode {width:auto;min-height:42px}
+.resource-tree summary {cursor:pointer;line-height:44px;font-weight:600}
+.resource-tree summary button {float:right}
+.resource-tree.nested {margin-left:12px;border-left:1px solid var(--line);padding-left:8px}
+.compare {overflow:auto}
+.compare table {border-spacing:0;white-space:nowrap;font-size:.86rem}
+.compare tr>* {padding:4px 10px;border-bottom:1px solid var(--line);text-align:left}
+.compare tr th:first-child {position:sticky;left:0;background:var(--surface);box-shadow:1px 0 var(--line)}
+.compare th button:first-child {color:var(--accent);max-width:36vw;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.retention {display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}

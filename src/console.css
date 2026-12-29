@@ -1,0 +1,10 @@
+.remote-bar {display:flex;align-items:center;gap:4px;flex:none}
+.remote-bar small,.remote-bar input {min-width:0;flex:1;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.remote-bar small {text-align:center}
+.remote-controls {display:grid;gap:5px}
+.remote-controls.raised {order:-1}
+.console .remote-output {min-height:0;flex:1;overflow:auto;white-space:pre-wrap;user-select:text}
+.console .actions input:not([type]) {flex:1}
+.console.immersive {position:fixed;inset:0;z-index:5;height:100dvh;background:var(--bg);padding:env(safe-area-inset-top) 4px env(safe-area-inset-bottom)}
+.screen.local-pointer canvas {cursor:default!important}
+.console .tools button[aria-pressed=true] {background:var(--accent);color:var(--surface)}

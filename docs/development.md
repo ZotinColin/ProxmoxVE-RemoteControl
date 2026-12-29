@@ -45,3 +45,14 @@ npm run build
 ## 同步功能清单
 
 每批功能更新后，在 [docs/audit](audit/README.md) 对应表格保留原编号，逐行核定状态、使用入口、剩余缺口及源码引用。用 `python3 docs/audit/update.py X.Y.Z` 更新版本和各表汇总，再运行 `python3 docs/audit/build.py` 生成离线对照表。构建作业会将表中的客户端链接指向本次提交。
+
+## 认证环境
+
+- **连接与登录声明**　服务器地址填主机和端口。省略协议时默认 HTTPS 8006，反向代理可填完整的 HTTPS 来源。登录前会访问同一来源的 `/api2/json/access/domains` 与 `/`，反向代理需允许这两项匿名读取。App 只读取[桌面模板](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/index.html.tpl#L51)中的登录声明，按纯文本展示。请先从可信管理端独立核对自签证书指纹。
+- **密码与会话**　选择认证域后填用户名。只有勾选保存时，Android Keystore 加密的本地档案才会记录密码与票据。可在原服务器和原账号下选择恢复上次会话，过期或被拒绝时重新登录。连接期间每 15 分钟续签，主动断开时清除已保存的票据。删除本地档案可同时移除已保存的密码或密钥。API 令牌无需票据续签。
+- **OpenID Connect**　身份提供商需要在 PVE 使用的客户端上额外登记精确回调 `http://127.0.0.1:47419/callback`，同时保留桌面前台原有回调。授权页面须使用 HTTPS。App 使用系统浏览器，临时监听设备本机 IPv4 环回地址，核对 state 后把授权码交回同一台 PVE。看到返回提示后切回 App。若身份提供商禁止环回回调、端口被占用、系统清理后台应用或三分钟内未完成授权，本次登录无法继续。参考 [RFC 8252 的原生应用回调](https://datatracker.ietf.org/doc/html/rfc8252#section-7.3)。
+- **WebAuthn**　使用 Android 凭据管理器[注册公钥](https://developer.android.com/reference/kotlin/androidx/credentials/CreatePublicKeyCredentialResponse)和登录需 Android 9 或更新版本、支持公钥凭据的提供方，且登录主机名与 RP ID 相同。域名管理员须按 [Android Digital Asset Links](https://developer.android.com/identity/credential-manager/prerequisites) 配置 `https://<域名>/.well-known/assetlinks.json`，关联正式包名及上文的签名证书指纹。服务器也须认可该签名对应的 Android 应用来源。只允许浏览器 HTTPS 来源的环境无法直接使用原生凭据。请保留可用的 TOTP、恢复码等方式，避免关闭来源校验。旧版 U2F 挑战需兼容的其他客户端。
+- **文件访问**　读取密钥与证书文本、保存连接文件、下载备份文件或任务日志均使用 Android 系统文档选择器，不申请整个存储空间的访问权限。SPICE 连接文件可能包含短期凭据，请保存到可信位置并在用后删除。
+- **上传**　原生层按 [PVE 桌面端](https://github.com/proxmox/pve-manager/blob/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6/window/UploadToStorage.js)顺序发送内容类型、可选的校验算法与校验值、文件名及数据。文件须有已知大小，云端文档未显示大小时请先保存到设备。对于 `.img`，选择格式只确定上传文件的扩展名，文件内容按原样传输。上传进度到达 100% 后仍需查看 PVE 任务结果。
+
+OpenID 与 WebAuthn 的兼容性还需在采用相应认证配置的真实节点和 Android 设备上验证。

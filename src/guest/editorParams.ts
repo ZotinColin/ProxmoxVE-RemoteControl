@@ -45,12 +45,12 @@ export function nicValue(vm:boolean,raw:string,v:Values) {
 export function computeValues(vm:boolean,v:Values,c:Record<string,string|number>={}) {
   const out:Values={}
   for(const k of ['cores','cpulimit','cpuunits','memory',...(vm?['vcpus','numa','affinity','sockets','balloon','shares','allow-ksm']:['swap'])])if(k in v)out[k]=v[k]
-  if(vm) {
+  if(vm&&'cpu' in v) {
     const current=props(c.cpu,'cputype')
     const flags=Object.entries(subset(v,'flag.')).filter(([,sign])=>sign).map(([flag,sign])=>sign+flag).join(';')
     out.cpu=propString({...current,cputype:v.cpu,flags},'cputype')
-    if(String(c.memory).includes('='))out.memory=propString({...props(c.memory,'current'),current:v.memory},'current')
   }
+  if(vm&&'memory' in v&&String(c.memory).includes('='))out.memory=propString({...props(c.memory,'current'),current:v.memory},'current')
   return out
 }
 export function diskValue(vm:boolean,v:Values,raw=''){
@@ -59,6 +59,8 @@ export function diskValue(vm:boolean,v:Values,raw=''){
   const value={...current,...subset(v,'disk.')}
   if(!raw)value[first]=v.existing||v.storage+':'+v.size
   if(vm&&v.format&&!v.existing)value.format=v.format
+  if(!vm&&v.mounts)value.mountoptions=Object.keys(subset(v,'opt.')).join(';')
+  if(!vm&&v.mapping==='pass')value.idmap='passthrough'
   if(!vm&&v.mapping==='yes'){
     const mappings=Object.entries(subset(v,'maptype.')).map(([i,type])=>[type,v['ct.'+i],v['host.'+i],v['count.'+i]].join(':'))
     value.idmap=mappings.join(';')

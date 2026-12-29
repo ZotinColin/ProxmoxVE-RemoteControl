@@ -39,7 +39,14 @@ internal class Vault(context: Context) {
     fun profiles(): JSONArray {
         val profiles = JSONArray()
         store.all.keys.forEach { id ->
-            read(id)?.let { profiles.put(it.getJSONObject("profile")) }
+            read(id)?.let { record ->
+                val profile = record.getJSONObject("profile")
+                val session = record.optJSONObject("session")
+                if (session != null && System.currentTimeMillis() - session.optLong("at") in 0L until 7200000L) {
+                    profile.put("resumable", true)
+                }
+                profiles.put(profile)
+            }
         }
         return profiles
     }
@@ -52,9 +59,29 @@ internal class Vault(context: Context) {
         return ""
     }
 
-    fun save(profile: Profile, secret: String) {
+    fun savedTicket(profile: Profile): JSONObject? {
+        val stored = read(profile.id) ?: return null
+        if (!Profile.parse(stored.getJSONObject("profile")).sameCredentials(profile)) return null
+        val ticket = stored.optJSONObject("session") ?: return null
+        if (System.currentTimeMillis() - ticket.optLong("at") !in 0L until 7200000L) return null
+        return ticket
+    }
+
+    fun updateTicket(profile: Profile, ticket: JSONObject?) {
+        if (!profile.remember || profile.token) return
+        val record = read(profile.id) ?: return
+        if (!Profile.parse(record.getJSONObject("profile")).sameCredentials(profile)) return
+        if (ticket == null) record.remove("session") else record.put("session", ticket)
+        storeRecord(profile, record)
+    }
+
+    fun save(profile: Profile, secret: String, ticket: JSONObject?) {
         val record = JSONObject().put("profile", profile.json())
-        if (profile.remember) record.put("secret", secret)
+        if (profile.remember) record.put("secret", secret).put("session", ticket)
+        storeRecord(profile, record)
+    }
+
+    private fun storeRecord(profile: Profile, record: JSONObject) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key)
         cipher.updateAAD(profile.id.toByteArray())

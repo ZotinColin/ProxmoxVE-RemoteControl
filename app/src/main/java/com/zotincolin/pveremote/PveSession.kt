@@ -1,5 +1,6 @@
 package com.zotincolin.pveremote
 
+import okhttp3.Call
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -11,6 +12,8 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.Closeable
+import java.io.OutputStream
+import java.util.Base64
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
@@ -55,7 +58,9 @@ internal fun HttpUrl.api(path: String, query: JSONObject? = null): HttpUrl {
 }
 
 /** The client, its pool, cookies and optional pin are exclusive to this login. */
-internal class PveSession(val profile: Profile) : Closeable {
+internal class PveSession(profile: Profile) : Closeable {
+    var profile = profile
+        private set
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
@@ -65,44 +70,76 @@ internal class PveSession(val profile: Profile) : Closeable {
         .apply { configurePin(profile) }
         .build()
     private var authorization: String? = null
-    private var cookie: String? = null
-    private var csrf: String? = null
+    @Volatile private var ticket: JSONObject? = null
     @Volatile private var closed = false
 
-    fun login(secret: String, otp: String, challenge: String) {
+    fun discovery(): JSONObject = tls {
+        val realms = request("GET", "/access/domains", JSONObject())
+        val consent = client.newCall(Request.Builder().url(profile.url).build()).execute().use { response ->
+            if (!response.isSuccessful) throw PveError("无法读取服务器登录声明", response.code)
+            val html = response.peekBody(512 * 1024L).string()
+            val encoded = Regex("""ConsentText\s*:\s*['"]([^'"]*)['"]""").find(html)?.groupValues?.get(1)
+            if (encoded.isNullOrEmpty()) "" else String(Base64.getDecoder().decode(encoded.filterNot { it.isWhitespace() }), Charsets.UTF_8)
+        }
+        JSONObject().put("realms", realms).put("consent", consent)
+    }
+
+    fun login(secret: String, otp: String, challenge: String, factor: String = "totp") {
         require(secret.isNotEmpty()) { "请输入密码或令牌密钥" }
-        try {
+        tls {
             if (profile.token) {
                 require(profile.user.all { it.code in 33..126 } && secret.all { it.code in 33..126 }) {
                     "请检查令牌 ID 与密钥，不能包含空格或非 ASCII 字符"
                 }
                 authorization = "PVEAPIToken=${profile.user}=$secret"
                 request("GET", "/cluster/resources", JSONObject().put("type", "node"))
-                return
-            }
-            val params = JSONObject().put("username", profile.user)
-            if (challenge.isNotBlank()) {
-                if (otp.isBlank()) throw PveError("请输入动态口令", challenge = challenge)
-                params.put("tfa-challenge", challenge).put("password", "totp:$otp")
             } else {
-                params.put("password", secret)
-                if (otp.isNotBlank()) params.put("otp", otp)
-            }
-            val result = try {
-                request("POST", "/access/ticket", params) as? JSONObject
-                    ?: throw PveError("服务器未返回登录凭据")
-            } catch (error: PveError) {
-                if (challenge.isNotEmpty() && error.status == 401) {
-                    throw PveError("动态口令错误或已过期", 401, challenge = challenge)
+                val params = JSONObject().put("username", profile.user)
+                if (challenge.isNotBlank()) {
+                    require(factor in setOf("totp", "recovery", "yubico", "webauthn")) { "不支持的验证方式" }
+                    if (otp.isBlank()) throw PveError("请完成二次验证", challenge = challenge)
+                    params.put("tfa-challenge", challenge).put("password", "$factor:$otp")
+                } else {
+                    params.put("password", secret)
+                    if (otp.isNotBlank()) params.put("otp", otp)
                 }
-                throw error
+                val result = try {
+                    request("POST", "/access/ticket", params) as? JSONObject
+                        ?: throw PveError("服务器未返回登录凭据")
+                } catch (error: PveError) {
+                    if (challenge.isNotEmpty() && error.status == 401) {
+                        throw PveError("验证失败或挑战已过期", 401, challenge = challenge)
+                    }
+                    throw error
+                }
+                accept(result)
             }
-            val ticket = result.getString("ticket")
-            if (result.optInt("NeedTFA") == 1 || result.optBoolean("NeedTFA") || ticket.contains("!tfa!")) {
-                throw PveError("请输入动态口令", challenge = ticket)
-            }
-            csrf = result.getString("CSRFPreventionToken")
-            cookie = "PVEAuthCookie=" + URLEncoder.encode(ticket, "UTF-8").replace("+", "%20")
+        }
+    }
+
+    fun accept(result: JSONObject) {
+        val raw = result.getString("ticket")
+        if (result.optInt("NeedTFA") == 1 || result.optBoolean("NeedTFA") || raw.contains("!tfa!")) {
+            throw PveError("请完成二次验证", challenge = raw)
+        }
+        val name = result.optString("username")
+        if (name.isNotEmpty()) profile = profile.copy(user = name)
+        ticket = JSONObject().put("ticket", raw).put("CSRFPreventionToken", result.getString("CSRFPreventionToken"))
+            .put("at", System.currentTimeMillis())
+    }
+
+    fun snapshot(): JSONObject? = ticket
+
+    fun renew() {
+        val old = ticket ?: return
+        val params = JSONObject().put("username", profile.user).put("password", old.getString("ticket"))
+        val result = request("POST", "/access/ticket", params) as JSONObject
+        if (!closed) accept(result)
+    }
+
+    private fun <T> tls(action: () -> T): T {
+        try {
+            return action()
         } catch (error: SSLException) {
             if (profile.fingerprint != null) throw PveError("已固定的服务器证书不匹配或已失效，请核实后重新添加连接")
             val pin = probeFingerprint(profile.url) ?: throw error
@@ -114,8 +151,11 @@ internal class PveSession(val profile: Profile) : Closeable {
         check(!closed) { "连接已关闭" }
         return Request.Builder().url(url).header("Accept", "application/json").apply {
             authorization?.let { header("Authorization", it) }
-            cookie?.let { header("Cookie", it) }
-            if (write) csrf?.let { header("CSRFPreventionToken", it) }
+            ticket?.let {
+                val encoded = URLEncoder.encode(it.getString("ticket"), "UTF-8").replace("+", "%20")
+                header("Cookie", "PVEAuthCookie=$encoded")
+                if (write) header("CSRFPreventionToken", it.getString("CSRFPreventionToken"))
+            }
         }
     }
 
@@ -137,9 +177,22 @@ internal class PveSession(val profile: Profile) : Closeable {
         return execute(authenticated(url, method != "GET").method(method, body).build(), preview)
     }
 
-    fun upload(path: String, body: RequestBody): Any {
+    fun download(path: String, params: JSONObject, target: () -> OutputStream) {
+        val restoredFile = path.matches(Regex("/nodes/[^/]+/storage/[^/]+/file-restore/download"))
+        val taskLog = path.matches(Regex("/nodes/[^/]+/tasks/[^/]+/log")) && params.length() == 1 &&
+            (params.optInt("download") == 1 || params.optBoolean("download"))
+        require(restoredFile || taskLog) { "无效的下载路径或参数" }
+        val request = authenticated(profile.url.api(path, params), false).get().build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw PveError("下载失败 · ${response.code}", response.code)
+            val body = response.body ?: throw PveError("服务器未返回文件")
+            target().use { body.byteStream().copyTo(it, 64 * 1024) }
+        }
+    }
+
+    fun upload(path: String, body: RequestBody, started: (Call) -> Unit): Any {
         require(path.matches(Regex("/nodes/[^/]+/storage/[^/]+/upload"))) { "无效的上传路径" }
-        return execute(authenticated(profile.url.api(path), true).post(body).build())
+        return execute(authenticated(profile.url.api(path), true).post(body).build(), started = started)
     }
 
     fun openSocket(path: String, params: JSONObject, listener: WebSocketListener): WebSocket {
@@ -149,8 +202,10 @@ internal class PveSession(val profile: Profile) : Closeable {
         return client.newWebSocket(request, listener)
     }
 
-    private fun execute(request: Request, preview: Boolean = false): Any {
-        return client.newCall(request).execute().use { response ->
+    private fun execute(request: Request, preview: Boolean = false, started: ((Call) -> Unit)? = null): Any {
+        val call = client.newCall(request)
+        started?.invoke(call)
+        return call.execute().use { response ->
             val payload = try {
                 JSONObject(response.body?.string().orEmpty())
             } catch (_: JSONException) { null }
@@ -178,8 +233,7 @@ internal class PveSession(val profile: Profile) : Closeable {
         closed = true
         client.dispatcher.cancelAll()
         client.connectionPool.evictAll()
-        csrf = null
-        cookie = null
+        ticket = null
         authorization = null
     }
 }

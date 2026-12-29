@@ -41,7 +41,7 @@ internal class ConsoleSockets(private val emit: (Int, String, String) -> Unit) :
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             channels.remove(id, webSocket)
-            emit(id, "close", reason)
+            emit(id, "close", "$code\n$reason")
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {

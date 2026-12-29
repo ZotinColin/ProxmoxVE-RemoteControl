@@ -4,6 +4,9 @@ import {api,bytes,label,enc,native,percent,resourcePath,taskNode,timestamp,useAp
 import {Button,Facts,Field,Group,Metrics,Row,Sheet,State,Status} from '../ui'
 import {choice,Editor,flag,join,Records,Selector,text,yesNo,type Input,type Item} from './shared'
 
+import {FileBrowser} from '../guest/Backup'
+import {PathACL} from './Access'
+import {Prune} from './Prune'
 import {backupType,volumeOwner} from './volume'
 
 const contents:Record<string,string>={iso:'ISO 镜像',vztmpl:'容器模板',backup:'备份',images:'磁盘映像',rootdir:'容器卷',snippets:'片段',import:'导入'}
@@ -43,6 +46,7 @@ export function StorageDetail({resource:r}:{resource:Resource}){
     {view==='settings'&&<>
       {s&&<Facts data={{启用:flag(s.enabled),可用:flag(s.active),共享:flag(s.shared),内容:available.map(t=>contents[t]??t).join('、')}}/>}
       <Button onClick={()=>mode('config')}>编辑集群存储配置</Button>
+      <PathACL path={'/storage/'+r.storage}/>
     </>}
     {view==='files'&&<>
       {!!uploads.length&&<div className="actions infra-actions">
@@ -79,6 +83,10 @@ function Volume({r,v,close,after}:{r:Resource,v:Item,close:()=>void,after:()=>vo
   const attrs=useQuery(backup?path:'')
   const [edit,setEdit]=useState(false)
   const data={...v,...(!Array.isArray(attrs.data)?attrs.data:{})}
+  const [panel,show]=useState('')
+  const id=Number(v.vmid||v.volid.match(/(?:vzdump-(?:qemu|lxc|openvz)-|backup\/(?:ct|vm)\/)(\d+)/)?.[1])
+  if(panel==='prune')return <Prune resource={r} type={backupType(v)!} vmid={id} close={()=>show('')} after={after}/>
+  if(panel==='file')return <FileBrowser node={r.node} storage={r.storage!} volume={v.volid} close={()=>show('')}/>
   const protectedVolume=flag(data.protected)
   if(edit)return <Editor title="编辑备份" onClose={()=>setEdit(false)} after={after} source={data}
     fields={[{key:'notes',label:'备注',kind:'textarea',clear:'empty'},choice('protected','保护备份',yesNo,'0')]}
@@ -96,6 +104,8 @@ function Volume({r,v,close,after}:{r:Resource,v:Item,close:()=>void,after:()=>vo
         <div className="actions infra-actions">
           <Button variant="primary" onClick={()=>{close();open({kind:'restore',node:r.node,volume:v.volid,type:/vzdump-(lxc|openvz)-|backup\/ct\//.test(v.volid)?'lxc':'qemu'})}}>恢复备份</Button>
           <Button disabled={!attrs.data} onClick={()=>setEdit(true)}>编辑属性</Button>
+          {v.format?.startsWith('pbs-')&&<Button onClick={()=>show('file')}>文件恢复</Button>}
+          {id>0&&<Button onClick={()=>show('prune')}>清理此组 · {id}</Button>}
         </div>
       </>}
       {!disk?.blocked&&r.plugintype!=='esxi'&&<Button icon={Trash2} variant="danger" disabled={protectedVolume||backup&&!attrs.data}

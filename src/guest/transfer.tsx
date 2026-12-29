@@ -4,31 +4,36 @@ import {Button, Field, Sheet, State} from '../ui'
 import {diskContent, guestId, nodePath, NextId, NodeField, StorageField, submit, useNodes, useStorage, type Store} from './fields'
 import {acceptsDisks, migrationPlan, type MigrationCaps, type Preconditions} from './preflight'
 
+import {DiskStoreField,Pool,useDiskStores} from './FormParts'
 type Props={resource:Resource,onClose:()=>void}
 export function Clone({resource:r,onClose,template,snapshot}:Props&{template:boolean,snapshot?:string}) {
   const {run}=useApp()
   const [target,setTarget]=useState(r.node)
   const [full,setFull]=useState(true)
-  const {stores,error,reload}=useStorage(target)
   const vm=r.type==='qemu'
+  const {stores,error,reload}=useDiskStores(target,vm)
+  const feature=useQuery<{hasFeature:boolean,nodes?:string[]}>(resourcePath(r)+'/feature',{feature:full?'copy':'clone',snapname:snapshot})
+  const destinations=useNodes().filter(n=>!feature.data?.nodes||feature.data.nodes.includes(n))
   return <Sheet title={snapshot?'从快照克隆':'克隆 '+guestId(r)} onClose={onClose}>
     <form className="stack" onSubmit={submit(v=>{
       void run({title:'克隆到 '+target,detail:(snapshot||guestId(r))+' → '+v.vmid+' · '+v.name,
-        path:resourcePath(r)+'/clone',params:{newid:v.vmid,[vm?'name':'hostname']:v.name,full,
-          target:target===r.node?undefined:target,storage:v.storage||undefined,snapname:snapshot},after:onClose})
+        path:resourcePath(r)+'/clone',params:{newid:v.vmid,[vm?'name':'hostname']:v.name||undefined,full,pool:v.pool||undefined,format:v.format||undefined,
+          target:target===r.node?undefined:target,storage:v.storage||undefined,snapname:snapshot},preflight:async()=>{await api('/cluster/nextid','GET',{vmid:v.vmid})},after:onClose})
     })}>
-      <div className="guest-pair"><NodeField node={target} onChange={setTarget}/><NextId/></div>
+      <div className="guest-pair"><Field label="目标节点"><select required value={target} onChange={e=>setTarget(e.target.value)}>{!destinations.includes(target)&&<option value={target} disabled>选择可用节点</option>}{destinations.map(n=><option key={n}>{n}</option>)}</select></Field><NextId/></div>
       <Field label={vm?'新名称':'新主机名'} hint={target!==r.node?'跨节点克隆需要共享存储':undefined}>
-        <input name="name" required autoCapitalize="none" maxLength={255}/>
+        <input name="name" autoCapitalize="none" maxLength={255}/>
       </Field>
       {template && <Field label="模式"><select value={+full} onChange={e=>setFull(e.target.value==='1')}>
         <option value="1">完整克隆</option><option value="0">链接克隆</option>
       </select></Field>}
       {full && <>
         <State error={error} retry={reload}/>
-        <StorageField key={target} label="目标存储" stores={stores(diskContent(vm))} optional="沿用原存储"/>
+        <DiskStoreField key={target} vm={vm} node={target} stores={stores} optional="沿用原存储"/>
       </>}
-      <Button type="submit" variant="primary">克隆</Button>
+      <Pool/><State {...feature} retry={feature.reload}/>
+      {feature.data&&!feature.data.hasFeature&&<small>当前配置不支持此克隆模式。</small>}
+      <Button type="submit" disabled={!feature.data?.hasFeature||!destinations.includes(target)} variant="primary">克隆</Button>
     </form>
   </Sheet>
 }

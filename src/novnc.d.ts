@@ -6,6 +6,8 @@ declare module '@novnc/novnc' {
     dragViewport:boolean
     clipViewport:boolean
     background:string
+    viewOnly:boolean
+    clipboardPasteFrom(text:string):void
     sendCtrlAltDel():void
     sendKey(sym:number,code?:string,down?:boolean):void
     disconnect():void

@@ -29,9 +29,12 @@ export function NextId() {
   const {resources}=useApp()
   const value=id ?? next.data?.toString() ?? ''
   const conflict=resources.some(r=>r.vmid && +r.vmid===+value)
+  const [checked,verify]=useState('')
+  useEffect(()=>{const timer=setTimeout(()=>verify(value),300);return ()=>clearTimeout(timer)},[value])
+  const check=useQuery(checked===value&&!conflict&&+value>=100?'/cluster/nextid':'',{vmid:value})
   const ref=useRef<HTMLInputElement>(null)
-  useEffect(()=>{ref.current?.setCustomValidity(conflict?'此 ID 已被使用':'')},[conflict])
-  return <Field label="新 ID" hint={conflict?'此 ID 已被使用':next.error && id===undefined?'请手动填写可用 ID':undefined}>
+  useEffect(()=>{ref.current?.setCustomValidity(conflict?'此 ID 已被使用':check.error)},[conflict,check.error])
+  return <Field label="新 ID" hint={conflict?'此 ID 已被使用':check.error||(next.error&&id===undefined?'请手动填写可用 ID':undefined)}>
     <input ref={ref} type="number" inputMode="numeric" min={100} max={999999999} value={value}
       onChange={e=>set(e.currentTarget.value)} name="vmid" required/>
   </Field>

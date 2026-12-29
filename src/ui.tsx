@@ -1,7 +1,7 @@
 import {type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState} from 'react'
 import {glint,useLens} from './glass'
 import {Check, ChevronDown, ChevronRight, LoaderCircle, RefreshCw, X, type LucideIcon} from 'lucide-react'
-import {bytes, clock, percent, resourcePath, useQuery, type Resource} from './core'
+import {bytes, clock, percent, resourcePath, usePreference, useQuery, type Resource} from './core'
 export function Button({icon:Icon,variant='soft',children,className='',type='button',...rest}:ButtonHTMLAttributes<HTMLButtonElement>&{
   icon?:LucideIcon,variant?:'primary'|'danger'|'soft'|'plain'
 }) {
@@ -102,22 +102,61 @@ export function Trend({data,metric='cpu',compare,format=percent}:{data:Sample[],
     select(Math.max(0,Math.min(points.length-1,Math.round((e.clientX-rect.left)/rect.width*(points.length-1)))))
   }
 }
+const chartLabels:Record<string,string>={cpu:'CPU',iowait:'I/O 等待',loadavg:'平均负载',mem:'已用',maxmem:'总量',memhost:'宿主占用',memtotal:'总量',memused:'已用',memavailable:'可用',arcsize:'ZFS ARC',withoutarc:'不含 ARC',netin:'接收',netout:'发送',diskread:'读取',diskwrite:'写入',rootused:'根分区',used:'已用空间',total:'总容量'}
+const colors=['var(--brand)','#3684d8','#20a583','#9565cc','#b58d1d']
 export function Metrics({resource:r}:{resource:Resource}) {
-  const [timeframe,period]=useState('hour'), [metric,show]=useState(r.type==='storage'?'used':'cpu')
-  const series=useQuery<Sample[]>(resourcePath(r)+'/rrddata',{timeframe},60000)
-  const options=r.type==='storage'?{used:'已用空间',total:'总容量'}:r.type==='node'?{cpu:'CPU',memused:'内存',netin:'接收',netout:'发送',rootused:'根分区'}:{cpu:'CPU',mem:'内存',netin:'接收',netout:'发送',diskread:'读取',diskwrite:'写入'}
-  const format=(v:number)=>metric==='cpu'?percent(v):bytes(v)+(/^(net|disk)/.test(metric)?'/s':'')
-  const last=series.data?.filter(i=>i[metric]!=null).at(-1)?.[metric]
-  return <div className="panel pad stack">
-    <div className="metric-head"><div><small>最近采样</small><strong>{last==null?'—':format(last)}</strong></div>
-    <div className="chart-select"><select aria-label="统计时段" value={timeframe} onChange={e=>period(e.target.value)}>
-      {Object.entries({hour:'1 小时',day:'24 小时',week:'7 天',month:'1 个月',year:'1 年'}).map(([v,l])=><option key={v} value={v}>{l}</option>)}
-    </select>
-      {r.type!=='storage'&&<select aria-label="性能指标" value={metric} onChange={e=>show(e.target.value)}>
-        {Object.entries(options).map(([v,l])=><option key={v} value={v}>{l}</option>)}
-      </select>}
-    </div></div>
-    {r.type==='storage'&&<small className="muted">实线 · 已用空间　 虚线 · 总容量 {bytes(series.data?.at(-1)?.total)}</small>}
-    {series.data?<Trend data={series.data} compare={r.type==='storage'?'total':undefined} metric={metric} format={format}/>:<State {...series} retry={series.reload}/>}
+  const [timeframe,period]=usePreference('rrd.time','hour'), [cf,aggregate]=usePreference('rrd.cf','AVERAGE')
+  const series=useQuery<Sample[]>(resourcePath(r)+'/rrddata',{timeframe,cf},60000)
+  const isNode=r.type==='node',isStore=r.type==='storage'
+  const groups:Record<string,string[]>=isStore?{空间:['used','total']}:{
+    CPU:isNode?['cpu','iowait']:['cpu'],内存:isNode?['memused','memtotal','memavailable','arcsize','withoutarc']:['mem','maxmem','memhost'],
+    网络:['netin','netout'],...isNode?{负载:['loadavg'],根分区:['rootused']}:{磁盘:['diskread','diskwrite']},
+    ...Object.fromEntries(['CPU','I/O','内存'].map((k,i)=>[k+' 压力',['some','full'].map(s=>'pressure'+['cpu','io','memory'][i]+s)]))
+  }
+  const [group,choose]=useState(Object.keys(groups)[0])
+  const [zoom,range]=useState<[number,number]>([0,100]),[index,hover]=useState<number>(),[controls,toggle]=useState(false)
+  const all=(series.data||[]).map(p=>p.memused!=null&&p.arcsize!=null?{...p,withoutarc:p.memused-p.arcsize}:p)
+  const points=all.slice(Math.floor(zoom[0]*all.length/100),Math.ceil(zoom[1]*all.length/100))
+  const fields=groups[group].filter(k=>points.some(p=>p[k]!=null&&Number.isFinite(+p[k])))
+  const peak=fields.reduce((max,k)=>points.reduce((n,p)=>Math.max(n,Number(p[k])||0),max),.001)*1.08
+  const current=points[index??points.length-1]??points.at(-1)
+  const stamp=(t:number)=>new Date(t*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
+  const read=(v:number)=>v==null?'—':group==='CPU'||group.endsWith('压力')?percent(v):group==='负载'?Number(v).toFixed(2):bytes(v)+(['网络','磁盘'].includes(group)?'/s':'')
+  const x=(i:number)=>i*320/Math.max(1,points.length-1)
+  function pick(e:React.PointerEvent<SVGSVGElement>){
+    const rect=e.currentTarget.getBoundingClientRect()
+    hover(Math.max(0,Math.min(points.length-1,Math.round((e.clientX-rect.left)/rect.width*(points.length-1)))))
+  }
+  function trace(key:string){
+    return points.map((p,i)=>p[key]==null?'':(points[i-1]?.[key]==null?'M':'L')+x(i)+' '+(92-88*p[key]/peak)).join(' ')
+  }
+  return <div className="panel pad stack metrics-panel">
+    <div className="between">
+      <select aria-label="性能指标" value={group} onChange={e=>choose(e.target.value)}>{Object.keys(groups).map(k=><option key={k}>{k}</option>)}</select>
+      <select aria-label="统计时段" value={timeframe} onChange={e=>{period(e.target.value);range([0,100])}}>
+        {Object.entries({hour:'1 小时',day:'24 小时',week:'7 天',month:'1 个月',year:'1 年'}).map(([v,l])=><option key={v} value={v}>{l}</option>)}
+      </select>
+      <Button onClick={()=>toggle(!controls)} aria-expanded={controls}>{cf==='MAX'?'峰值':'平均'} <ChevronDown size={15}/></Button>
+    </div>
+    {controls&&<>
+      <Tabs items={[{value:'AVERAGE',label:'平均值'},{value:'MAX',label:'最大值'}]} value={cf} onChange={aggregate}/>
+      <div className="between"><small>显示区间 · {zoom.join('–')}%</small><Button variant="plain" onClick={()=>range([0,100])}>重置缩放</Button></div>
+      <div className="between"><input aria-label="起点" type="range" min="0" max="95" value={zoom[0]} onChange={e=>range([Math.min(+e.target.value,zoom[1]-5),zoom[1]])}/>
+        <input aria-label="终点" type="range" min="5" max="100" value={zoom[1]} onChange={e=>range([zoom[0],Math.max(+e.target.value,zoom[0]+5)])}/></div>
+    </>}
+    <State error={series.error} retry={series.reload} loading={series.loading&&!series.data} empty={!fields.length}/>
+    {!!fields.length&&current&&<>
+      <div className="graph-readings">{fields.map((k,i)=><div key={k}><small><i style={{background:colors[i]}}/>{chartLabels[k]??(k.endsWith('some')?'部分停顿':'全部停顿')}</small><strong>{read(current[k])}</strong></div>)}</div>
+      <div className="trend">
+        <svg viewBox="0 0 320 96" preserveAspectRatio="none" aria-label={group+' · '+stamp(current.time)} role="img"
+          onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);pick(e)}} onPointerMove={e=>{if(e.buttons)pick(e)}} onPointerUp={()=>hover(undefined)} onPointerCancel={()=>hover(undefined)}>
+          {[4,48,92].map(h=><path key={h} d={'M0 '+h+'H320'} stroke="var(--grid)" strokeDasharray="3 4"/>)}
+          {fields.map((k,i)=><path key={k} d={trace(k)} fill="none" stroke={colors[i]} strokeDasharray={isStore&&i===1?'5 3':undefined} strokeWidth={i===0?2:1.55} vectorEffect="non-scaling-stroke"/>)}
+          {index!=null&&<path d={'M'+x(index)+' 0V96'} stroke="var(--text)"/>}
+        </svg>
+        {index!=null&&<output style={{left:Math.max(20,Math.min(80,x(index)/3.2))+'%'}}>{stamp(current.time)}</output>}
+        <div><span>{stamp(points[0].time)}</span><span>{stamp(points.at(-1)!.time)}</span></div>
+      </div>
+    </>}
   </div>
 }

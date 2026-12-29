@@ -4,13 +4,15 @@ import {Journal} from './NodeJournal'
 import {PhysicalDisks} from './NodeDisks'
 import {NetworkList} from './NodeNetwork'
 import {Box, Clock3, Cpu, Globe, HardDrive, Layers, Monitor, Package, Play, PlugZap, Power, RotateCcw, Server, ShieldCheck, SquareTerminal, Usb} from 'lucide-react'
-import {bytes,duration,isGuest,label,percent,resourcePath,timestamp,useApp,useQuery,type Resource} from '../core'
+import {useCapabilities,bytes,duration,isGuest,label,percent,resourcePath,timestamp,useApp,useQuery,type Resource} from '../core'
 import {Button,Facts,Group,Metrics,Row,Section,Sheet,State,Status} from '../ui'
 import {Editor,flag,join,Records,Selector,text,type Input,type Item} from './shared'
 
 export function NodeDetail({resource:r}:{resource:Resource}){
   const [view,show]=useState('overview')
   const [repositories,setRepositories]=useState(false)
+  const [upgrade,runUpgrade]=useState(false)
+  const {can}=useCapabilities()
   const base=resourcePath(r)
   const {run,open}=useApp()
   return <div className="stack">
@@ -25,12 +27,17 @@ export function NodeDetail({resource:r}:{resource:Resource}){
       <div className="actions infra-actions">
         <Button icon={Package} onClick={()=>void run({path:base+'/apt/update',title:'更新软件包索引',detail:r.node})}>更新索引</Button>
         <Button onClick={()=>setRepositories(true)}>软件源</Button>
-        <Button icon={SquareTerminal} onClick={()=>open({kind:'console',resource:r})}>终端</Button>
+        {can(base,'Sys.Console')&&can(base,'Sys.Modify')&&<Button icon={SquareTerminal} onClick={()=>runUpgrade(true)}>系统升级</Button>}
+        <Button icon={SquareTerminal} disabled={!can(base,'Sys.Console')||r.status==='offline'} onClick={()=>open({kind:'console',resource:r})}>终端</Button>
       </div>
       <Records title="可更新的软件包" path={base+'/apt/update'} search="搜索软件包"
         row={(pkg,select)=><Row title={pkg.Package} sub={join(pkg.Title,pkg.OldVersion+' → '+pkg.Version)} onClick={select}/>}
         details={(p,close)=><Sheet title={p.Package} onClose={close}><Facts data={{当前版本:p.OldVersion,可用版本:p.Version,架构:p.Arch,来源:p.Origin,优先级:p.Priority,描述:p.Description}}/></Sheet>}/>
     </>}
+    {upgrade&&<Sheet title="打开系统升级终端" onClose={()=>runUpgrade(false)} footer={<>
+      <Button onClick={()=>runUpgrade(false)}>取消</Button>
+      <Button variant="primary" onClick={()=>{runUpgrade(false);open({kind:'console',resource:r,cmd:'upgrade'})}}>打开终端</Button>
+    </>}><p>{r.node} 将运行交互式升级。请先确认备份和管理连接可用，并在终端内核对软件包变更。</p></Sheet>}
     {repositories&&<Repositories path={base+'/apt/repositories'} close={()=>setRepositories(false)}/>}
     {view==='log'&&<Journal base={base}/>}
     {view==='settings'&&<Settings r={r}/>}
@@ -38,20 +45,22 @@ export function NodeDetail({resource:r}:{resource:Resource}){
 }
 
 function Summary({r,show}:{r:Resource,show:(s:string)=>void}){
-  const {open,resources,run}=useApp()
+  const {open,resources,run,permissions:{can}}=useApp()
   const base=resourcePath(r)
   const q=useQuery(base+'/status',undefined,15000)
-  const s=q.data, cpu=s?.cpuinfo
+  const s=q.data, cpu=s?.cpuinfo, kernel=s?.['current-kernel'],boot=s?.['boot-info']
+  const enabled=can(base,'Sys.PowerMgmt')&&!!s?.uptime&&r.status!=='offline'
   const guests=resources.filter(x=>x.node===r.node&&isGuest(x)&&!x.template)
   const count=guests.filter(x=>x.status==='running').length
   const power=(command:'reboot'|'shutdown')=>void run({path:base+'/status',params:{command},danger:true,
     title:(command==='reboot'?'重启节点 ':'关闭节点 ')+r.node,detail:'节点上有 '+count+' 台正在运行的虚拟机或容器。操作会中断服务和管理连接。'})
   return <>
     <div className="actions infra-actions">
-      <Button variant="primary" icon={SquareTerminal} onClick={()=>open({kind:'console',resource:r})}>终端</Button>
-      <Button icon={RotateCcw} onClick={()=>power('reboot')}>重启</Button>
-      <Button icon={Power} onClick={()=>power('shutdown')}>关机</Button>
+      <Button variant="primary" icon={SquareTerminal} disabled={!can(base,'Sys.Console')||r.status==='offline'} onClick={()=>open({kind:'console',resource:r})}>终端</Button>
+      <Button disabled={!enabled} icon={RotateCcw} onClick={()=>power('reboot')}>重启</Button>
+      <Button disabled={!enabled} icon={Power} onClick={()=>power('shutdown')}>关机</Button>
     </div>
+    {r.status==='offline'&&can(base,'Sys.PowerMgmt')&&<Button onClick={()=>void run({title:'唤醒 '+r.node,path:base+'/wakeonlan'})}>网络唤醒</Button>}
     <Metrics resource={r}/>
     <Group>
       <Row icon={Layers} title="虚拟机与容器" end={count+' / '+guests.length+' 运行中'} onClick={()=>show('resources')}/>
@@ -60,10 +69,10 @@ function Summary({r,show}:{r:Resource,show:(s:string)=>void}){
     </Group>
     <State loading={q.loading&&!s} error={q.error} retry={q.reload}/>
     {s&&<Section title="节点信息">
-      <Facts data={{运行时间:duration(s.uptime),处理器:cpu?.model,逻辑核心:cpu?.cpus,
-        CPU:percent(s.cpu),系统负载:s.loadavg?.join('  '),
+      <Facts data={{运行时间:duration(s.uptime),处理器:cpu?.model,逻辑核心:cpu?.cpus,插槽:cpu?.sockets,每插槽核心:cpu?.cores,
+        CPU:percent(s.cpu),'I/O 等待':percent(s.wait),KSM:bytes(s.ksm?.shared),交换空间:bytes(s.swap?.used)+' / '+bytes(s.swap?.total),系统负载:s.loadavg?.join('  '),
         内存:bytes(s.memory?.used)+' / '+bytes(s.memory?.total),根分区:bytes(s.rootfs?.used)+' / '+bytes(s.rootfs?.total),
-        内核:s['current-kernel']?.release??s.kversion,版本:s.pveversion,引导模式:s['boot-info']?.mode}}/>
+        内核:kernel?join(kernel.sysname,kernel.release,kernel.version):s.kversion,版本:s.pveversion,引导模式:join(boot?.mode,flag(boot?.secureboot)?'Secure Boot':'')}}/>
     </Section>}
   </>
 }

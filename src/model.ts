@@ -5,9 +5,11 @@ export type Resource = {
 export type Params = Record<string,string|number|boolean|string[]|undefined>
 export type Profile = {id:string,name:string,url:string,user:string,token:boolean,remember:boolean,fingerprint?:string}
 export type Page =
-  | {kind:'guest'|'node'|'storage'|'console'|'firewall',resource:Resource}
+  | {kind:'guest'|'node'|'storage'|'firewall',resource:Resource,initial?:string}
+  | {kind:'console',resource:Resource,cmd?:'upgrade'|'ceph_install',opts?:string}
   | {kind:'create',type:'qemu'|'lxc',node?:string}
   | {kind:'datacenter',initial?:string} | {kind:'more',category:string}
+  | {kind:'tasks',node:string,vmid?:number}
   | {kind:'task',node:string,upid:string}
   | {kind:'restore',node:string,volume:string,type:'qemu'|'lxc'}
 

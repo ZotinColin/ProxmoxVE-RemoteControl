@@ -4,7 +4,7 @@ import {enc, useApp, useQuery, type Params} from './core'
 import {Button, Field, Row, State} from './ui'
 import {choice, Editor, join, names, note, Records, Selector, text, yesNo, type Input, type Item} from './infra/shared'
 import {Disks, Ceph} from './Disks'
-import {SDNActions, SDNObjects, SDNStatus} from './infra/SDN'
+import {SDNActions, SDNObjects, SDNStatus, NetworkPermissions} from './infra/SDN'
 import {AccessExtras} from './AccessExtras'
 
 export const categories:Record<string,[string,LucideIcon]>={
@@ -18,8 +18,8 @@ export function Extensions({category}:{category:string}){
   const node=selected||nodes.find(n=>n.status==='online')?.node||nodes[0]?.node
   const Part=({disks:Disks,ceph:Ceph,auth:AccessExtras} as Record<string,typeof Disks>)[category]
   if(Part)return <div className="stack">
-    <Field label="节点"><select value={node} onChange={e=>choose(e.target.value)}>{nodes.map(n=><option key={n.node}>{n.node}</option>)}</select></Field>
-    {node?<Part key={node} node={node}/>:<State empty/>}
+    {node&&<Field label="节点"><select value={node} onChange={e=>choose(e.target.value)}>{nodes.map(n=><option key={n.node}>{n.node}</option>)}</select></Field>}
+    {node||category==='auth'?<Part key={node} node={node||''}/>:<State empty/>}
   </div>
   if(category==='metrics')return <MetricsServers/>
   if(category==='mapping')return <Mappings/>
@@ -92,11 +92,11 @@ function SDN(){
   const vnets=useQuery<Item[]>(type==='subnets'?'/cluster/sdn/vnets':'',{pending:1})
   const vnet=net||vnets.data?.[0]?.vnet
   const subnets=type==='subnets'
-  const labels:Record<string,string>={zones:'区域',controllers:'控制器',status:'运行状态',vnets:'VNet',subnets:'子网',ipams:'IPAM',dns:'DNS'}
+  const labels:Record<string,string>={zones:'区域',controllers:'控制器',status:'运行状态',vnets:'VNet',subnets:'子网',ipams:'IPAM',dns:'DNS',permissions:'权限'}
   const path='/cluster/sdn/'+(subnets?'vnets/'+enc(vnet)+'/subnets':type)
   return <div className="stack">
     <Selector labels={labels} value={type} onChange={select}/>
-    {type==='status'?<SDNStatus/>:type==='zones'||type==='controllers'||type==='dns'?
+    {type==='permissions'?<NetworkPermissions/>:type==='status'?<SDNStatus/>:type==='zones'||type==='controllers'||type==='dns'?
       <SDNObjects key={type+revision} kind={type}/>:<>
       {subnets&&<><Field label="VNet"><select value={vnet||''} onChange={e=>setNet(e.target.value)}>{vnets.data?.map(i=><option key={i.vnet}>{i.vnet}</option>)}</select></Field>
         <State {...vnets} empty={!vnets.data?.length} retry={vnets.reload}/></>}

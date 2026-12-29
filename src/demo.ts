@@ -28,7 +28,7 @@ function series(r:Resource,period:string){
   return Array.from({length:61},(_,j)=>{
     const i=j+hosts.indexOf(r.node)*8
     const f= .49+Math.sin(i*.58)*.19+Math.cos(i*1.27)*.1+Math.sin(i*.23)*.08+(i%15===0?.49:i%11===1?.23:0)
-    return {time:now-(60-j)*step,cpu:j<60?(r.cpu??0)*1.36*f:r.cpu,memused:r.mem*(.85+f*.23),mem:r.mem*(.85+f*.23),rootused:r.disk,netin:139167*f,netout:360123*f,diskread:51808*f,diskwrite:85301*f,total:r.maxdisk,used:r.disk*(.97+j*.0005)}
+    return {time:now-(60-j)*step,cpu:j<60?(r.cpu??0)*1.36*f:r.cpu,maxmem:r.maxmem,memtotal:r.maxmem,memavailable:r.maxmem-r.mem,iowait:.012*f,loadavg:1.8*f,pressurecpusome:f*.015,pressureiosome:f*.003,pressureiofull:f*.001,pressurememorysome:f*.01,pressurememoryfull:f*.005,memused:r.mem*(.85+f*.23),mem:r.mem*(.85+f*.23),rootused:r.disk,netin:139167*f,netout:360123*f,diskread:51808*f,diskwrite:85301*f,total:r.maxdisk,used:r.disk*(.97+j*.0005)}
   })
 }
 export async function demoRequest(path:string,method:string,p:Params):Promise<any>{
@@ -62,6 +62,7 @@ export async function demoRequest(path:string,method:string,p:Params):Promise<an
     if(!id)return tasks.filter(t=>t.node===host)
     const task=tasks.find(t=>t.upid===id)!
     if(rest[0]==='status')return {...task,status:task.endtime?'stopped':'running',exitstatus:task.status}
+    if(p.start)return []
     return ['Starting '+task.type+' · '+task.id,task.status?'TASK '+task.status:'Transferred 1.4 GiB / 4.0 GiB'].map((t,n)=>({t,n:n+1}))
   }
   if(kind==='status')return {...node,memory:{used:node.mem,total:node.maxmem},swap:{total:2*GiB,used:0},rootfs:{used:node.disk,total:node.maxdisk},cpuinfo:{model:'AMD Ryzen 7 7735U',cpus:16,cores:8,sockets:1},loadavg:[.62,.73,.58],kversion:'Linux 6.14.11-4-pve',pveversion:'pve-manager/9.1.0'}

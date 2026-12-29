@@ -1,17 +1,20 @@
 import {useState} from 'react'
-import {ArchiveRestore, Camera, Copy, FileText, HardDriveDownload, History, Pencil, Plus, RefreshCw, Trash2} from 'lucide-react'
-import {api, bytes, enc, resourcePath, timestamp, useApp, useQuery, type Resource} from '../core'
+import {Camera, Copy, FileText, History, Pencil, Plus, RefreshCw, Trash2} from 'lucide-react'
+import {api, enc, resourcePath, timestamp, useApp, useCapabilities, useQuery, type Resource} from '../core'
 import {Button, Facts, Field, Group, Row, Section, Sheet, State} from '../ui'
-import {guestId, nodePath, StorageField, storeContent, submit, useStorage, type Config, type Volume} from './fields'
+import {guestId, submit, type Config} from './fields'
 import {agentEnabled, snapshotTree, type Snapshot} from './preflight'
 import {Clone} from './transfer'
 
 type Feature={hasFeature:number|boolean}
 export function Snapshots({resource:r}:{resource:Resource}) {
   const {run}=useApp()
+  const {can}=useCapabilities()
+  const vmPath='/vms/'+r.vmid
+  const modify=can(vmPath,'VM.Snapshot')
   const base=resourcePath(r),path=base+'/snapshot'
   const query=useQuery<Snapshot[]>(path,undefined,5000)
-  const feature=useQuery<Feature>(base+'/feature',{feature:'snapshot'},15000)
+  const feature=useQuery<Feature>(modify?base+'/feature':'',{feature:'snapshot'},15000)
   const items=query.data||[]
   const current=items.find(s=>s.name==='current')
   const [selected,select]=useState('')
@@ -34,7 +37,7 @@ export function Snapshots({resource:r}:{resource:Resource}) {
   }
   return <Section title="快照" action={<div className="actions">
     <Button variant="plain" icon={RefreshCw} aria-label="刷新快照" onClick={reload}/>
-    <Button variant="plain" icon={Plus} disabled={!supported||!!query.error} onClick={()=>{setRam(true);show('new')}}>创建</Button>
+    {modify&&<Button variant="plain" icon={Plus} disabled={!supported||!!query.error} onClick={()=>{setRam(true);show('new')}}>创建</Button>}
   </div>}>
     <State loading={!query.data&&query.loading} error={query.error||feature.error} retry={reload} empty={!items.length}/>
     {feature.data&&!feature.data.hasFeature&&<p className="muted">当前磁盘或设备配置不支持创建快照。</p>}
@@ -49,16 +52,16 @@ export function Snapshots({resource:r}:{resource:Resource}) {
         {snap.description && <p>{snap.description}</p>}
         <Group>
           <Row title="快照配置" icon={FileText} onClick={()=>show('config')}/>
-          <Row title="编辑备注" icon={Pencil} onClick={()=>show('edit')}/>
-          <Row title="克隆" icon={Copy} onClick={()=>show('clone')}/>
-          <Row title="回滚" icon={History} onClick={()=>{
+          {modify&&<Row title="编辑备注" icon={Pencil} onClick={()=>show('edit')}/>}
+          {can(vmPath,'VM.Clone')&&<Row title="克隆" icon={Copy} onClick={()=>show('clone')}/>}
+          {can(vmPath,'VM.Snapshot.Rollback')&&<Row title="回滚" icon={History} onClick={()=>{
             void run({title:'回滚到 '+snap.name,detail:guestId(r)+' 将停止，快照之后的变更将丢失。'+(snap.vmstate?'含内存的快照会自动恢复运行。':''),
               path:target+'/rollback',danger:true,preflight:checkSnapshot,delay:3,after:done})
-          }}/>
-          <Row title="删除快照" icon={Trash2} danger onClick={()=>{
+          }}/>}
+          {modify&&<Row title="删除快照" icon={Trash2} danger onClick={()=>{
             void run({title:'删除快照 '+snap.name,detail:guestId(r)+' 将永久失去此还原点。',path:target,method:'DELETE',
               danger:true,preflight:checkSnapshot,delay:3,after:done})
-          }}/>
+          }}/>}
         </Group>
       </div>
     </Sheet>}
@@ -91,38 +94,4 @@ export function Snapshots({resource:r}:{resource:Resource}) {
   </Section>
 }
 
-export function Backup({resource:r}:{resource:Resource}) {
-  const {run,open}=useApp()
-  const {stores,error,loading,reload}=useStorage(r.node)
-  const available=stores('backup')
-  const [chosen,choose]=useState('')
-  const store=available.find(s=>s.storage===chosen)??available[0]
-  const storage=store?.storage||''
-  const [creating,show]=useState(false)
-  const query=useQuery<Volume[]>(storeContent(r.node,storage),{content:'backup',vmid:r.vmid})
-  const backups=(query.data||[]).filter(v=>!v.vmid||+v.vmid===r.vmid).sort((a,b)=>(b.ctime||0)-(a.ctime||0))
-  const vm=r.type==='qemu'
-  return <div className="stack">
-    <State loading={loading} error={error} retry={reload}/>
-    <StorageField label="备份存储" stores={available} value={storage} onChange={choose}/>
-    <Button icon={HardDriveDownload} disabled={!storage} onClick={()=>show(true)} variant="primary">立即备份</Button>
-    {storage && <Section title="恢复到新 ID" action={<Button variant="plain" icon={RefreshCw} aria-label="刷新备份" onClick={query.reload}/>}>
-      <State {...query} retry={query.reload} empty={!backups.length}/>
-      <Group>{backups.map(v=><Row key={v.volid} title={v.ctime?timestamp(v.ctime):v.volid}
-        icon={ArchiveRestore} sub={[bytes(v.size),v.notes||v.volid].join(' · ')}
-        onClick={()=>open({kind:'restore',volume:v.volid,type:vm?'qemu':'lxc',node:r.node})}/>)}</Group>
-    </Section>}
-    {creating && <Sheet title="立即备份" onClose={()=>show(false)}>
-      <form className="stack" onSubmit={submit(v=>{
-        void run({title:'备份 '+guestId(r),detail:storage+(v.mode==='snapshot'?'':'，备份期间服务将中断。'),
-          path:nodePath(r.node)+'/vzdump',params:{vmid:r.vmid,storage,mode:v.mode,compress:v.compress||undefined,
-            remove:false,'notes-template':v.notes||undefined},danger:v.mode!=='snapshot',after:()=>{show(false);query.reload()}})
-      })}>
-        <Field label="模式"><select name="mode"><option value="snapshot">快照</option><option value="suspend">暂停</option><option value="stop">停止</option></select></Field>
-        {store.type!=='pbs' && <Field label="压缩"><select name="compress"><option value="zstd">ZSTD</option><option value="lzo">LZO</option><option value="gzip">GZIP</option><option value="0">不压缩</option></select></Field>}
-        <Field label="备注"><input name="notes" placeholder={r.name} defaultValue="{{guestname}}"/></Field>
-        <Button type="submit" variant="primary">开始备份</Button>
-      </form>
-    </Sheet>}
-  </div>
-}
+export {Backup} from './Backup'

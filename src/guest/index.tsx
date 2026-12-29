@@ -3,13 +3,17 @@ import {
   ArrowRightLeft, Box, ChevronDown, Copy, Cpu, HardDrive, LayoutTemplate, MemoryStick, Monitor, Moon,
   Network, Pause, Play, Power, RotateCcw, RotateCw, Shield, Square, Terminal, Trash2, type LucideIcon
 } from 'lucide-react'
-import {bytes, duration, percent, resourcePath, useApp, useQuery, type Resource} from '../core'
+import {bytes, duration, percent, resourcePath, timestamp, useCapabilities, useApp, useQuery, type Resource} from '../core'
 import {Button, Facts, Group, Metrics, Row, Section, Sheet, State, Status, Tabs} from '../ui'
-import {guestId, type Config} from './fields'
+import {guestId, submit, type Config} from './fields'
 import {Backup, Snapshots} from './protection'
 import {Clone, Migrate} from './transfer'
 import {DeleteGuest, StopGuest} from './Destructive'
 import {Hardware} from './hardware'
+import {props} from './editorParams'
+import {Tags} from './FormParts'
+import {PathACL} from '../infra/Access'
+import {Replication,HighAvailability} from '../infra/Jobs'
 import './guest.css'
 
 export {CreateGuest, Restore} from './create'
@@ -23,9 +27,11 @@ const powerLabels:Record<string,[string,LucideIcon,string?]>={
   stop:['强制停止',Square,'立即断电，未保存的数据将丢失。']
 }
 
-export function Guest({resource}: {resource:Resource}) {
+export function Guest({resource,initial}: {resource:Resource,initial?:string}) {
   const {open,run,resources}=useApp()
-  const [tab,select]=useState('overview')
+  const [requested,select]=useState(initial||'overview')
+  const {can}=useCapabilities()
+  const allowed=(priv:string)=>can('/vms/'+resource.vmid,'VM.'+priv)
   const [sheet,show]=useState('')
   const close=()=>show('')
   const base=resourcePath(resource)
@@ -35,7 +41,12 @@ export function Guest({resource}: {resource:Resource}) {
   const data=current.data
   const r={...live,...data,vmid:resource.vmid,node:resource.node,type:resource.type} as Resource
   const vm=r.type==='qemu'
+  const meta=props(config.data?.meta)
+  const host=resources.find(n=>n.type==='node'&&n.node===r.node)
   const template=!!+(r.template??config.data?.template??0)
+  const pages=tabs.filter(t=>t.value==='snapshot'?!template&&['Snapshot','Snapshot.Rollback','Audit'].some(allowed):
+    t.value==='backup'?allowed('Backup'):true)
+  const tab=pages.some(t=>t.value===requested)?requested:'overview'
   const paused=['prelaunch','paused','suspended'].includes(r.qmpstatus) || ['paused','suspended'].includes(r.status??'') || r.lock==='suspended'
   const running=r.status==='running'
   const stopped=r.status==='stopped' && !paused
@@ -62,15 +73,15 @@ export function Guest({resource}: {resource:Resource}) {
         {template?<small>模板</small>:<Status value={paused?'paused':r.status}/>}
       </div>
       {r.lock && <small>锁定 · {r.lock}</small>}
-      {template?<Button icon={Copy} variant="primary" onClick={()=>show('clone')}>克隆</Button>:
+      {template?<Button disabled={!allowed('Clone')} icon={Copy} variant="primary" onClick={()=>show('clone')}>克隆</Button>:
       <div className="guest-quick">
-        <Button icon={Terminal} onClick={()=>open({kind:'console',resource:r})} variant="primary" disabled={!running}>控制台</Button>
-        <Button icon={powerLabels[primary][1]} disabled={!active&&!stopped} onClick={()=>act(primary)}>{powerLabels[primary][0]}</Button>
-        <Button icon={ChevronDown} aria-label="更多电源选项" onClick={()=>show('power')} disabled={!active&&!stopped}/>
+        <Button icon={Terminal} onClick={()=>open({kind:'console',resource:r})} variant="primary" disabled={!allowed('Console')}>控制台</Button>
+        <Button icon={powerLabels[primary][1]} disabled={!active&&!stopped||!allowed('PowerMgmt')} onClick={()=>act(primary)}>{powerLabels[primary][0]}</Button>
+        <Button icon={ChevronDown} aria-label="更多电源选项" onClick={()=>show('power')} disabled={!active&&!stopped||!allowed('PowerMgmt')}/>
       </div>}
     </div>
     <State error={current.error} retry={current.reload}/>
-    <Tabs items={template?tabs.filter(t=>t.value!=='snapshot'):tabs} value={tab} onChange={select}/>
+    <Tabs items={pages} value={tab} onChange={select}/>
     {tab==='overview' && <>
       {!template && <>
         <div className="guest-usage panel pad">
@@ -80,6 +91,10 @@ export function Guest({resource}: {resource:Resource}) {
         <Metrics resource={r}/>
       </>}
       <Facts data={{
+        ...(vm?{'宿主内存':bytes(r.memhost)}:{'交换空间':bytes(r.swap)+' / '+bytes(r.maxswap),'无特权':!!Number(config.data?.unprivileged),'系统':config.data?.ostype}),
+        '架构':config.data?.arch||(vm?host?.['host-arch']||'x86_64':'amd64'),
+        'HA':r.hastate||r.ha?.state||(r.ha?.managed?'已管理':'未管理'),
+        ...(template?{'核心':config.data?.cores,'内存':config.data?.memory+' MiB'}:{}),
         '运行时长':duration(r.uptime),'磁盘容量':bytes(r.maxdisk),'磁盘读 / 写':bytes(r.diskread)+' / '+bytes(r.diskwrite),
         '网络收 / 发':bytes(r.netin)+' / '+bytes(r.netout),
         '随节点启动':config.data ? !!+config.data.onboot : undefined,
@@ -87,18 +102,24 @@ export function Guest({resource}: {resource:Resource}) {
         ...(config.data?.description?{'备注':config.data.description}:{})
       }}/>
       <Group>
+        <Row title="实例身份" icon={Copy} sub={r.uid||meta.uid||'尚未注册'} onClick={()=>show('identity')}/>
+        {allowed('Config.Options')&&<Row title="标签" icon={Box} sub={config.data?.tags||'添加标签'} onClick={()=>show('tags')}/>}
+        <Row title="任务历史" icon={RotateCcw} onClick={()=>open({kind:'tasks',node:r.node,vmid:r.vmid!})}/>
         {running && <Row icon={Network} title="网络地址" sub={vm?'QEMU Guest Agent':undefined} onClick={()=>show('ip')}/>}
-        <Row icon={Shield} title="防火墙" onClick={()=>open({kind:'firewall',resource:r})}/>
-        <Row icon={HardDrive} title="备份与恢复" onClick={()=>select('backup')}/>
+        {allowed('Audit')&&<Row icon={Shield} title="防火墙" onClick={()=>open({kind:'firewall',resource:r})}/>}
+        {allowed('Backup')&&<Row icon={HardDrive} title="备份与恢复" onClick={()=>select('backup')}/>}
       </Group>
       <Section title="管理">
         <Group>
-          {!template && <Row icon={Copy} title="克隆" onClick={()=>show('clone')}/>}
-          <Row icon={ArrowRightLeft} title="迁移" onClick={()=>show('migrate')}/>
-          {stopped && !template && <Row icon={LayoutTemplate} title="转换为模板" onClick={()=>{
+          {can('/nodes/'+r.node,'Sys.Console')&&<Row icon={Shield} title="高可用" sub={r.hastate||r.ha?.state} onClick={()=>show('ha')}/>}
+          {allowed('Backup')&&<Row icon={Copy} title="复制计划" onClick={()=>show('replication')}/>}
+          {can('/vms/'+r.vmid,'Permissions.Modify')&&<Row icon={Shield} title="实例权限" onClick={()=>show('acl')}/>}
+          {!template && allowed('Clone') && <Row icon={Copy} title="克隆" onClick={()=>show('clone')}/>}
+          {allowed('Migrate')&&<Row icon={ArrowRightLeft} title="迁移" onClick={()=>show('migrate')}/>}
+          {stopped && allowed('Allocate')&&!template && <Row icon={LayoutTemplate} title="转换为模板" onClick={()=>{
             void run({title:'转换为模板',detail:id+' 转换后不能直接启动，此操作不可撤销。',path:base+'/template',danger:true,after:reload})
           }}/>}
-          {stopped && <Row icon={Trash2} title="删除" danger onClick={()=>show('delete')}/>}
+          {stopped && allowed('Allocate')&& <Row icon={Trash2} title="删除" danger onClick={()=>show('delete')}/>}
         </Group>
       </Section>
     </>}
@@ -108,6 +129,15 @@ export function Guest({resource}: {resource:Resource}) {
     {sheet==='power' && <Sheet title="电源" onClose={close}>
       <Group>{powerMenu.map(key=><Row key={key} title={powerLabels[key][0]} icon={powerLabels[key][1]} danger={!!powerLabels[key][2]} onClick={()=>act(key)}/>)}</Group>
     </Sheet>}
+    {sheet==='acl'&&<Sheet title={'实例权限 · '+id} onClose={close}><PathACL path={'/vms/'+r.vmid}/></Sheet>}
+    {sheet==='ha'&&<Sheet title={'高可用 · '+id} onClose={close}><HighAvailability guest={r}/></Sheet>}
+    {sheet==='replication'&&<Sheet title={'复制计划 · '+id} onClose={close}><Replication vmid={r.vmid}/></Sheet>}
+    {sheet==='identity'&&<Sheet title="实例身份" onClose={close}><div className="stack">
+      <Facts data={{'唯一 ID':r.uid||meta.uid,'注册时间':meta.rtime?timestamp(+meta.rtime/1000):undefined,'创建时间':meta.ctime?timestamp(+meta.ctime):undefined}}/>
+      {(r.uid||meta.uid)&&<Button onClick={()=>void navigator.clipboard.writeText(r.uid||meta.uid)}>复制唯一 ID</Button>}
+    </div></Sheet>}
+    {sheet==='tags'&&<Sheet title="标签" onClose={close}><form className="stack" onSubmit={submit(v=>void run({title:'修改标签',path:base+'/config',method:vm?'POST':'PUT',params:v.tags?{tags:v.tags}:{delete:'tags'},after:()=>{reload();close()}}))}>
+      <Tags value={config.data?.tags}/><Button type="submit" variant="primary">保存</Button></form></Sheet>}
     {sheet==='ip' && <Addresses base={base} vm={vm} onClose={close}/>}
     {sheet==='clone' && <Clone resource={r} template={template} onClose={close}/>}
     {sheet==='migrate' && <Migrate resource={r} onClose={close}/>}
@@ -125,7 +155,7 @@ function Usage({icon:Icon,label,ratio,sub}:{icon:LucideIcon,label:string,ratio?:
   </div>
 }
 
-type Address={name:string,'ip-addresses'?:{'ip-address':string,prefix?:number}[],inet?:string,inet6?:string}
+type Address={name:string,hwaddr?:string,'hardware-address'?:string,'ip-addresses'?:{'ip-address':string,prefix?:number}[],inet?:string,inet6?:string}
 function Addresses({base,vm,onClose}:{base:string,vm:boolean,onClose:()=>void}) {
   const query=useQuery(base+(vm?'/agent/network-get-interfaces':'/interfaces'))
   const interfaces:Address[]=(vm?query.data?.result:query.data) || []
@@ -133,7 +163,7 @@ function Addresses({base,vm,onClose}:{base:string,vm:boolean,onClose:()=>void}) 
     <State {...query} retry={query.reload} empty={!interfaces.length}/>
     <Group>{interfaces.map(i=>{
       const ips=i['ip-addresses']?.map(a=>a['ip-address']+(a.prefix!=null?'/'+a.prefix:''))
-      return <Row key={i.name} title={i.name} sub={(ips?.length?ips:[i.inet,i.inet6].filter(Boolean)).join(' · ')||'—'}/>
+      return <Row key={i.name} title={i.name} sub={[i.hwaddr||i['hardware-address'],...(ips?.length?ips:[i.inet,i.inet6])].filter(Boolean).join(' · ')||'—'}/>
     })}</Group>
   </Sheet>
 }

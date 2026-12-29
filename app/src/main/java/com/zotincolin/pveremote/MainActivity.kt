@@ -14,8 +14,17 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResult
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.credentials.CredentialManager
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +46,30 @@ class MainActivity : ComponentActivity() {
         val callback = upload
         upload = null
         callback?.invoke(uri)
+    }
+    private val writer = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
+        val callback = upload
+        upload = null
+        callback?.invoke(if (result.resultCode == RESULT_OK) result.data?.data else null)
+    }
+
+    private fun usePasskey(json: String, register: Boolean, callback: (String?) -> Unit) {
+        lifecycleScope.launch {
+            val response = runCatching {
+                val manager = CredentialManager.create(this@MainActivity)
+                if (register) {
+                    val request = CreatePublicKeyCredentialRequest(requestJson = json)
+                    val result = manager.createCredential(context = this@MainActivity, request = request)
+                    (result as? CreatePublicKeyCredentialResponse)?.registrationResponseJson
+                } else {
+                    val options = GetPublicKeyCredentialOption(requestJson = json)
+                    val request = GetCredentialRequest(credentialOptions = listOf(options))
+                    val result = manager.getCredential(context = this@MainActivity, request = request)
+                    (result.credential as? PublicKeyCredential)?.authenticationResponseJson
+                }
+            }.getOrNull()
+            callback(response)
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -104,7 +137,17 @@ class MainActivity : ComponentActivity() {
                 check(upload == null) { "正在选择文件" }
                 picker.launch(arrayOf("*/*"))
                 upload = callback
-            }
+            },
+            createFile = { name, mime, callback ->
+                check(upload == null) { "正在选择文件" }
+                writer.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = mime
+                    putExtra(Intent.EXTRA_TITLE, name)
+                })
+                upload = callback
+            },
+            passkey = ::usePasskey
         )
         WebViewCompat.addWebMessageListener(web, "Native", setOf(ORIGIN)) { _, message, _, main, _ ->
             if (main) message.data?.let { bridge.receive(it) }

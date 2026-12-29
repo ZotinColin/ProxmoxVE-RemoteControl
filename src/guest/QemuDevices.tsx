@@ -1,8 +1,10 @@
 import {useState} from 'react'
 import {ArrowDown, ArrowUp} from 'lucide-react'
-import {useQuery, type Params} from '../core'
+import {enc,useQuery, type Params} from '../core'
 import {Button, Field, Group, Sheet, State, Tabs} from '../ui'
 import {Check, nodePath, submit, type Config} from './fields'
+import {Choice,Fold} from './FormParts'
+import {props,propString,subset} from './editorParams'
 import {bootDevices, freeSlot, passthroughValue} from './params'
 
 type Props={
@@ -29,6 +31,7 @@ export function BootOrder({config,close,save,advanced}:Props&{advanced:()=>void}
   </>}>
     <div className="stack">
       {!config.boot&&<small>当前使用系统默认顺序，保存后按下方勾选顺序启动。</small>}
+      {config.bios==='ovmf'&&!config.rng0&&order.some(k=>k.startsWith('net'))&&<p className="danger-text">OVMF 网络引导建议添加 VirtIO RNG。</p>}
       {!order.length&&<p className="danger-text">没有启用启动设备，虚拟机可能无法启动。</p>}
       <Group>{rows.map((key,i)=>{
         const active=i<order.length
@@ -76,26 +79,29 @@ function options(rows:Device[],node:string,pci:boolean,mapped:boolean,port:boole
   })
 }
 
-export function Passthrough({node,config,close,save}:Props&{node:string}) {
-  const [kind,setKind]=useState('usb')
+export function Passthrough({node,config,close,save,slot}:Props&{node:string,slot?:string}) {
+  const [kind,setKind]=useState(slot?.startsWith('hostpci')?'pci':'usb')
+  const current=props(slot?config[slot]:'','host')
   const [source,setSource]=useState('host')
   const [picked,select]=useState('')
   const [search,find]=useState('')
   const pci=kind==='pci',mapped=source==='mapping',port=source==='port'
-  const key=freeSlot(config,pci?'hostpci':'usb')
+  const key=slot||freeSlot(config,pci?'hostpci':'usb')
   const list=useQuery<Device[]>(mapped?'/cluster/mapping/'+kind:nodePath(node)+'/hardware/'+kind,
     mapped?{'check-node':node}:undefined)
   const available=options(list.data||[],node,pci,mapped,port)
     .filter(d=>line(d.title,d.sub,d.id).toLowerCase().includes(search.trim().toLowerCase()))
   const selected=available.find(d=>d.id===picked&&!d.disabled)
+  const mdev=useQuery<{type:string,name:string}[]>(pci&&selected?nodePath(node)+'/hardware/pci/'+enc(selected.id)+'/mdev':'')
   function changeSource(v:string) {setSource(v);select('');find('')}
-  return <Sheet title="添加直通设备" onClose={close}>
+  return <Sheet title={slot?'改绑 '+slot:'添加直通设备'} onClose={close}>
     <form className="stack" onSubmit={submit(v=>{
       if(!selected||!key)return
-      const value=passthroughValue(selected.id,mapped,pci,v)
+      const value=propString({...props(passthroughValue(selected.id,mapped,pci,v)),...subset(v,'pci.')})
       save('添加直通设备 '+key,{[key]:value},true,[node+' · '+selected.title,value,selected.warning,passthroughRisk].filter(Boolean).join('\n'))
     })}>
-      <Tabs items={[{value:'usb',label:'USB'},{value:'pci',label:'PCI'}]} value={kind} onChange={v=>{setKind(v);changeSource('host')}}/>
+      {!slot&&<Tabs items={[{value:'usb',label:'USB'},{value:'pci',label:'PCI'}]} value={kind} onChange={v=>{setKind(v);changeSource('host')}}/>}
+      {!pci&&key&&<Button onClick={()=>save('添加 SPICE USB 重定向端口',{[key]:'spice'})}>添加 SPICE 重定向端口</Button>}
       <Field label="来源"><select value={source} onChange={e=>changeSource(e.target.value)}>
         <option value="host">{pci?'PCI 地址':'USB 设备 ID'}</option>
         {!pci&&<option value="port">USB 端口</option>}
@@ -112,6 +118,12 @@ export function Passthrough({node,config,close,save}:Props&{node:string}) {
           {d.warning&&<small className="danger-text">{d.warning}</small>}
         </span>
       </label>)}</Group>
+      {pci&&selected&&<Fold title="GPU、ROM 与标识">
+        <Choice name="pci.mdev" label="MDev 类型" choices={{'':'不使用',...Object.fromEntries((mdev.data||[]).map(t=>[t.type,t.name||t.type]))}}/>
+        <Choice name="pci.x-vga" label="主 GPU" initial={current['x-vga']}/>
+        <Choice name="pci.rombar" label="ROM BAR" initial={current.rombar}/>
+        {['romfile','vendor-id','device-id','sub-vendor-id','sub-device-id'].map(k=><Field key={k} label={k}><input name={'pci.'+k} defaultValue={current[k]}/></Field>)}
+      </Fold>}
       <Button type="submit" disabled={!key||!selected} variant="primary">{!key?'没有可用插槽':selected?'添加 '+key:'选择设备'}</Button>
     </form>
   </Sheet>

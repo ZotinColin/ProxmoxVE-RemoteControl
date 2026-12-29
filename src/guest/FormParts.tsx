@@ -1,4 +1,4 @@
-import {useId, useState, type ReactNode} from 'react'
+import {useState, type ReactNode} from 'react'
 import {FileUp} from 'lucide-react'
 import {native,useApp,useQuery} from '../core'
 import {Button,Field,State} from '../ui'
@@ -68,13 +68,13 @@ export function useDiskStores(node:string,vm:boolean){
   const q=useQuery<DiskStore[]>(node?nodePath(node)+'/storage':'',{format:true,content:vm?'images':'rootdir'})
   return {...q,stores:(q.data||[]).filter(s=>s.active!==0&&s.content?.split(',').some(t=>(vm?['images','vm-vol']:['rootdir','ct-vol']).includes(t)))}
 }
-export function DiskStoreField({node,vm,stores,prefix='',existing=false,optional}:{node:string,vm:boolean,stores:DiskStore[],prefix?:string,existing?:boolean,optional?:string}){
+export function DiskStoreField({node,vm,stores,prefix='',existing=false,optional,onStore}:{onStore?:(s:DiskStore)=>void,node:string,vm:boolean,stores:DiskStore[],prefix?:string,existing?:boolean,optional?:string}){
   const [choice,set]=useState<string>()
   const volume=choice??(optional?'':stores[0]?.storage||'')
   const store=stores.find(s=>s.storage===volume)
   const list=useQuery<{volid:string}[]>(store?.select_existing&&existing?nodePath(node)+'/storage/'+encodeURIComponent(volume)+'/content':'',{content:'images'})
   return <>
-    <StorageField label="目标存储" stores={stores} value={volume} name={prefix+'storage'} onChange={set} optional={optional}/>
+    <StorageField label="目标存储" stores={stores} value={volume} name={prefix+'storage'} onChange={value=>{set(value);const item=stores.find(s=>s.storage===value);if(item)onStore?.(item)}} optional={optional}/>
     {vm&&store?.formats&&!store.select_existing&&<Choice key={volume} name={prefix+'format'} label="磁盘格式" choices={store.formats.supported} initial={store.formats.default}/>}
     {!!store?.select_existing&&existing&&<>
       <State {...list} retry={list.reload}/>
@@ -82,39 +82,40 @@ export function DiskStoreField({node,vm,stores,prefix='',existing=false,optional
     </>}
   </>
 }
-export function Compute({vm,node,c={},arch}:{vm:boolean,node:string,c?:Config,arch?:string}){
+export function Compute({vm,node,c={},arch,cpuAllowed=true,memoryAllowed=true}:{vm:boolean,node:string,c?:Config,arch?:string,cpuAllowed?:boolean,memoryAllowed?:boolean}){
   const cpu=props(c.cpu,'cputype')
+  const host=useApp().resources.find(n=>n.type==='node'&&n.node===node)
+  const hostArch=host?.['host-arch']||'x86_64'
+  const emulated=arch&&arch!==hostArch||c.kvm===0
   const [sockets,socket]=useState(String(c.sockets||1)),[cores,core]=useState(String(c.cores|| (vm?2:'')))
   const models=useQuery<{name:string,custom?:number}[]>(vm?nodePath(node)+'/capabilities/qemu/cpu':'',{arch})
-  const flags=useQuery<{name:string}[]>(vm?nodePath(node)+'/capabilities/qemu/cpu-flags':'',{arch})
+  const flags=useQuery<{name:string}[]>(vm?nodePath(node)+'/capabilities/qemu/cpu-flags':'',{arch,accel:emulated?'tcg':'kvm'})
   const active=Object.fromEntries((cpu.flags||'').split(';').filter(Boolean).map(f=>[f.slice(1),f[0]]))
   const names=[...new Set([...Object.keys(active),...(flags.data||[]).map(f=>f.name)])]
-  const choices=[...new Set([arch==='aarch64'?'max':'x86-64-v2-AES','host',...(models.data||[]).map(m=>m.custom&&!m.name.startsWith('custom-')?'custom-'+m.name:m.name)])]
+  const choices=[...new Set([arch==='aarch64'?emulated?'max':'host':'x86-64-v2-AES',...(!emulated?['host']:[]),...(models.data||[]).map(m=>m.custom&&!m.name.startsWith('custom-')?'custom-'+m.name:m.name)])]
   return <>
     <div className="guest-pair">
-      {vm&&<Field label="CPU 插槽"><input type="number" required min={1} max={16} name="sockets" value={sockets} onChange={e=>socket(e.target.value)}/></Field>}
-      <Field label={vm?'每插槽核心':'CPU 核心'}><input name="cores" type="number" min={1} required={vm} placeholder="不限" value={cores} onChange={e=>core(e.target.value)}/></Field>
-      <Num label="内存 (MiB)" name="memory" min={16} initial={props(c.memory,'current').current||(vm?4096:512)} required/>
-      {!vm&&<Num label="交换空间 (MiB)" name="swap" initial={c.swap??512}/>}
+      {cpuAllowed&&vm&&<Field label="CPU 插槽"><input type="number" required min={1} max={16} name="sockets" value={sockets} onChange={e=>socket(e.target.value)}/></Field>}
+      {cpuAllowed&&<Field label={vm?'每插槽核心':'CPU 核心'}><input name="cores" type="number" min={1} required={vm} placeholder="不限" value={cores} onChange={e=>core(e.target.value)}/></Field>}
+      {memoryAllowed&&<Num label="内存 (MiB)" name="memory" min={16} initial={props(c.memory,'current').current||(vm?4096:512)} required/>}
+      {memoryAllowed&&!vm&&<Num label="交换空间 (MiB)" name="swap" initial={c.swap??512}/>}
     </div>
-    {vm&&<Choice label={'CPU 型号 · 共 '+Number(sockets||0)*Number(cores||0)+' 核'} choices={choices} name="cpu" initial={cpu.cputype|| (c.memory?'kvm64':choices[0])}/>}
-    <Fold title="CPU 限额与调度">
+    {cpuAllowed&&vm&&<Choice label={'CPU 型号 · 共 '+Number(sockets||0)*Number(cores||0)+' 核'} choices={choices} name="cpu" initial={cpu.cputype|| (c.memory?'kvm64':choices[0])}/>}
+    {cpuAllowed&&<Fold title="CPU 限额与调度">
       <div className="guest-pair">
         <Num name="cpulimit" label="上限（核）" initial={c.cpulimit} max={vm?128:8192} step="any" placeholder="0 不限"/>
         <Num name="cpuunits" label="权重" min={vm?1:0} max={vm?262144:500000} initial={c.cpuunits} placeholder="100（v2）"/>
         {vm&&<><Num name="vcpus" label="在线 vCPU" min={1} max={+sockets*+cores} initial={c.vcpus}/><Choice label="NUMA" name="numa" initial={c.numa}/></>}
       </div>
       {vm&&<Field label="CPU 亲和性" hint="留空使用所有核心，例如 0-3,6"><input name="affinity" defaultValue={c.affinity} autoCapitalize="none"/></Field>}
-    </Fold>
-    {vm&&<>
-      <Fold title="内存气球、份额与 KSM"><Num name="balloon" label="最小内存 (MiB)" hint="0 禁用气球，留空使用默认值" initial={c.balloon}/>
+    </Fold>}
+    {memoryAllowed&&vm&&<Fold title="内存气球、份额与 KSM"><Num name="balloon" label="最小内存 (MiB)" hint="0 禁用气球，留空使用默认值" initial={c.balloon}/>
         <Num name="shares" label="内存份额" initial={c.shares} max={50000}/><Choice label="允许 KSM 去重" name="allow-ksm" initial={c['allow-ksm']}/>
-      </Fold>
-      <Fold title="CPU 标志">
+    </Fold>}
+    {cpuAllowed&&vm&&<Fold title="CPU 标志">
         <State error={flags.error} retry={flags.reload} empty={!flags.loading&&!names.length}/>
         <div className="guest-pair">{names.map(k=><Choice key={k} name={'flag.'+k} label={k} initial={active[k]} choices={{'':'默认','+':'启用','-':'禁用'}}/>)}</div>
-      </Fold>
-    </>}
+    </Fold>}
   </>
 }
 export function Addresses({initial,prefix='',cloud=false}:{initial:Record<string,string>,prefix?:string,cloud?:boolean}){
@@ -122,7 +123,7 @@ export function Addresses({initial,prefix='',cloud=false}:{initial:Record<string
 }
 function Ip({initial:v,suffix:s,prefix:p,cloud}:{suffix:string,initial:Record<string,string>,prefix:string,cloud:boolean}){
   const val=v['ip'+s]
-  const mode=val?.includes('/')?'static':val??(!cloud&&!s?'dhcp':'')
+  const mode=val?.includes('/')?'static':val??(!cloud&&!s&&!Object.keys(v).length?'dhcp':'')
   const [fixed,set]=useState(mode==='static')
   const family=s?'IPv6':'IPv4'
   return <>

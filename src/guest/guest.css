@@ -20,3 +20,11 @@
 .guest-checks>.danger-text {border-color:var(--danger)}
 .guest-snap+.guest-snap {border-top:1px solid var(--line)}
 .guest-snap:not(:first-child) .row>svg:first-child {color:var(--accent)}
+.guest-fold {min-width:0}
+.guest-fold summary {padding:10px 0;cursor:pointer;color:var(--accent);font-weight:550}
+.guest-fold[open] > .stack {padding:8px 0}
+.guest-wizard [hidden] {display:none!important}
+.guest-progress {display:flex;gap:4px;overflow:auto}
+.guest-progress button {background:transparent;min-width:48px;flex:1;line-height:1.2;font-size:.8rem;padding:7px 2px;border:0;color:var(--muted);border-bottom:3px solid var(--line)}
+.guest-progress button[aria-current] {border-color:var(--accent);color:var(--accent)}
+.guest-pre {white-space:pre-wrap;word-break:break-all;user-select:text;font-size:.85rem}

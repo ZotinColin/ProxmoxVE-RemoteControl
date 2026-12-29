@@ -3,6 +3,7 @@ import {FileDiff, Plus, RefreshCw, Trash2} from 'lucide-react'
 import {enc, useApp, useQuery} from '../core'
 import {Button, Field, Group, Row, Section, Sheet, State, Status} from '../ui'
 import {join, Records, type Item} from './shared'
+import {PathACL} from './Access'
 import {stringValue} from './params'
 import {idKey, kinds, objectId, parseRoute, sdnParams, sdnValues, splitList, validateSDN, type Kind, type Values} from './sdnConfig'
 
@@ -247,4 +248,23 @@ function Routes({value='',onChange}:{value?:string,onChange:(s:string)=>void}){
       <Button variant="danger" onClick={()=>save(routes.filter((_,n)=>n!==i))}>移除路由</Button>
     </div>)}</div>
   </Section>
+}
+
+export function NetworkPermissions(){
+  const zones=useQuery<Item[]>(root+'/zones',{running:1})
+  const nets=useQuery<Item[]>(root+'/vnets',{running:1})
+  const [target,pick]=useState('')
+  const first=zones.data?.[0]?.zone
+  const path=target||(first?'/sdn/zones/'+first:'')
+  if(!first)return <State {...zones} retry={zones.reload} empty/>
+  return <>
+    <Field label="授权对象"><select value={path} onChange={e=>pick(e.target.value)}>
+      {(zones.data||[]).map(z=><optgroup label={z.zone} key={z.zone}>
+        <option value={'/sdn/zones/'+z.zone}>{z.zone} · 整个区域</option>
+        {nets.data?.filter(n=>n.zone===z.zone).map(n=><option value={'/sdn/zones/'+z.zone+'/'+n.vnet} key={n.vnet}>{join(z.zone,n.vnet)}</option>)}
+      </optgroup>)}
+    </select></Field>
+    <State {...nets} retry={nets.reload}/>
+    <PathACL key={path} path={path} vlan={path.split('/').length===5}/>
+  </>
 }

@@ -1,8 +1,8 @@
 import {useState} from 'react'
 import {CalendarClock,FileText,Layers,Play,RefreshCw,Server} from 'lucide-react'
-import {api,enc,isGuest,label,timestamp,useApp,useQuery} from '../core'
+import {api,duration,enc,isGuest,label,timestamp,useApp,useQuery,type Resource} from '../core'
 import {Button,Facts,Field,Group,Row,Sheet,State,Status} from '../ui'
-import {backupNowParams} from './params'
+import {stringValue,backupNowParams} from './params'
 import {choice,Editor,flag,join,Log,names,note,Records,Selector,text,yesNo,type Input,type Item} from './shared'
 
 function useTargets(){
@@ -19,6 +19,33 @@ const enabled=(on:boolean)=><Status value={on?'enabled':'disabled'}/>
 const disabled=choice('disable','禁用',yesNo,'0')
 type EditProps={item:Item,close:()=>void,reload:()=>void}
 
+const property=(raw:Item|string|undefined,defaultKey='enabled')=>typeof raw==='object'?raw:Object.fromEntries(String(raw||'').split(',').filter(Boolean).map(x=>x.includes('=')?x.split('='):[defaultKey,x]))
+const retention:Record<string,string>={last:'最近',hourly:'每小时',daily:'每天',weekly:'每周',monthly:'每月',yearly:'每年'}
+
+function Calendar({schedule}:{schedule:string}){
+  const [show,open]=useState(false)
+  const q=useQuery<Item[]>(show&&schedule?'/cluster/jobs/schedule-analyze':'',{schedule,iterations:6})
+  return <><Button disabled={!schedule} onClick={()=>open(true)}>预览下次触发时间</Button>
+    {show&&<Sheet title={schedule} onClose={()=>open(false)}><State {...q} retry={q.reload}/>
+      <Group>{q.data?.map(v=><Row key={v.timestamp} title={timestamp(v.timestamp)} sub={v.utc}/>)}</Group></Sheet>}</>
+}
+function Volumes({path}:{path:string}){
+  const [show,open]=useState(false),[filter,set]=useState('all'),[query,find]=useState('')
+  const q=useQuery(show?path+'/included_volumes':'')
+  return <><Button onClick={()=>open(true)}>检查备份磁盘</Button>
+    {show&&<Sheet title="备份磁盘" onClose={()=>open(false)}><div className="stack">
+      <Selector value={filter} onChange={set} labels={{all:'全部',yes:'已纳入',no:'已排除'}}/>
+      <input type="search" aria-label="搜索实例或磁盘" placeholder="搜索实例或磁盘" value={query} onChange={e=>find(e.target.value)}/>
+      <State {...q} retry={q.reload} empty={!q.data?.children?.length}/>
+      {q.data?.children?.map((g:Item)=>{
+        const disks=(g.children||[]).filter((d:Item)=>(filter==='all'||flag(d.included)===(filter==='yes'))&&
+          join(g.id,g.name,d.id,d.name).toLowerCase().includes(query.toLowerCase()))
+        return !!disks.length&&<details key={g.id} open><summary>{join(g.id,g.name)}</summary>
+          <Group>{disks.map((d:Item)=><Row key={d.id} title={join(d.id,d.name)} sub={d.reason} end={flag(d.included)?'纳入':'排除'}/>)}</Group></details>
+      })}
+    </div></Sheet>}</>
+}
+
 export function Backups(){
   const [view,show]=useState('plans')
   return <>
@@ -31,29 +58,61 @@ export function Backups(){
 }
 function BackupEditor({item:b,close,reload}:EditProps){
   const {nodes,stores}=useTargets()
+  const {resources}=useApp()
+  const guests=Object.fromEntries(resources.filter(isGuest).map(g=>[String(g.vmid),join(g.vmid,label(g),g.node)]))
+  const poolIds=[...new Set(resources.filter(g=>g.pool).map(g=>g.pool))]
+  const prune=property(b['prune-backups']),performance=property(b.performance),fleece=property(b.fleecing)
+  const n=(key:string,label:string,min=0):Input=>({key,label,kind:'number',min,clear:'delete'})
   const [now,setNow]=useState(false)
   const path='/cluster/backup'+(b.id?'/'+enc(b.id):'')
   const scope=b.pool?'pool':b.vmid?'vmid':'all'
   const fields:Input[]=[
+    {...text('id','计划 ID','自动生成'),when:()=>!b.id},
     choice('enabled','启用',yesNo,'1'),
     {...text('schedule','执行时间','02:00',true),hint:'例如每天 02:00，或 mon,wed,fri 23:00'},
+    choice('repeat-missed','补跑错过的任务',yesNo),
     {...choice('node','节点',nodes),clear:'delete'},
     Object.keys(stores).length?{...choice('storage','备份存储',stores),required:true}:text('storage','备份存储','local',true),
     {...choice('scope','选择范围',{all:'全部实例',vmid:'指定实例',pool:'资源池'},scope),required:true},
-    {...text('exclude','排除的实例 ID','100,101'),when:v=>v.scope==='all',clear:'delete'},
-    {...text('vmid','实例 ID','100,101',true),when:v=>v.scope==='vmid'},
-    {...text('pool','资源池 ID',undefined,true),when:v=>v.scope==='pool'},
+    {key:'exclude',label:'排除实例',choices:guests,multi:true,when:v=>v.scope==='all',clear:'delete'},
+    {key:'vmid',label:'指定实例',choices:guests,multi:true,required:true,when:v=>v.scope==='vmid'},
+    {...text('pool','资源池 ID',undefined,true),suggestions:poolIds,when:v=>v.scope==='pool'},
     choice('mode','备份模式',{snapshot:'快照',suspend:'挂起',stop:'停止'},'snapshot'),
     choice('compress','压缩方式',{zstd:'Zstandard',gzip:'GZIP',lzo:'LZO',0:'不压缩'},'zstd'),
-    {...text('prune-backups','保留策略','keep-last=3,keep-weekly=2'),clear:'delete'},
+    {...choice('keep-all','全部保留',yesNo),section:'保留策略',clear:'delete',hint:'留空沿用存储的保留策略'},
+    ...Object.entries(retention).map(([k,label])=>({...n('keep-'+k,label+'保留数',1),when:(v:Item)=>v['keep-all']!=='1'})),
+    {...choice('notification-mode','通知方式',{auto:'自动','notification-system':'通知系统','legacy-sendmail':'传统邮件',none:'不通知'}),section:'通知',clear:'delete'},
+    {...text('mailto','收件人邮箱'),clear:'delete',when:v=>!['notification-system','none'].includes(v['notification-mode'])},
+    {...choice('mailnotification','邮件时机',{always:'始终',failure:'失败时'}),clear:'delete',when:v=>!['notification-system','none'].includes(v['notification-mode'])},
+    {...n('zstd','Zstandard 线程数'),section:'性能与存储',when:v=>v.compress==='zstd'},
+    n('workers','QEMU 最大并发工作数',1),
+    choice('fleecingEnabled','启用临时写入区',yesNo),
+    {...text('fleecingStore','临时存储'),suggestions:[...new Set(resources.filter(g=>g.storage).map(g=>g.storage!))],when:v=>v.fleecingEnabled==='1'},
+    {...choice('pbs-change-detection-mode','PBS 变更检测',{legacy:'传统',data:'数据',metadata:'元数据'}),clear:'delete'},
     {...text('bwlimit','带宽限制（KiB/s）'),kind:'number',min:0,clear:'delete'},
     choice('protected','保护备份',yesNo),
     {...text('notes-template','备份备注模板','{{guestname}}'),clear:'delete'},
     note]
-  return <><Editor title={b.id??'新建备份计划'} fields={fields} source={b} onClose={close} after={reload}
+  return <><Editor title={b.id??'新建备份计划'} fields={fields} source={{...b,...prune,workers:performance['max-workers'],fleecingEnabled:fleece.enabled,fleecingStore:fleece.storage}} onClose={close} after={reload}
     request={{title:'保存备份计划',path,method:b.id?'PUT':'POST',detail:'变更保留策略会影响后续备份清理。'}}
+    validate={v=>v.scope==='vmid'&&!v.vmid?'请选择至少一个实例':undefined}
+    renderField={(key,v)=>key==='schedule'?<Calendar schedule={v.schedule}/>:key==='scope'?<small>本次范围 · {resources.filter(g=>isGuest(g)&&(!v.node||g.node===v.node)&&
+      (v.scope==='pool'?g.pool===v.pool:v.scope==='all'?!v.exclude.split(',').includes(String(g.vmid)):v.vmid.split(',').includes(String(g.vmid)))).map(g=>g.vmid).join('、')||'无'}</small>:null}
     transform={(p,v)=>{
       delete p.scope
+      const drop=String(p.delete||'').split(',').filter(k=>k&&!k.startsWith('keep-')&&k!=='workers')
+      const policy=v['keep-all']==='1'?'keep-all=1':Object.keys(retention).map(k=>'keep-'+k).filter(k=>v[k]).map(k=>k+'='+v[k]).join(',')
+      for(const key of Object.keys(p))if(key.startsWith('keep-'))delete p[key]
+      if(policy)p['prune-backups']=policy
+      else if(b['prune-backups'])drop.push('prune-backups')
+      if('workers' in p||performance['max-workers']&&!v.workers){
+        const value=stringValue({...performance,'max-workers':v.workers||undefined})
+        if(value)p.performance=value;else drop.push('performance')
+      }
+      delete p.workers
+      if('fleecingEnabled' in p||v.fleecingEnabled==='1')p.fleecing='enabled='+v.fleecingEnabled+(v.fleecingEnabled==='1'&&v.fleecingStore?',storage='+v.fleecingStore:'')
+      delete p.fleecingEnabled;delete p.fleecingStore
+      p.delete=drop.join(',')||undefined
       if(v.scope==='all')p.all=1
       if(b.id&&v.scope!==scope){
         const removed=[p.delete,b.all?'all':'',b.vmid?'vmid':'',b.pool?'pool':'',b.exclude?'exclude':''].filter(Boolean)
@@ -63,6 +122,7 @@ function BackupEditor({item:b,close,reload}:EditProps){
     }}
     remove={b.id?{path,method:'DELETE',title:'删除备份计划 '+b.id}:undefined}>
     {b['next-run']&&<Facts data={{下次执行:timestamp(b['next-run'])}}/>}
+    {b.id&&<Volumes path={path}/>}
     {b.id&&<Button icon={Play} onClick={()=>setNow(true)}>立即运行已保存的计划</Button>}
   </Editor>
   {now&&<RunBackup job={b} close={close} cancel={()=>setNow(false)}/>}</>
@@ -103,31 +163,47 @@ function RunBackup({job,close,cancel}:{job:Item,close:()=>void,cancel:()=>void})
   </Sheet>
 }
 
-export function Replication(){
-  return <Records title="存储复制" path="/cluster/replication" create="创建"
+export function Replication({vmid}:{vmid?:number}={}){
+  return <Records title="存储复制" path="/cluster/replication" create="创建" filter={r=>!vmid||r.id.startsWith(vmid+'-')}
     row={(r,select)=><Row icon={RefreshCw} title={join(r.id,r.source&&r.source+' → '+r.target||r.target)}
       sub={join(r.schedule??'*/15',r.comment)} end={enabled(!flag(r.disable))} onClick={select}/>}
-    details={(item,close,reload)=><Replica {...{item,close,reload}}/>}/>
+    details={(item,close,reload)=><Replica {...{item,close,reload,vmid}}/>}/>
 }
-function Replica({item:r,close,reload}:EditProps){
+function Replica({item:r,close,reload,vmid}:EditProps&{vmid?:number}){
   const {resources,run}=useApp()
   const {nodes}=useTargets()
   const path='/cluster/replication'+(r.id?'/'+enc(r.id):'')
+  const list=useQuery<Item[]>(r.id?'':'/cluster/replication')
+  const guests=Object.fromEntries(resources.filter(g=>isGuest(g)&&(!vmid||g.vmid===vmid)).map(g=>[String(g.vmid),join(g.vmid,label(g),g.node)]))
   const src=r.source||resources.find(g=>g.vmid===Number(r.id?.split('-')[0]))?.node
   const job=r.id&&src?'/nodes/'+enc(src)+'/replication/'+enc(r.id):''
-  const q=useQuery(job?job+'/status':'')
+  const q=useQuery(job?job+'/status':'',undefined,5000)
   const [log,showLog]=useState(false)
   if(log)return <Sheet title={'复制日志 · '+r.id} onClose={()=>showLog(false)}><Log path={job+'/log'}/></Sheet>
   return <Editor title={r.id||'新建复制计划'} onClose={close} after={reload} source={r}
     fields={[
-      {...text('id','实例 ID 与任务号','100-0',true),when:()=>!r.id},
+      {...choice('guest','实例',guests,vmid?String(vmid):undefined),required:true,when:()=>!r.id},
       {...choice('target','目标节点',nodes),required:true,when:()=>!r.id},
       {...text('schedule','执行时间','*/15'),hint:'*/15 表示每 15 分钟',clear:'delete'},
       {...text('rate','速率限制（MB/s）'),clear:'delete'},disabled,note]}
+    validate={v=>{
+      if(r.id)return
+      if(!list.data)return list.error||'正在检查现有任务'
+      if(resources.find(g=>String(g.vmid)===v.guest)?.node===v.target)return '目标节点不能是源节点'
+      if(list.data.some(t=>t.id.startsWith(v.guest+'-')&&t.target===v.target))return '该实例已有同一目标节点的复制计划'
+    }} transform={(p,v)=>{
+      if(!r.id){
+        let n=0
+        const taken=new Set(list.data?.map(t=>t.id))
+        while(taken.has(v.guest+'-'+n))n++
+        p.id=v.guest+'-'+n;delete p.guest
+      }
+      return p
+    }}
     request={{title:'保存复制计划',path,method:r.id?'PUT':'POST',params:r.id?{}:{type:'local'}}}
     remove={r.id?{path,method:'DELETE',title:'移除复制计划 '+r.id,detail:'目标节点上的副本也将被移除。'}:undefined}>
     {job&&<>
-      <Facts data={{源节点:src,目标:r.target,上次同步:timestamp(q.data?.last_sync),下次同步:timestamp(q.data?.next_sync),错误:q.error||q.data?.error}}/>
+      <Facts data={{源节点:src,目标:r.target,状态:q.data?.remove_job?'等待移除':q.data?.pid?'同步中':q.data?.error?'失败':flag(r.disable)?'已禁用':'等待同步',上次耗时:duration(q.data?.duration),上次同步:timestamp(q.data?.last_sync),下次同步:timestamp(q.data?.next_sync),错误:q.error||q.data?.error}}/>
       <div className="actions">
         <Button icon={Play} onClick={()=>void run({path:job+'/schedule_now',title:'立即安排复制',detail:r.id,after:q.reload})}>立即复制</Button>
         <Button icon={FileText} onClick={()=>showLog(true)}>日志</Button>
@@ -139,20 +215,30 @@ function Replica({item:r,close,reload}:EditProps){
 const haSections={resources:'资源',rules:'规则',status:'状态',groups:'旧版组'}
 type HASection=keyof typeof haSections
 const haKeys={resources:'sid',rules:'rule',groups:'group',status:'id'}
-export function HighAvailability(){
+export function HighAvailability({guest}:{guest?:Resource}={}){
   const [tab,show]=useState('resources')
+  const {resources}=useApp()
+  const sid=guest?(guest.type==='qemu'?'vm:':'ct:')+guest.vmid:undefined
+  const live=useQuery<Item[]>(tab==='resources'?'/cluster/ha/status/current':'',undefined,10000)
   const current=tab as HASection
   const key=haKeys[current]
   return <>
-    <Selector labels={haSections} value={tab} onChange={show}/>
+    {!guest&&<Selector labels={haSections} value={tab} onChange={show}/>}
     {tab==='status'?<Records title="HA 状态" path="/cluster/ha/status/current"
       row={r=><Row title={r.id} sub={join(r.node,r.state)} end={<Status value={r.status}/>}/>}/>:
-      <Records key={tab} title={'HA '+haSections[current]} path={'/cluster/ha/'+tab} create="添加"
-        row={(r,select)=><Row icon={tab==='resources'?Server:Layers} title={r[key]} sub={join(r.type,r.comment)} end={r.state&&<Status value={r.state}/>} onClick={select}/>}
-        details={(item,close,reload)=><HAEditor {...{item,close,reload,tab:current}}/>}/>}
+      <Records key={tab} title={'HA '+haSections[current]} path={'/cluster/ha/'+tab}
+        create={sid&&live.data?.some(x=>x.sid===sid)?undefined:'添加'} filter={r=>!sid||r.sid===sid}
+        row={(r,select)=>{
+          const status=live.data?.find(t=>t.sid===r.sid)
+          const guestInfo=resources.find(g=>g.vmid===Number(r.sid?.split(':')[1]))
+          return <Row icon={tab==='resources'?Server:Layers} title={join(r[key],guestInfo?.name)}
+            sub={join(status?.node||guestInfo?.node,status?.request_state&&'请求 '+status.request_state,status?.crm_state&&'CRM '+status.crm_state,r.comment)}
+            end={(status?.state||r.state)&&<Status value={status?.state||r.state}/>} onClick={select}/>
+        }}
+        details={(item,close,reload)=><HAEditor {...{item,close,reload:()=>{reload();live.reload()},tab:current,sid}}/>}/>}
   </>
 }
-function HAEditor({item,close,reload,tab}:EditProps&{tab:HASection}){
+function HAEditor({item,close,reload,tab,sid}:EditProps&{tab:HASection,sid?:string}){
   const {nodes,guests}=useTargets()
   const {run}=useApp()
   const [target,setTarget]=useState('')
@@ -163,10 +249,11 @@ function HAEditor({item,close,reload,tab}:EditProps&{tab:HASection}){
   const r=q.data??{}
   const nodeList=text('nodes','节点及优先级','pve1:2,pve2:1',true)
   const fields:Input[]=tab==='resources'?[
-    {...choice('sid','实例',guests),required:true,when:()=>!id},
+    {...choice('sid','实例',sid?{[sid]:guests[sid]||sid}:guests,sid),required:true,when:()=>!id},
     choice('state','请求状态',{started:'启动',stopped:'停止',enabled:'启用',disabled:'禁用',ignored:'忽略'},'started'),
     {...text('max_restart','最大重启次数','1'),kind:'number',min:0},
     {...text('max_relocate','最大重定位次数','1'),kind:'number',min:0},
+    choice('failback','恢复后自动回切',yesNo),choice('auto-rebalance','自动再平衡',yesNo),
     {...text('group','旧版 HA 组'),clear:'delete'},note
   ]:tab==='rules'?[
     {...text('rule','规则 ID',undefined,true),when:()=>!id},

@@ -2,6 +2,7 @@ package com.zotincolin.pveremote
 
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.tls.HandshakeCertificates
@@ -149,6 +150,117 @@ class PveSessionTest {
             assertEquals("/api2/json$path?type=any_bridge", server.takeRequest().path)
             assertFalse((session.request("GET", path, params) as JSONObject).has("changes"))
         }
+    }
+
+    @Test
+    fun discoveryReadsRealmsAndConsentWithoutSendingAuthentication() {
+        server.enqueue(MockResponse().setBody("""{"data":[{"realm":"pve","default":1}]}"""))
+        server.enqueue(MockResponse().setBody("""<script>var setup = {ConsentText: 'SGVsbG8='};</script>"""))
+        PveSession(profile).use { session ->
+            val info = session.discovery()
+            assertEquals("pve", info.getJSONArray("realms").getJSONObject(0).getString("realm"))
+            assertEquals("Hello", info.getString("consent"))
+            for (path in listOf("/api2/json/access/domains", "/")) {
+                val request = server.takeRequest()
+                assertEquals(path, request.path)
+                assertNull(request.getHeader("Authorization"))
+                assertNull(request.getHeader("Cookie"))
+            }
+        }
+    }
+
+    @Test
+    fun aRenewedTicketReplacesBothCookieAndCsrfToken() {
+        server.enqueue(MockResponse().setBody("""{"data":{"username":"ops@pve","ticket":"PVE:second","CSRFPreventionToken":"fresh"}}"""))
+        server.enqueue(MockResponse().setBody("""{"data":null}"""))
+        PveSession(profile).use { session ->
+            session.accept(JSONObject().put("ticket", "PVE:first").put("CSRFPreventionToken", "previous"))
+            session.renew()
+            val renewal = server.takeRequest()
+            assertTrue(renewal.body.readUtf8().contains("password=PVE%3Afirst"))
+            assertEquals("PVEAuthCookie=PVE%3Afirst", renewal.getHeader("Cookie"))
+            session.request("PUT", "/nodes/pve/config", JSONObject())
+            val write = server.takeRequest()
+            assertEquals("PVEAuthCookie=PVE%3Asecond", write.getHeader("Cookie"))
+            assertEquals("fresh", write.getHeader("CSRFPreventionToken"))
+        }
+    }
+
+    @Test
+    fun secondFactorUsesTheChosenMethodAndNeverResendsPassword() {
+        PveSession(profile).use { session ->
+            for (factor in listOf("recovery", "yubico", "webauthn")) {
+                server.enqueue(MockResponse().setResponseCode(401).setBody("""{"message":"bad code"}"""))
+                val error = assertThrows(PveError::class.java) {
+                    session.login("secret", "response", "PVE:!tfa!test", factor)
+                }
+                assertEquals("PVE:!tfa!test", error.challenge)
+                val data = server.takeRequest().body.readUtf8()
+                assertTrue(data.contains("password=$factor%3Aresponse"))
+                assertFalse(data.contains("secret"))
+            }
+        }
+    }
+
+    @Test
+    fun downloadOnlyWritesSuccessfulRestoreFilesAndRawTaskLogs() {
+        val path = "/nodes/pve/storage/backup/file-restore/download"
+        server.enqueue(MockResponse().setBody("backup data"))
+        server.enqueue(MockResponse().setResponseCode(403))
+        server.enqueue(MockResponse().setBody("TASK OK"))
+        PveSession(profile).use { session ->
+            val target = java.io.ByteArrayOutputStream()
+            session.download(path, JSONObject().put("filepath", "a+b=")) { target }
+            assertEquals("backup data", target.toString("UTF-8"))
+            assertEquals("a+b=", server.takeRequest().requestUrl!!.queryParameter("filepath"))
+            assertThrows(PveError::class.java) {
+                session.download(path, JSONObject()) { error("unexpected write") }
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                session.download("/access/ticket", JSONObject()) { error("unexpected write") }
+            }
+            val log = "/nodes/pve/tasks/UPID%3Apve%3A123/log"
+            assertThrows(IllegalArgumentException::class.java) {
+                session.download(log, JSONObject()) { error("unexpected write") }
+            }
+            target.reset()
+            session.download(log, JSONObject().put("download", 1)) { target }
+            assertEquals("TASK OK", target.toString("UTF-8"))
+        }
+    }
+
+    @Test
+    fun uploadSendsContentAndChecksumBeforeBinaryWithSelectedFormat() {
+        server.enqueue(MockResponse().setBody("""{"data":"UPID:test"}"""))
+        val message = JSONObject().put("content", "import").put("filename", "router.img")
+            .put("format", "raw").put("checksum-algorithm", "sha256").put("checksum", "a".repeat(64))
+        val body = message.multipartUpload("old.img", "source".toRequestBody())
+        PveSession(profile).use { session ->
+            val path = "/nodes/pve/storage/local/upload"
+            assertEquals("UPID:test", session.upload(path, body) {})
+            val request = server.takeRequest()
+            assertEquals(body.contentLength().toString(), request.getHeader("Content-Length"))
+            val sent = request.body.readUtf8()
+            assertTrue(sent.contains("filename=\"router.img.raw\""))
+            assertTrue(sent.contains("source"))
+            assertTrue(sent.contains("sha256") && sent.contains("a".repeat(64)))
+            val fields = listOf("content", "checksum-algorithm", "checksum", "filename")
+                .map { sent.indexOf("name=\"$it\"") }
+            assertTrue(fields.all { it >= 0 } && fields == fields.sorted())
+            assertThrows(java.io.IOException::class.java) { session.upload(path, body) { it.cancel() } }
+            assertEquals(1, server.requestCount)
+        }
+    }
+
+    @Test
+    fun uploadRejectsWrongExtensionUnsafeNameAndMalformedChecksum() {
+        val params = JSONObject().put("content", "iso")
+        val data = "source".toRequestBody()
+        for (name in listOf("image.ova", "../image.iso", "image\n.iso")) {
+            assertThrows(IllegalArgumentException::class.java) { params.multipartUpload(name, data) }
+        }
+        params.put("checksum-algorithm", "sha256").put("checksum", "bad")
+        assertThrows(IllegalArgumentException::class.java) { params.multipartUpload("test.iso", data) }
     }
 
     @Test(timeout = 15_000)

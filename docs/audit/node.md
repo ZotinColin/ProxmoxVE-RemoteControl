@@ -1,6 +1,6 @@
 # 节点管理差异
 
-基准为 [pve-manager 9.3.1][manager] 和 [proxmox-widget-toolkit 5.2.24][toolkit] 的 Ext JS 桌面前台。对照 [PVE Remote 0.1.2][build] 的真实连接页面与提交逻辑，未连接生产节点验证。已覆盖表示 App 有等效操作，部分覆盖表示存在可用子集或操作结果有差别。只提供终端、外部浏览器或演示数据不算独立管理功能。共核对 **211 项**，已覆盖 93 项、部分覆盖 33 项、未覆盖 85 项。
+基准为 [pve-manager 9.3.1][manager] 和 [proxmox-widget-toolkit 5.2.24][toolkit] 的 Ext JS 桌面前台。对照 [PVE Remote 0.1.3][build] 的真实连接页面与提交逻辑，未连接生产节点验证。已覆盖表示 App 有等效操作，部分覆盖表示存在可用子集或操作结果有差别。只提供终端、外部浏览器或演示数据不算独立管理功能。共核对 **211 项**，已覆盖 119 项、部分覆盖 29 项、未覆盖 63 项。
 
 - [节点菜单][config]受权限和组件版本影响。概况、系统、磁盘等需要 `Sys.Audit`，日志需要 `Sys.Syslog`。更新和软件源可见条件为 `Sys.Audit` 或 `Sys.Modify`，刷新索引、读取待更新包变更日志和修改软件源需 `Sys.Modify`。APT 历史需要 `Sys.Audit`，其终端输出还需要 `Sys.Syslog`。旧版 Web 可能缺少访问日志、APT 历史、VRF 等入口。
 - App 的系统与物理磁盘位于[节点详情][node]。[管理页][extensions]单独提供“认证与证书”和“本地存储池”，可切换目标节点。前者还包含节点订阅。下表按操作本身核对，跨页可完成的操作也计入。
@@ -12,17 +12,17 @@
 | --- | --- | --- | --- |
 | N01 | [重启节点][config] | 已覆盖 | 确认页列出运行中实例数及中断风险，提交 reboot。 [节点电源][power] |
 | N02 | [关闭节点][config] | 已覆盖 | 通过节点状态操作提交 shutdown，关机前再次确认。 [节点电源][power] |
-| N03 | [按电源管理权限和运行状态禁用按钮][config] | 未覆盖 | Web 检查 Sys.PowerMgmt 与 uptime。App 在请求前没有这两项判断。 [节点电源][power] |
-| N04 | [向离线节点发送 Wake-on-LAN 唤醒包][cmd] | 未覆盖 | 有 MAC 地址配置，缺发送按钮和结果反馈。Web 在节点运行中禁用此项。 [系统设置][settings] |
+| N03 | [按电源管理权限和运行状态禁用按钮][config] | 已覆盖 | 按 Sys.PowerMgmt、节点状态及运行时间控制操作。 [实现](../../src/infra/NodeDetail.tsx) |
+| N04 | [向离线节点发送 Wake-on-LAN 唤醒包][cmd] | 已覆盖 | 有权限时可向离线节点发送唤醒命令。 [实现](../../src/infra/NodeDetail.tsx) |
 | N05 | [查看节点运行时长][status] | 已覆盖 | 显示 uptime 换算后的时长。 [节点信息][info] |
 | N06 | [查看 CPU 使用率与平均负载][status] | 已覆盖 | 提供百分比和 loadavg 三个值。 [节点信息][info] |
-| N07 | [查看 CPU 型号、逻辑处理器数及插槽数][cpu] | 部分覆盖 | 显示型号与逻辑核心数，未列 cpuinfo.sockets。 [节点信息][info] |
-| N08 | [查看当前 I/O 等待比例][status] | 未覆盖 | 未展示 wait。 [节点信息][info] |
+| N07 | [查看 CPU 型号、逻辑处理器数及插槽数][cpu] | 已覆盖 | 展示处理器型号、逻辑核及插槽数。 [实现](../../src/infra/NodeDetail.tsx) |
+| N08 | [查看当前 I/O 等待比例][status] | 已覆盖 | 显示 I/O 等待比例。 [实现](../../src/infra/NodeDetail.tsx) |
 | N09 | [查看 RAM 与根分区用量][status] | 已覆盖 | 两项都显示已用和总量。 [节点信息][info] |
-| N10 | [查看 KSM 共享内存][status] | 未覆盖 | 未展示 ksm.shared。 [节点信息][info] |
-| N11 | [查看交换空间用量][status] | 未覆盖 | 未显示节点 swap 已用和总量。 [节点信息][info] |
-| N12 | [核对当前内核及构建日期][status] | 部分覆盖 | 优先展示 current-kernel.release，缺系统名和构建日期。兼容旧 kversion。 [节点信息][info] |
-| N13 | [查看 BIOS、EFI 与安全启动状态][status] | 部分覆盖 | 展示 boot-info.mode，未读取 secureboot。 [节点信息][info] |
+| N10 | [查看 KSM 共享内存][status] | 已覆盖 | 显示 KSM 共享用量。 [实现](../../src/infra/NodeDetail.tsx) |
+| N11 | [查看交换空间用量][status] | 已覆盖 | 列出交换空间用量。 [实现](../../src/infra/NodeDetail.tsx) |
+| N12 | [核对当前内核及构建日期][status] | 已覆盖 | 列出当前内核与版本构建信息。 [实现](../../src/infra/NodeDetail.tsx) |
+| N13 | [查看 BIOS、EFI 与安全启动状态][status] | 已覆盖 | 列出引导模式及安全启动状态。 [实现](../../src/infra/NodeDetail.tsx) |
 | N14 | [持续刷新节点状态][summary] | 已覆盖 | 每 15 秒请求一次。Web 概况激活时把状态刷新间隔设为 1 秒。 [节点信息][info] |
 | N15 | [检查订阅与软件源是否匹配][repohealth] | 部分覆盖 | 可分开查看软件源和[订阅][sub]，缺企业源、测试源及订阅状态组合提示。 [软件源][repos] |
 | N16 | [查看已安装的 PVE 相关包版本][summary] | 未覆盖 | 未请求 apt/versions。待更新列表仅含有候选更新的包。 [更新页][updates] |
@@ -35,19 +35,19 @@
 | 编号 | Web 操作 | 判定 | App 现状与缺口 |
 | --- | --- | --- | --- |
 | N20 | [按小时、日、周、月、年切换时段][rrdtype] | 已覆盖 | 五个 timeframe 均可选。 [性能图表][chart] |
-| N21 | [切换平均值与最大值][rrdtype] | 未覆盖 | 请求只有 timeframe，不能改用 MAX。 [性能图表][chart] |
-| N22 | [记住上次的图表时段和聚合方式][rrdtype] | 未覆盖 | 重新挂载默认选择 1 小时，未保存偏好。 [性能图表][chart] |
+| N21 | [切换平均值与最大值][rrdtype] | 已覆盖 | 可在 AVERAGE 与 MAX 间切换。 [实现](../../src/ui.tsx) |
+| N22 | [记住上次的图表时段和聚合方式][rrdtype] | 已覆盖 | 图表记忆时间范围和聚合模式。 [实现](../../src/ui.tsx) |
 | N23 | [查看 CPU 使用率趋势][summary] | 已覆盖 | 有 cpu 曲线和最新采样值。 [性能图表][chart] |
-| N24 | [查看 I/O 等待趋势][summary] | 未覆盖 | 指标不含 iowait。 [性能图表][chart] |
-| N25 | [查看平均负载趋势][summary] | 未覆盖 | 只有[即时负载][info]，缺 loadavg 曲线。 [性能图表][chart] |
+| N24 | [查看 I/O 等待趋势][summary] | 已覆盖 | CPU 图中同步查看 I/O 等待。 [实现](../../src/ui.tsx) |
+| N25 | [查看平均负载趋势][summary] | 已覆盖 | 平均负载可选为单独指标。 [实现](../../src/ui.tsx) |
 | N26 | [查看已用内存趋势][summary] | 已覆盖 | 节点曲线使用 memused。 [性能图表][chart] |
-| N27 | [对照总内存、可用内存与 ZFS ARC 曲线][summary] | 未覆盖 | 缺 memtotal、memavailable、arcsize 以及扣除 ARC 后的读数。 [性能图表][chart] |
-| N28 | [对照网络流入与流出速率][summary] | 部分覆盖 | 支持 netin、netout，需切换指标，不能同图对照。 [性能图表][chart] |
-| N29 | [查看 CPU 压力停顿时间][summary] | 未覆盖 | 没有 CPU PSI 的 Some 曲线。 [性能图表][chart] |
-| N30 | [查看 I/O 压力停顿时间][summary] | 未覆盖 | 缺 I/O PSI 的 Some 与 Full 曲线。 [性能图表][chart] |
-| N31 | [查看内存压力停顿时间][summary] | 未覆盖 | 缺内存 PSI 的 Some 与 Full 曲线。 [性能图表][chart] |
+| N27 | [对照总内存、可用内存与 ZFS ARC 曲线][summary] | 已覆盖 | 内存视图可组合总量、可用内存与 ARC。 [实现](../../src/ui.tsx) |
+| N28 | [对照网络流入与流出速率][summary] | 已覆盖 | 网络视图比较流入和流出。 [实现](../../src/ui.tsx) |
+| N29 | [查看 CPU 压力停顿时间][summary] | 已覆盖 | 展示 CPU 压力停顿。 [实现](../../src/ui.tsx) |
+| N30 | [查看 I/O 压力停顿时间][summary] | 已覆盖 | 展示 I/O 的部分与完全停顿。 [实现](../../src/ui.tsx) |
+| N31 | [查看内存压力停顿时间][summary] | 已覆盖 | 展示内存的部分与完全停顿。 [实现](../../src/ui.tsx) |
 | N32 | [查阅单个采样点的时间和值][rrdchart] | 已覆盖 | 可拖动查看所选指标的时间与读数。 [性能图表][chart] |
-| N33 | [放大图表区间并撤销缩放][rrdchart] | 未覆盖 | 仅能切换预设时段。 [性能图表][chart] |
+| N33 | [放大图表区间并撤销缩放][rrdchart] | 已覆盖 | 调整起止位置放大区间，支持还原。 [实现](../../src/ui.tsx) |
 
 ## 系统服务、主机配置与节点选项
 
@@ -192,16 +192,16 @@
 | N143 | [启用或禁用节点防火墙][fw] | 已覆盖 | 可在节点防火墙选项中切换，提示管理连接风险。 [节点防火墙][firewall] |
 | N144 | [设置 NDP 邻居发现][fw] | 已覆盖 | 支持 ndp 开关。 [节点防火墙][firewall] |
 | N145 | [启停 TCP 标记过滤][fw] | 已覆盖 | 支持 tcpflags 开关。 [节点防火墙][firewall] |
-| N146 | [启停 SMURFS 过滤][fw] | 未覆盖 | 缺 nosmurfs。已有的 SYN 泛洪防护是另一项设置。 [节点防火墙][firewall] |
-| N147 | [设置最大跟踪连接数][fw] | 未覆盖 | 缺 nf_conntrack_max。 [节点防火墙][firewall] |
-| N148 | [设置已建立 TCP 连接的跟踪超时][fw] | 未覆盖 | 缺 nf_conntrack_tcp_timeout_established。 [节点防火墙][firewall] |
+| N146 | [启停 SMURFS 过滤][fw] | 已覆盖 | 提供 SMURFS 过滤开关。 [实现](../../src/infra/Firewall.tsx) |
+| N147 | [设置最大跟踪连接数][fw] | 已覆盖 | 可配置 nf_conntrack_max。 [实现](../../src/infra/Firewall.tsx) |
+| N148 | [设置已建立 TCP 连接的跟踪超时][fw] | 已覆盖 | 可设置已建立连接的超时值。 [实现](../../src/infra/Firewall.tsx) |
 | N149 | [配置入站和出站日志级别][fw] | 已覆盖 | 可分别选择关闭或各级别日志。 [节点防火墙][firewall] |
-| N150 | [设置转发日志级别][fw] | 未覆盖 | 缺 log_level_forward。 [节点防火墙][firewall] |
-| N151 | [设置 TCP 标记过滤日志级别][fw] | 未覆盖 | 缺 tcp_flags_log_level。 [节点防火墙][firewall] |
-| N152 | [设置 SMURFS 过滤日志级别][fw] | 未覆盖 | 缺 smurf_log_level。 [节点防火墙][firewall] |
-| N153 | [切换 nftables 后端][fw] | 未覆盖 | 没有 nftables 开关。 [节点防火墙][firewall] |
+| N150 | [设置转发日志级别][fw] | 已覆盖 | 可选转发日志级别。 [实现](../../src/infra/Firewall.tsx) |
+| N151 | [设置 TCP 标记过滤日志级别][fw] | 已覆盖 | 可选 TCP 标志日志级别。 [实现](../../src/infra/Firewall.tsx) |
+| N152 | [设置 SMURFS 过滤日志级别][fw] | 已覆盖 | 可选 SMURFS 日志级别。 [实现](../../src/infra/Firewall.tsx) |
+| N153 | [切换 nftables 后端][fw] | 已覆盖 | 可切换 nftables 后端。 [实现](../../src/infra/Firewall.tsx) |
 | N154 | [查看节点防火墙日志][config] | 已覆盖 | 独立日志页读取 firewall/log，可按关键词过滤已加载文本。 [节点防火墙][firewall] |
-| N155 | [实时跟踪或按时间范围查询防火墙日志][fwlog] | 未覆盖 | [节点页][config]开启了时段选择。App 仅支持固定条数和手动刷新。 [日志视图][log] |
+| N155 | [实时跟踪或按时间范围查询防火墙日志][fwlog] | 已覆盖 | 日志可实时跟随或指定查询时间。 [实现](../../src/infra/Firewall.tsx) |
 
 ## 物理磁盘与 S.M.A.R.T.
 

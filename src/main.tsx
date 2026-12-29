@@ -9,13 +9,14 @@ import {api, clock, Context, label, native, setDemo, taskNode, useApp, usePrefer
 import {Button, Field, Group, Row, Section, Sheet, State, Tabs} from './ui'
 import {closeSheet, Login, Logo} from './Login'
 import {Inventory, Overview} from './Overview'
-import {TaskDetail, TaskList} from './Tasks'
+import {Activity, TaskDetail, TaskList} from './Tasks'
 import {Guest, CreateGuest, Restore} from './guest'
 import {Datacenter, NodeDetail, StorageDetail, Firewall} from './infra'
 import {Extensions, categories} from './Extensions'
 import './theme.css'
 import './app.css'
 import './glass.css'
+import {access,type Permissions} from './permissions'
 import {glint,useLens} from './glass'
 const Console=lazy(()=>import('./Console'))
 
@@ -29,8 +30,9 @@ const sections:Record<string,[string,LucideIcon]>={
 }
 function title(page:Page){
   switch(page.kind){
-    case 'datacenter':return sections[page.initial||'overview'][0]
+    case 'datacenter':return page.initial?.startsWith('pools/')?page.initial.slice(6):sections[page.initial||'overview'][0]
     case 'more':return categories[page.category][0]
+    case 'tasks':return '任务历史 · '+(page.vmid||page.node)
     case 'task':return '任务详情'
     case 'create':return page.type==='qemu'?'创建虚拟机':'创建容器'
     case 'restore':return '恢复备份'
@@ -41,20 +43,21 @@ function title(page:Page){
 }
 function Details({page:p}:{page:Page}){
   switch(p.kind){
-    case 'guest':return <Guest resource={p.resource}/>
+    case 'guest':return <Guest resource={p.resource} initial={p.initial}/>
     case 'firewall':return <Firewall resource={p.resource}/>
     case 'storage':return <StorageDetail resource={p.resource}/>
     case 'node':return <NodeDetail resource={p.resource}/>
     case 'create':return <CreateGuest type={p.type} node={p.node}/>
     case 'restore':return <Restore type={p.type} node={p.node} volume={p.volume}/>
+    case 'tasks':return <TaskList host={p.node} vmid={p.vmid}/>
     case 'task':return <TaskDetail node={p.node} upid={p.upid}/>
-    case 'console':return <Suspense fallback={<State loading/>}><Console resource={p.resource}/></Suspense>
+    case 'console':return <Suspense fallback={<State loading/>}><Console resource={p.resource} cmd={p.cmd} opts={p.opts}/></Suspense>
     case 'datacenter':return <Datacenter initial={p.initial}/>
     case 'more':return <Extensions category={p.category}/>
   }
 }
 function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void}){
-  const {open,profile,demo,toast}=useApp()
+  const {open,profile,demo,toast,permissions:{can,any}}=useApp()
   const version=useQuery('/version')
   const [term,search]=useState('')
   const keywords:Record<string,string>={
@@ -64,7 +67,14 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
     notifications:'SMTP Webhook Gotify Sendmail',metrics:'Graphite InfluxDB OpenTelemetry',node:'节点 系统 网络 服务 磁盘 硬件 终端 DNS 日志 更新 硬件'
   }
   const matches=([key,[name]]:[string,[string,LucideIcon]])=>[name,key,keywords[key]].join(' ').toLowerCase().includes(term.trim().toLowerCase())
-  const groups=Object.entries(sections).filter(matches),advanced=Object.entries(categories).filter(matches)
+  const audit=can('/','Sys.Audit')
+  const allowed=([key]:[string,unknown])=>{
+    if(['backup','pools','replication','ha','firewall','sdn','notifications','metrics','ceph'].includes(key))return audit
+    if(key==='storage')return audit||any('/storage','Datastore.Allocate')
+    if(key==='mapping')return ['Mapping.Audit','Mapping.Use','Mapping.Modify'].some(p=>any('/mapping',p))
+    return true
+  }
+  const groups=Object.entries(sections).filter(allowed).filter(matches),advanced=Object.entries(categories).filter(allowed).filter(matches)
   const node=matches(['node',['节点与系统',HardDrive]])
   return <div className="stack">
     <Group><Row title={profile.name} sub={profile.user+' · '+(demo?'演示集群':profile.url)} icon={Server} onClick={settings} end={version.data?.version&&'PVE '+version.data.version}/></Group>
@@ -88,6 +98,9 @@ function Management({settings,browse}:{settings:()=>void,browse:(k:string)=>void
 type Pending={op:Operation,resolve:(ok:boolean)=>void}
 function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boolean,logout:()=>void,theme:string,onTheme:(s:string)=>void}){
   const [interval,auto]=usePreference('poll',15)
+  const rights=useQuery<Permissions>(demo?'':'/access/permissions',undefined,60000)
+  const permissions=access(rights.data)
+  const [leaving,leave]=useState(false)
   const resources=useQuery<any[]>('/cluster/resources',undefined,interval*1000)
   const [tab,choose]=useState<Tab>('home'),[kind,filter]=useState('all'),[focus,find]=useState(false)
   const [stack,pages]=useState<{page:Page,previousY:number}[]>([])
@@ -105,12 +118,25 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   function toast(text:string){notify(text);clearTimeout(timer.current);timer.current=window.setTimeout(()=>notify(''),3000)}
   function go(t:Tab){find(false);choose(t);pages([]);restore.current=null;window.scrollTo(0,0)}
   function browse(k:string,search=false){go('inventory');filter(k);find(search)}
+  useEffect(()=>{
+    const shortcut=(e:KeyboardEvent)=>{
+      if(modal||pending||page?.kind==='console'||document.querySelector('[role=dialog]')||
+        (e.target instanceof HTMLElement&&e.target.matches('input,textarea,select,[contenteditable]')))return
+      if(e.key==='/'||e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='f'){
+        e.preventDefault();browse('all',true)
+        requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('.search-line input')?.focus())
+      }
+    }
+    window.addEventListener('keydown',shortcut)
+    return ()=>window.removeEventListener('keydown',shortcut)
+  })
   function open(p:Page){
     const previousY=restore.current??window.scrollY
     restore.current=null
     pages(s=>[...s,{page:p,previousY}]);sheet('')
   }
-  function back(){restore.current=stack.at(-1)?.previousY??0;pages(s=>s.slice(0,-1))}
+  function back(){if(page?.kind==='console'&&!demo){leave(true);return}popPage()}
+  function popPage(){leave(false);restore.current=stack.at(-1)?.previousY??0;pages(s=>s.slice(0,-1))}
   useLayoutEffect(()=>{
     window.scrollTo(0,restore.current??0);restore.current=null
   },[page])
@@ -133,18 +159,19 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
       await op.preflight?.()
       const result=await api(op.path,op.method??'POST',op.params)
       confirm(undefined);resolve(true);resources.reload();op.after?.()
-      if(typeof result==='string'&&result.startsWith('UPID:'))open({kind:'task',node:taskNode(result),upid:result})
+      if(!op.stay&&typeof result==='string'&&result.startsWith('UPID:'))open({kind:'task',node:taskNode(result),upid:result})
       else toast('操作已提交')
     }catch(err){fail((err as Error).message)}
     finally{working(false)}
   }
   const {data=[],loading,updated}=resources
-  const ctx={profile,demo,open,back,toast,resources:data,refresh:resources.reload,run}
+  const ctx={profile,demo,permissions,open,back,toast,resources:data,refresh:resources.reload,run}
   const rootTitle=destinations.find(([k])=>k===tab)![1]
   return <Context.Provider value={ctx}>
     <div className={'app'+(page?.kind==='console'?' full':'')}>
       <header className="app-bar">
         {page?<><Button variant="plain" aria-label="返回" icon={ArrowLeft} onClick={back}/><h1>{title(page)}</h1>
+          {page.kind!=='console'&&<Button variant="plain" icon={ClipboardList} aria-label="任务与日志" onClick={()=>sheet('activity')}/>}
           {target&&<Button variant="plain" aria-label={pinned?'取消置顶':'置顶'} icon={pinned?PinOff:Pin} onClick={()=>{pin(pinned?pins.filter(k=>k!==target.id):[...pins,target.id]);toast(pinned?'已取消置顶':'已置顶到概览')}}/>}</>:<>
           {tab==='home'?<button className="server-switch" onClick={()=>sheet('settings')}><Logo/><span>
             <strong>{profile.name} <ChevronDown size={16}/></strong>
@@ -160,12 +187,16 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
         {resources.error&&<Button icon={Server} onClick={()=>sheet('settings')}>连接设置</Button>}
         {tab==='home'&&resources.data&&<Overview key={tick} browse={browse} pins={pins}/>}
         {tab==='inventory'&&<Inventory kind={kind} change={filter} pins={pins} focus={focus}/>}
-        {tab==='tasks'&&<TaskList/>}
+        {tab==='tasks'&&<Activity/>}
         {tab==='manage'&&<Management key={tick} settings={()=>sheet('settings')} browse={browse}/>}
       </main>
       {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Details page={p}/></main>)}
       {!page&&<nav ref={lens} onPointerDown={glint} aria-label="主导航">{destinations.map(([k,name,Icon])=><button key={k} aria-current={tab===k?'page':undefined} onClick={()=>k==='inventory'?browse('all'):go(k)}><span><Icon size={22}/></span>{name}</button>)}</nav>}
     </div>
+    {leaving&&<Sheet title="断开控制台连接？" onClose={()=>leave(false)} footer={<><Button onClick={()=>leave(false)}>继续使用</Button><Button variant="danger" onClick={popPage}>断开连接</Button></>}>
+      <p>退出后将关闭当前通道。终端中的前台进程可能随会话结束。</p>
+    </Sheet>}
+    {modal==='activity'&&<Sheet title="任务与日志" onClose={()=>sheet('')}><Activity/></Sheet>}
     {modal==='create'&&<Sheet title="创建" onClose={()=>sheet('')}><Group>
       <Row icon={Monitor} title="虚拟机" sub="QEMU / KVM" onClick={()=>open({kind:'create',type:'qemu'})}/>
       <Row icon={Box} title="容器" sub="LXC" onClick={()=>open({kind:'create',type:'lxc'})}/>
@@ -206,6 +237,11 @@ function App(){
     if(!active?.demo)void native('logout')
     connect(undefined);setDemo(false);window.scrollTo(0,0)
   }
+  useEffect(()=>{
+    if(!active||active.demo)return
+    window.addEventListener('pve-expired',logout)
+    return ()=>window.removeEventListener('pve-expired',logout)
+  },[active])
   return active?<Session {...active} logout={logout} theme={theme} onTheme={onTheme}/>:<Login connected={(profile,demo)=>{setDemo(demo);connect({profile,demo});window.scrollTo(0,0)}}/>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

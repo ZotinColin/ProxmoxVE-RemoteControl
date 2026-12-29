@@ -1,20 +1,27 @@
 # PVE Remote 与 Web 前台逐项对照
 
-对照 [PVE Remote v0.1.2](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.2) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **407 项未覆盖，249 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
+对照 [PVE Remote v0.1.3](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.3) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **248 项未覆盖，94 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
 
 | 逐项清单 | 编号 | 已覆盖 | 部分覆盖 | 未覆盖 | 合计 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [控制台、登录、任务与全局交互](console.md) | C01–C124 | 25 | 43 | 56 | 124 |
-| [虚拟机与容器](guests.md) | G01–G246 | 89 | 97 | 60 | 246 |
-| [节点与本地磁盘](node.md) | N01–N211 | 93 | 33 | 85 | 211 |
-| [数据中心、权限、HA、SDN 与通知](datacenter.md) | D01–D204 | 80 | 40 | 84 | 204 |
-| [存储、导入与 SAN](storage.md) | S01–S120 | 23 | 16 | 81 | 120 |
+| [控制台、登录、任务与全局交互](console.md) | C01–C124 | 103 | 8 | 13 | 124 |
+| [虚拟机与容器](guests.md) | G01–G246 | 241 | 0 | 5 | 246 |
+| [节点与本地磁盘](node.md) | N01–N211 | 119 | 29 | 63 | 211 |
+| [数据中心、权限、HA、SDN 与通知](datacenter.md) | D01–D204 | 134 | 22 | 48 | 204 |
+| [存储、导入与 SAN](storage.md) | S01–S120 | 27 | 15 | 78 | 120 |
 | [Ceph](ceph.md) | H01–H100 | 39 | 20 | 41 | 100 |
-| **合计** | | **349** | **249** | **407** | **1,005** |
+| **合计** | | **663** | **94** | **248** | **1,005** |
 
-在 [GitHub Releases](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases) 下载对应版本的 `web-comparison.html`，或在项目根目录执行 `python3 docs/audit/build.py`，[生成器](build.py)会写入 `dist/web-comparison.html`。浏览器打开后默认列出 **656 项缺口**，可按模块、覆盖状态、编号和关键字检索。查看外部源码链接需要联网。
+在 [GitHub Releases](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases) 下载对应版本的 `web-comparison.html`，或在项目根目录执行 `python3 docs/audit/build.py`，[生成器](build.py)会写入 `dist/web-comparison.html`。浏览器打开后默认列出 **342 项缺口**，可按模块、覆盖状态、编号和关键字检索。查看外部源码链接需要联网。
 
 ## 发布记录
+
+### v0.1.3 · P1 日常管理
+
+- [资源与控制台](console.md)新增分组和表格、快捷操作、任务筛选、完整日志下载、串口、Monitor、SPICE 连接文件和图形会话设置。OpenID 和 WebAuthn 需[匹配的服务端配置](../development.md)。
+- [实例](guests.md)补充创建向导、设备编辑、选项、备份文件恢复和实例级授权。[节点](node.md)补充电源权限、唤醒、系统信息和多指标历史图。
+- [数据中心](datacenter.md)扩展用户、认证域同步、双因素、ACL、防火墙、备份、HA 及复制计划。[存储](storage.md)加入路径授权与备份组清理预览。
+- 本批按源码核对。控制台实连、原生身份验证、备份清理及恢复仍需具备相应能力的环境验证。
 
 ### v0.1.2 · P0 操作检查
 
