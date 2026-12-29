@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 112" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="plate" x1="0" y1=".8" x2=".94" y2=".1">
+      <stop stop-color="#1a212c"/><stop offset=".47" stop-color="#29374a"/>
+      <stop offset=".74" stop-color="#141923"/><stop offset="1" stop-color="#303e51"/>
+    </linearGradient>
+    <linearGradient id="foil" x1="0" y1=".8" x2=".95" y2=".15">
+      <stop stop-color="#303945"/><stop offset=".33" stop-color="#784027"/>
+      <stop offset=".62" stop-color="#fe712b"/><stop offset=".83" stop-color="#a43113"/>
+      <stop offset="1" stop-color="#431d1a"/>
+    </linearGradient>
+    <linearGradient id="cut">
+      <stop stop-color="#cf8a5c" stop-opacity="0"/><stop offset=".43" stop-color="#ffb670"/>
+      <stop offset=".75" stop-color="#ff8646"/><stop offset="1" stop-color="#571c0c"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" x2="0" y1="0" y2="1">
+      <stop offset=".25" stop-color="#202225" stop-opacity="0"/>
+      <stop offset=".8" stop-color="#202225" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#202225"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#plate)" d="M0 0H400V112H0z"/>
+  <path fill="#0e131e" d="M0 58Q120 69 229-6H0Z"/>
+  <path fill="none" stroke="#536277" d="M0 58Q120 69 229-6"/>
+  <path fill="url(#foil)" stroke="url(#cut)" stroke-width="1.5" d="M61 113C214 103 218 47 316-7H410V113Z"/>
+  <path fill="#241b22" stroke="url(#cut)" stroke-width="2" d="M143 113C267 93 268 10 422-8V112Z"/>
+  <path fill="url(#foil)" stroke="url(#cut)" d="M204 112C277 77 290 12 420 9V112Z"/>
+  <path fill="url(#plate)" stroke="url(#cut)" stroke-width="2" d="M240 112Q311 20 419 40V112Z"/>
+  <path fill="url(#shade)" d="M0 0H400V112H0z"/>
+</svg>

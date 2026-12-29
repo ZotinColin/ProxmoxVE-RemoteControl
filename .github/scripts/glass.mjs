@@ -1,4 +1,32 @@
-import {writeFile} from 'node:fs/promises'
+import {mkdir,writeFile} from 'node:fs/promises'
+
+// Optional CI recording. Every frame comes from the running demo, including
+// the actual compositor, pointer capture and CSS release animation.
+async function recordMotion(page,nav) {
+  const dir='dist/glass-frames'
+  await mkdir(dir,{recursive:true})
+  let frame=0
+  const snap=()=>page.screenshot({path:dir+'/'+String(frame++).padStart(3,'0')+'.png'})
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const main=page.locator('.app>main:not([hidden])')
+  for(let i=0;i<=50;i++){
+    await main.evaluate((el,i)=>{el.scrollTop=264*(1-Math.cos(Math.PI*i/25))},i)
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    await snap()
+  }
+  const box=await nav.boundingBox()
+  const move=(x,y=.5)=>page.mouse.move(box.x+box.width*x,box.y+box.height*y)
+  await move(.125)
+  await page.mouse.down()
+  for(let i=1;i<=23;i++){
+    await move(.125+.745*Math.sin(i*Math.PI/30))
+    await snap()
+  }
+  await move(.55,-.2)
+  await page.mouse.up()
+  for(let i=0;i<7;i++)await snap()
+  await page.emulateMedia({reducedMotion:'reduce'})
+}
 
 // Compare rendered pixels in the offline demo. Test backgrounds are temporary
 // and never shipped with the Android application.
@@ -25,7 +53,12 @@ export async function checkGlass(page,output,capture){
     await page.waitForFunction(v=>document.documentElement.classList.contains('solid')===v,enabled)
   }
   async function color(css){
-    await page.locator('.app').evaluate((el,value)=>{el.style.background=value},css)
+    // Isolate the synthetic background only for the optical bench. The
+    // motion probes above and below use unmodified application content.
+    await page.locator('.app').evaluate((el,value)=>{
+      el.style.background=value
+      el.querySelector('main').style.visibility=value?'hidden':''
+    },css)
     return sample(nav)
   }
   async function scroll(y){
@@ -34,9 +67,12 @@ export async function checkGlass(page,output,capture){
   }
   await page.waitForFunction(()=>document.querySelector('.app>nav')?.style.getPropertyValue('--refraction'))
   if(await panes.count()!==2)throw Error('Expected two optical surfaces')
-  const top=await scroll(0),bottom=await scroll(4000)
+  const top=await scroll(0),navTop=await sample(nav)
+  const chart=await scroll(204)
+  await capture?.('chart',['phone'])
+  const bottom=await scroll(4000),navBottom=await sample(nav)
   await capture?.('scrolled',['phone'])
-  await page.locator('.app>main:not([hidden])').evaluate(el=>{el.scrollTop=0})
+  await scroll(0)
   const a='#0b72c7',b='#ee5a14'
   const light=await color(a),warm=await color(b)
   const lens=await color('repeating-linear-gradient(116deg,'+a+' 0 32px,'+b+' 32px 64px)')
@@ -51,6 +87,8 @@ export async function checkGlass(page,output,capture){
   await setSolid(true)
   if(await panes.count())throw Error('Lower transparency still generated optical maps')
   await capture?.('solid',['phone'])
+  const flatTop=await scroll(0),flatBottom=await scroll(4000)
+  await scroll(0)
   const solidA=await color(a),solidB=await color(b)
   await color('')
   await setSolid(false)
@@ -66,6 +104,7 @@ export async function checkGlass(page,output,capture){
     await page.mouse.up()
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.waitForSelector('.app>nav:not(.tracking) button:first-child[aria-current]')
+    if(process.env.GLASS_RECORD)await recordMotion(page,nav)
   }
 
   const {metrics,panels}=await page.evaluate(async frames=>{
@@ -85,13 +124,13 @@ export async function checkGlass(page,output,capture){
     }
     // Ignore rounded corners outside the glass. Measure the RGB response
     // of the middle and the bevel independently, in 8-bit channel levels.
-    function diff(a,b,region){
+    function diff(a,b,region,start=42){
       const {width:w,height:h}=a
       if(b.width!==w||b.height!==h)throw Error('Surface size changed during the colour probe')
       let sum=0,n=0
       for(let y=0;y<h;y++){
         if(!region(y,h))continue
-        for(let x=42;x<w-42;x++){
+        for(let x=start;x<w-42;x++){
           const k=(y*w+x)*4
           for(let c=0;c<3;c++)sum+=Math.abs(a.data[k+c]-b.data[k+c])
           n+=3
@@ -99,16 +138,19 @@ export async function checkGlass(page,output,capture){
       }
       return +(sum/n).toFixed(2)
     }
-    const [light,warm,solidA,solidB,lens,plain,top,bottom]=await Promise.all(frames.map(decode))
+    const [light,warm,solidA,solidB,lens,plain,top,bottom,chart,navTop,navBottom,flatTop,flatBottom]=await Promise.all(frames.map(decode))
     const centre=(y,h)=>y>h*.35&&y<h*.65
     const metrics={
       transmission:diff(light,warm,centre),opaque:diff(solidA,solidB,centre),
       rim:diff(lens,plain,(y,h)=>y>2&&y<12||y<h-2&&y>h-12),
-      centre:diff(lens,plain,centre),scrollEdge:diff(top,bottom,(y,h)=>y>h-8)
+      centre:diff(lens,plain,centre),headerFlow:diff(top,chart,centre),
+      transition:diff(chart,bottom,centre),navFlow:diff(navTop,navBottom,centre),
+      solidFlow:diff(flatTop,flatBottom,centre,Math.ceil(flatTop.width*.55))
     }
     return {metrics,panels}
   },[light,warm,solidA,solidB,{...lens,name:'refracted'},{...plain,name:'diffuse'},
-    {...top,name:'header-before'},{...bottom,name:'header-after'}])
+    {...top,name:'header-before'},{...bottom,name:'header-after'},{...chart,name:'header-chart'},
+    {...navTop,name:'nav-before'},{...navBottom,name:'nav-after'},flatTop,flatBottom])
   for(const [name,png] of Object.entries(panels)){
     await writeFile(output+'/'+name+'.png',Buffer.from(png,'base64'))
   }

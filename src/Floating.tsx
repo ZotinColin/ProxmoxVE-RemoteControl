@@ -17,6 +17,15 @@ type Frame={
 const FrameContext=createContext<Frame|null>(null)
 export const useFrame=()=>useContext(FrameContext)!
 
+function visiblePage(){
+  const main=document.querySelector('.app>main:not([hidden])')
+  if(!main)return
+  const {left,top,right,bottom}=main.getBoundingClientRect()
+  const style=getComputedStyle(main)
+  return {left,right,top:top+parseFloat(style.getPropertyValue('--under-top')),
+    bottom:bottom-parseFloat(style.getPropertyValue('--under-bottom'))}
+}
+
 type WindowProps=Actions&{children:(item:Session)=>ReactNode,floating:boolean,setFloat:(v:boolean)=>void,close:()=>void,sessions:Session[]}
 export function Floating({children,floating,setFloat,close,sessions,start:open,swap,choose}:WindowProps){
   const front=sessions.at(-1)!,peer=sessions.at(-2)
@@ -30,7 +39,7 @@ export function Floating({children,floating,setFloat,close,sessions,start:open,s
   const start=useRef({x:0,y:0})
   function place(next?:typeof pos){
     const el=box.current!
-    const content=document.querySelector('.app>main:not([hidden])')?.getBoundingClientRect()
+    const content=visiblePage()
     const size={width:el.offsetWidth,height:el.offsetHeight}
     const screen={width:innerWidth,height:innerHeight}
     move(old=>{
@@ -52,8 +61,8 @@ export function Floating({children,floating,setFloat,close,sessions,start:open,s
       if(canvas instanceof HTMLCanvasElement&&auto&&!mini&&canvas.width&&canvas.height){
         const screen=canvas.closest<HTMLElement>('.screen')!
         const chrome=el.offsetHeight-screen.offsetHeight
-        const content=document.querySelector('.app>main:not([hidden])')
-        const size=windowSize(canvas,chrome,{width:innerWidth,height:innerHeight},content?.clientHeight)
+        const content=visiblePage()
+        const size=windowSize(canvas,chrome,{width:innerWidth,height:innerHeight},content&&content.bottom-content.top)
         el.style.width=size.width+'px'
         el.style.height=size.height+'px'
       }

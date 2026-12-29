@@ -1,6 +1,6 @@
 # PVE Remote 与 Web 前台逐项对照
 
-对照 [PVE Remote v0.1.13](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.13) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **0 项未覆盖，8 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
+对照 [PVE Remote v0.1.14](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/tree/v0.1.14) 和 [pve-manager 9.3.1](https://github.com/proxmox/pve-manager/tree/ca3bcb0f76d464d365294baa4e571388a6f21912/www/manager6) 的桌面管理界面。共核对 **1,005 项**，其中 **0 项未覆盖，8 项部分覆盖**。点击下表中的模块可查看每一项的 Web 操作、判定、App 现状、具体缺口及双方源码。
 
 | 逐项清单 | 编号 | 已覆盖 | 部分覆盖 | 未覆盖 | 合计 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -15,6 +15,11 @@
 在 [GitHub Releases](https://github.com/ZotinColin/ProxmoxVE-RemoteControl/releases) 下载对应版本的 `web-comparison.html`，或在项目根目录执行 `python3 docs/audit/build.py`，[生成器](build.py)会写入 `dist/web-comparison.html`。浏览器打开后默认列出 **8 项缺口**，可按模块、覆盖状态、编号和关键字检索。查看外部源码链接需要联网。
 
 ## 发布记录
+
+### v0.1.14 · 导航玻璃
+
+- [C27、C51](console.md) 概览、图表和列表从顶栏和底栏下方连续滚过。亮暗交界处自动调整文字与底色，首末控件、键盘焦点和浮窗仍避开导航。
+- [四周折射](../../src/refraction.ts)只改变控件背面的内容。高光随触点移动，跨标签拖动时选中块随速度拉伸。降低透明度时恢复实色和分区滚动。
 
 ### v0.1.13 · 玻璃导航与触摸反馈
 

@@ -24,7 +24,7 @@ import './guest/guest.css'
 import './glass.css'
 import {access,type Permissions} from './permissions'
 import {glint,useLens} from './glass'
-import {GlassOptic} from './GlassOptic'
+import {GlassOptic,watchGlass} from './GlassOptic'
 const Guest=lazy(()=>import('./guest').then(m=>({default:m.Guest})))
 const CreateGuest=lazy(()=>import('./guest/create').then(m=>({default:m.CreateGuest})))
 const Restore=lazy(()=>import('./guest/create').then(m=>({default:m.Restore})))
@@ -137,7 +137,8 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
   const activeView=()=>app.current?.querySelector<HTMLElement>(':scope > main:not([hidden])')
   const page=stack.at(-1)?.page
   const target=page&&'resource' in page&&['guest','node','storage'].includes(page.kind)?page.resource:undefined
-  const lens=useLens(page?'':tab)
+  const lens=useLens((page?'':tab)+generation)
+  const showDock=dock>0&&(tab!=='tasks'||!!page)
   const [solid,reduce]=usePreference('solid',false)
   useLayoutEffect(()=>{document.documentElement.classList.toggle('solid',solid)},[solid])
   useLayoutEffect(()=>{
@@ -147,6 +148,9 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
     root.style.setProperty('--object-width',pref('inventory.width',150)+'px')
     root.lang=language==='en'?'en':'zh-CN'
   },[tick,language])
+  useLayoutEffect(()=>{
+    if(!solid)return watchGlass(app.current!)
+  },[solid,generation,showDock,stack.length,tab])
   const pinned=target&&pins.includes(target.id)
   function toast(text:string){notify(text);clearTimeout(timer.current);timer.current=window.setTimeout(()=>notify(''),3000)}
   function go(t:Tab){forward([]);find(false);choose(t);pages([]);restore.current=null;activeView()?.scrollTo(0,0)}
@@ -283,7 +287,7 @@ function Session({profile,demo,logout,theme,onTheme}:{profile:Profile,demo:boole
         {tab==='manage'&&<Management key={tick} settings={()=>sheet('settings')} browse={browse}/>}
       </main>
       {stack.map(({page:p},index)=><main key={index} hidden={p!==page} className="details"><Suspense fallback={<State loading/>}><Details page={p}/></Suspense></main>)}
-      {dock>0&&(tab!=='tasks'||!!page)&&<aside className="panel activity-dock" style={{height:dock}}>
+      {showDock&&<aside className="panel activity-dock" style={{height:dock}}>
         <div className="between">
           <button className="dock-open" aria-haspopup="dialog" onClick={()=>sheet('activity')}>
             <strong>{t('任务与日志')}</strong><Maximize2 size={16}/>

@@ -85,16 +85,24 @@ def bounds(node):
         left, top, right, bottom = box
         return (left + right) // 2, (top + bottom) // 2
 
+def named_box(nodes, name):
+    return next((rect(n) for n in nodes if label(n).strip() == name and rect(n)), None)
+
 def scroll_area(nodes, target):
-    # WebView may expose a row beneath the navigation bar as visible.
-    # Its clickable centre must also lie inside the nearest scrolling parent.
+    # The main scrollport extends behind the glass. Its accessibility bounds
+    # include rows that would tap a toolbar button instead of the wanted row.
     boxes = [rect(n) for n in nodes if n.get('scrollable') == 'true' and rect(n)
              and (target is None or (n is not target and target in n.iter('node')))]
     if not boxes:
         return None
-    if target is not None:
-        return boxes[-1]
-    return max(boxes, key=lambda r: r[3] - r[1])
+    left, top, right, bottom = boxes[-1] if target is not None else max(boxes, key=lambda r: r[3] - r[1])
+    nav = named_box(nodes, '主导航')
+    if nav and top < nav[1] < bottom:
+        bottom = nav[1] - (nav[3] - nav[1]) // 10
+    toolbar = (named_box(nodes, '搜索') or named_box(nodes, '刷新')) if nav else named_box(nodes, '任务与日志')
+    if toolbar and top <= toolbar[1] < toolbar[3] < bottom and toolbar[1] - top < toolbar[3] - toolbar[1]:
+        top = toolbar[3] + (toolbar[3] - toolbar[1]) // 4
+    return left, top, right, bottom
 
 def tap(point):
     adb('shell', 'input', 'tap', *map(str, point))
@@ -218,12 +226,16 @@ pip = b'feature:android.software.picture_in_picture' in adb('shell', 'pm', 'list
 verify('01-login', ['账号密码', 'API令牌'], '体验演示集群')
 verify('02-overview', ['HomeLab', 'pve-01', 'CPU使用率'])
 
-# Compare the rendered WebView, including its actual display density and status
-# bar. The last 7 dp of glass sit above the 8 dp gap before the scrollport.
+# Measure the interior of each bar in physical pixels. Anchor the upper sample
+# to the gap before Search, clear of the server clock and button icons.
 overview = list(ET.parse(out / 'last.xml').iter('node'))
 left, top, right, bottom = scroll_area(overview, None)
 centre = (left + right) // 2
-strip = (centre - 160, top - 30, centre + 160, top - 16)
+sx, sy, ex, ey = named_box(overview, '搜索')
+mid_y = (sy + ey) // 2
+header_band = (sx - (ex - sx), sy + (ey - sy) // 4, sx, ey - (ey - sy) // 4)
+nx, ny, nr, nb = named_box(overview, '主导航')
+nav_band = (nx + (nr - nx) // 8, ny + (nb - ny) // 4, nr - (nr - nx) // 8, nb - (nb - ny) // 4)
 
 # A faulty GPU tile can repeat the top of the card over the gauges even
 # though both labels are still present in the accessibility tree.
@@ -242,28 +254,60 @@ def check_gauges(stage):
 
 check_gauges('02-overview')
 
-def edge_change(before, after):
+def colour_change(before, after, region):
     def band(stage):
         with Image.open(out / (stage + '.png')) as image:
-            return image.crop(strip).convert('RGB')
+            return image.crop(region).convert('RGB')
     return sum(ImageStat.Stat(ImageChops.difference(band(before), band(after))).mean) / 3
+
+# Swipe in the whitespace between the Guests heading and its All resources
+# button. Correct for dropped motion events or inertia using the measured
+# movement of that heading. Any point from CPU to the gauges is a valid stop.
+def heading_y(nodes):
+    box = named_box(nodes, '实例')
+    return (box[1] + box[3]) // 2 if box else 0
+
+origin = heading_y(overview)
+low = named_box(overview, 'CPU 使用率')[1] - mid_y
+high = named_box(overview, '内存')[3] - mid_y
+goal = origin - (low + high) // 2
+start = origin
+for attempt in range(3):
+    if not top < start < bottom:
+        tap(next(bounds(n) for n in overview if label(n).strip() == '概览' and bounds(n)))
+        time.sleep(1)
+        start = origin
+    adb('shell', 'input', 'swipe', str(centre), str(start), str(centre), str(goal), str(1000 + attempt * 300))
+    time.sleep(1)
+    start = heading_y(hierarchy().iter('node'))
+    print(f'WebView card moved {origin - start}px, expected {low}..{high}', flush=True)
+    if low <= origin - start <= high:
+        break
+else:
+    raise RuntimeError('Could not position the load card behind the toolbar')
+verify('02a-card', ['HomeLab', '实例', '全部资源'])
 
 # The software renderer can drop motion events. Wait for the last task to
 # reach the actual scrollport, not merely the WebView accessibility tree.
 for _ in range(3):
-    x = str(centre)
+    x = str(left + (right - left) * 3 // 5)
     adb('shell', 'input', 'swipe', x, str(bottom - 90), x, str(top + 90), '650')
     time.sleep(1)
-    if any('VNC 控制台' in label(n) and rect(n) and top < bounds(n)[1] < bottom
+    if any('VNC 控制台' in label(n) and rect(n) and top < rect(n)[1] < rect(n)[3] <= bottom
            for n in hierarchy().iter('node')):
         break
 else:
     raise RuntimeError('The last demo task did not scroll into view')
 verify('02a-scroll', ['HomeLab', '最近任务', 'VNC控制台'], '概览')
-edge = edge_change('02-overview', '02a-scroll')
-print(f'WebView glass edge {edge:.2f} at {strip}', flush=True)
-if edge <= 2:
-    raise RuntimeError('Android header does not reflect the scrolling list')
+flow = colour_change('02-overview', '02a-card', header_band)
+contrast = colour_change('02a-card', '02a-scroll', header_band)
+navigation = colour_change('02-overview', '02a-scroll', nav_band)
+print(f'WebView glass header {header_band}: flow {flow:.2f}, dark to light {contrast:.2f}', flush=True)
+print(f'WebView glass navigation {nav_band}: top to bottom {navigation:.2f}', flush=True)
+if contrast <= 8 or flow <= 1:
+    raise RuntimeError('Android toolbar interior did not track the load card and list')
+if navigation <= 0.5:
+    raise RuntimeError('Android navigation interior did not change with scrolling')
 # Reselecting the active tab returns the list to its top.
 verify('02b-top', ['HomeLab', 'CPU使用率', '过去一小时'], 'HomeLab')
 # WebView can report checkable=false even for a checked control. Verify
@@ -273,13 +317,14 @@ for mode in ['solid', 'glass']:
     verify('02d-' + mode, ['连接与外观', '降低透明度'], '关闭')
     verify('02e-' + mode, ['HomeLab', 'pve-01'], 'HomeLab' if mode == 'solid' else 'OpenWrt')
     check_gauges('02e-' + mode)
-solid = edge_change('02b-top', '02e-solid')
-restored = edge_change('02b-top', '02e-glass')
-print(f'WebView glass switch {solid:.2f}, restored {restored:.2f}', flush=True)
+for surface, band, minimum in [('header', header_band, 5), ('navigation', nav_band, 0.5)]:
+    solid = colour_change('02b-top', '02e-solid', band)
+    restored = colour_change('02b-top', '02e-glass', band)
+    print(f'WebView glass {surface} switch {solid:.2f}, restored {restored:.2f}', flush=True)
+    if solid <= minimum or restored >= solid / 3:
+        raise RuntimeError(f'Transparency setting did not change and restore the rendered {surface}')
 if missing_gauges:
     raise RuntimeError(f'Missing capacity gauges: {missing_gauges}')
-if solid <= 5 or restored >= solid / 3:
-    raise RuntimeError('Transparency setting did not change and restore the rendered header')
 verify('03-openwrt', ['OpenWrt', 'QEMU100', '控制台', '快照'], '配置')
 verify('04-hardware', ['计算与内存', '启动顺序', 'Cloud-Init'], '控制台')
 verify('05-console', ['OpenWrt', '触控板', '离线练习', '组合键'])

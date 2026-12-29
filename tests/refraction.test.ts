@@ -1,35 +1,36 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {lensMap,bleed,scale} from '../src/refraction.ts'
+import {lensMap,scale} from '../src/refraction.ts'
 
 type MapData=ReturnType<typeof lensMap>
 function sample(map:MapData,x:number,y:number){
   const p=4*(map.cols*y+x)
   return Array.from(map.data.subarray(p,p+2),v=>(v/255-.5)*scale)
 }
-test('the glass field keeps its centre neutral and bends opposing rims symmetrically',()=>{
-  const map=lensMap(320,56,28,'bottom')
-  assert.ok(sample(map,160,28).every(offset=>Math.abs(offset)<.15))
-  const left=sample(map,0,28)[0],right=sample(map,319,28)[0]
-  assert.ok(left>6&&right< -6)
-  assert.ok(Math.abs(left+right)<.3)
-  assert.ok(sample(map,160,13)[1]<sample(map,160,1)[1])
+test('all four sides pull the actual backdrop inwards, with a flat reading area',()=>{
+  const map=lensMap(320,60,30)
+  for(const [x,y] of [[30,30],[160,24],[280,36]])assert.ok(sample(map,x,y).every(n=>Math.abs(n)<.15))
+  const left=sample(map,0,30)[0],right=sample(map,319,30)[0]
+  const top=sample(map,160,0)[1],bottom=sample(map,160,59)[1]
+  assert.ok(left>18&&top>18)
+  assert.ok(Math.abs(left+right)<.3&&Math.abs(top+bottom)<.3)
   assert.ok(sample(map,40,1)[0]>1&&sample(map,279,1)[0]< -1)
 })
-test('only the content-facing bevel reaches into the adjacent scroll area',()=>{
-  const top=lensMap(320,56,28,'bottom'),bottom=lensMap(320,56,28,'top')
-  const a=sample(top,160,55)[1],b=sample(bottom,160,bleed)[1]
-  assert.equal(top.rows,56+bleed)
-  assert.equal(bottom.rows,56+bleed)
-  assert.ok(a>18&&a<bleed&&b< -18&&b> -bleed)
-  assert.ok(Math.abs(a+b)<.3)
-  assert.ok(sample(top,160,0)[1]>0)
-  assert.ok(sample(bottom,160,55+bleed)[1]<0)
+test('the bevel curls at the perimeter and relaxes continuously towards the centre',()=>{
+  const map=lensMap(320,60,30)
+  const bend=(y:number)=>sample(map,160,y)[1]
+  assert.ok(bend(0)-bend(2)>2)
+  assert.ok(bend(9)>3&&bend(19)<1)
+  for(let i=1;i<29;i++)assert.ok(bend(i)<=bend(i-1))
+  const [x,y]=sample(map,9,9)
+  assert.ok(x>6&&y>6)
 })
-test('the side rail has no overscan and tablet maps use a bounded number of samples',()=>{
-  const rail=lensMap(88,300,38,'rail')
-  assert.equal(rail.rows,300)
-  assert.equal(rail.cols,88)
-  const wide=lensMap(1920,64,28,'bottom')
+test('vertical and horizontal glass use the same profile without overscan',()=>{
+  const rail=lensMap(60,320,30),bar=lensMap(320,60,30)
+  assert.equal(rail.rows,320)
+  for(const x of [30,60,160,258])for(const y of [0,2,8,27]){
+    assert.deepEqual(sample(rail,y,x).reverse(),sample(bar,x,y))
+  }
+  const wide=lensMap(1920,64,28)
   assert.ok(wide.cols<=512&&wide.data.byteLength<64*1024)
 })

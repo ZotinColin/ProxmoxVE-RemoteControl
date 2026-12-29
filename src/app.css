@@ -1,12 +1,14 @@
-/* Keep controls outside the scrollport, including when the keyboard resizes the WebView. */
+/* Equal margins and padding allow optical overlap without moving the rows. */
 .app {
-  --gutter:16px;
+  --gutter:16px;--under-top:0px;--under-bottom:0px;--head-gap:6px;--foot-gap:16px;
   display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:760px;margin:auto;
   padding:env(safe-area-inset-top) var(--gutter) env(safe-area-inset-bottom)
 }
 .app>main {
-  flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scroll-padding-block:10px;
-  margin-inline:calc(-1 * var(--gutter));padding:6px var(--gutter) 16px
+  flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+  scroll-padding-block:calc(var(--under-top) + 10px) calc(var(--under-bottom) + 10px);
+  margin:calc(-1 * var(--under-top)) calc(-1 * var(--gutter)) calc(-1 * var(--under-bottom));
+  padding:calc(var(--under-top) + var(--head-gap)) var(--gutter) calc(var(--under-bottom) + var(--foot-gap))
 }
 .app-bar {display:flex;align-items:center;flex:none;position:relative;background:var(--bg);z-index:2}
 .app-bar h1 {flex:1;min-width:0;font-size:1.5rem}

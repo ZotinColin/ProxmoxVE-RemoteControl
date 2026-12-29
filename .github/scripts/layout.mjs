@@ -55,7 +55,26 @@ function inspect(){
   if(main){
     check(doc.scrollHeight<=h+1,'page scrolls behind the header')
     check(!bar.querySelector('[aria-label="前进"]'),'header forward button')
-    separate([bar,main,nav,first('.activity-dock')].filter(Boolean))
+    const dock=first('.activity-dock')
+    separate([bar,nav,dock].filter(Boolean))
+    // Content scrolls behind the lens. Buttons at both ends and focus
+    // navigation must still land in the strip between the controls.
+    const style=getComputedStyle(main),box=bounds(main)
+    const head=parseFloat(style.getPropertyValue('--under-top'))
+    const foot=parseFloat(style.getPropertyValue('--under-bottom'))
+    const bottom=dock||w<860&&nav
+    check(box.top+head>=bounds(bar).bottom-1,'unsafe toolbar inset')
+    if(bottom)check(box.bottom-foot<=bounds(bottom).top+1,'unsafe bottom inset')
+    if(nav&&w>=860)check(box.left>=bounds(nav).right,'rail overlaps content')
+    check(parseFloat(style.scrollPaddingTop)>=head&&parseFloat(style.scrollPaddingBottom)>=foot,'focus behind glass')
+    if(main.scrollTop<=1&&root===document){
+      const action=first('button:not(:disabled),input,select',main)
+      if(action)check(bounds(action).top>=bounds(bar).bottom-1,'first control under toolbar')
+    }
+    if(bottom&&root===document&&main.scrollTop+main.clientHeight>=main.scrollHeight-1){
+      const last=all('button:not(:disabled),input,select',main).at(-1)
+      if(last)check(bounds(last).bottom<=bounds(bottom).top+1,'last control under navigation')
+    }
   }
   const viewport={left:0,top:0,right:w,bottom:h}
   for(const el of all('.app-bar,.app>main,.app>nav,.activity-dock,dialog[open],.viewer-window,.viewer-window>header,.full-tools'))inside(el,viewport)
@@ -75,8 +94,6 @@ function inspect(){
   for(const pane of all('.glass-optic')){
     inside(pane,bounds(pane.parentElement))
     check(getComputedStyle(pane).pointerEvents==='none','material intercepts taps')
-    const reflection=first('.glass-reflection',pane)
-    if(reflection)check(Math.abs(bounds(reflection).width-bounds(pane).width)<=1,'reflection does not span the bar')
   }
   for(const el of all('.tabs button,.button,.remote-key,.dock-button span,.guest-progress button,.app>nav button',root)){
     noOverflow(el)
@@ -160,7 +177,8 @@ try {
     const problems=[]
     if(material.transmission<20||material.opaque>1)problems.push('background transmission or solid fallback')
     if(material.rim<=Math.max(1,material.centre)||material.centre>5)problems.push('refraction should stay near the rim')
-    if(material.scrollEdge<=1)problems.push('header misses nearby scrolling colours')
+    if(material.headerFlow<3||material.transition<45||material.navFlow<.5)problems.push('list not visible through the middle of the glass')
+    if(material.solidFlow>.5)problems.push('solid mode shows underlying content')
     if(problems.length)console.log('Layout issue',id,problems)
     report.push({id,problems})
   }

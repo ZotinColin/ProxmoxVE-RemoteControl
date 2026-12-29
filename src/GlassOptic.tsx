@@ -1,78 +1,106 @@
 import {useLayoutEffect,useRef} from 'react'
-import {bleed,lensMap,scale,type Edge} from './refraction'
+import {lensMap,scale} from './refraction'
 
-// Some WebViews limit the backdrop to the visible bar. Carry the colours of
-// adjacent surfaces to its lip without reading text, images or screen pixels.
-function reflectPanels(top:HTMLElement){
-  const app=top.closest<HTMLElement>('.app')!
-  const stops=['--reflect-left','--reflect-middle','--reflect-right']
-  let frame=0
-  function paint(){
-    frame=0
-    const updates:Array<[HTMLElement,string[]]>=[]
-    for(const lip of app.querySelectorAll<HTMLElement>('.glass-reflection')){
-      const box=lip.getBoundingClientRect()
-      if(!box.width)continue
-      const y=lip.closest('nav')?box.top-22:box.bottom+22
-      const tones=[.16,.5,.84].map(fraction=>{
-        const hit=document.elementFromPoint(box.left+box.width*fraction,y)
-        const panel=hit?.closest('.summary,.panel,.tabs')
-        return panel&&app.contains(panel)?getComputedStyle(panel).backgroundColor:'transparent'
-      })
-      updates.push([lip,tones])
-    }
-    for(const [lip,tones] of updates)stops.forEach((name,i)=>{
-      if(lip.style.getPropertyValue(name)!==tones[i])lip.style.setProperty(name,tones[i])
-    })
+// Extend the scrollport, not the tappable area. Negative margins and matching
+// padding cancel exactly, keeping scrollTop and the first/last row positions.
+export function watchGlass(app:HTMLElement){
+  const bar=app.querySelector<HTMLElement>('.app-bar')!
+  const nav=app.querySelector<HTMLElement>(':scope>nav'),dock=app.querySelector('.activity-dock')
+  const surfaces=nav?[bar,nav]:[bar]
+  const main=app.querySelector<HTMLElement>(':scope>main:not([hidden])')!
+  const mode=matchMedia('(prefers-reduced-transparency:reduce)')
+  const rail=matchMedia('(min-width:860px)')
+  let frame=0,panels:Element[]=[]
+  function length(el:HTMLElement){
+    const style=getComputedStyle(el)
+    return el.getBoundingClientRect().height+parseFloat(style.marginTop)+parseFloat(style.marginBottom)
   }
-  function schedule(){if(!frame)frame=requestAnimationFrame(paint)}
-  const resize=new ResizeObserver(schedule)
-  resize.observe(app)
-  resize.observe(top)
-  const changes=new MutationObserver(schedule)
-  changes.observe(app,{subtree:true,childList:true,attributeFilter:['hidden','inert']})
-  app.addEventListener('scroll',schedule,{capture:true,passive:true})
-  schedule()
+  function measure(){
+    const enabled=!mode.matches&&CSS.supports('backdrop-filter','blur(1px)')
+    app.style.setProperty('--under-top',(enabled?length(bar):0)+'px')
+    app.style.setProperty('--under-bottom',(enabled&&nav&&!dock&&!rail.matches?length(nav):0)+'px')
+    light()
+  }
+  // Decide contrast from known dark surfaces only. Colour, text, graphs and
+  // shadows all come straight from the compositor, never a captured image.
+  function light(){
+    frame=0
+    const bounds=panels.map(panel=>panel.getBoundingClientRect())
+    const areas=surfaces.map(el=>el.getBoundingClientRect())
+    const resting=main.scrollTop<1
+    surfaces.forEach((el,i)=>{
+      const area=areas[i]
+      let cover=0
+      for(const rect of bounds){
+        const w=Math.max(0,Math.min(rect.right,area.right)-Math.max(rect.left,area.left))
+        const h=Math.max(0,Math.min(rect.bottom,area.bottom)-Math.max(rect.top,area.top))
+        cover+=w*h/(area.width*area.height)
+      }
+      const guard=String(Math.max(0,Math.round(Math.min(cover,1-cover)*18)/10))
+      el.toggleAttribute('data-night',cover>.5)
+      if(el.style.getPropertyValue('--guard')!==guard)el.style.setProperty('--guard',guard)
+    })
+    if(app.hasAttribute('data-rest')!==resting)app.toggleAttribute('data-rest',resting)
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(light)}
+  function refresh(){
+    panels=Array.from(main.querySelectorAll('.summary,.log'))
+    schedule()
+  }
+  const sizes=new ResizeObserver(measure)
+  sizes.observe(bar)
+  sizes.observe(app)
+  if(nav)sizes.observe(nav)
+  const changes=new MutationObserver(refresh)
+  changes.observe(main,{childList:true,subtree:true})
+  main.addEventListener('scroll',schedule,{passive:true})
+  mode.addEventListener('change',measure)
+  rail.addEventListener('change',measure)
+  refresh()
+  measure()
   return ()=>{
-    app.removeEventListener('scroll',schedule,true)
+    main.removeEventListener('scroll',schedule)
+    mode.removeEventListener('change',measure)
+    rail.removeEventListener('change',measure)
+    sizes.disconnect()
     changes.disconnect()
-    resize.disconnect()
     cancelAnimationFrame(frame)
+    app.style.removeProperty('--under-top')
+    app.style.removeProperty('--under-bottom')
+    app.removeAttribute('data-rest')
+    for(const el of surfaces){
+      el.removeAttribute('data-night')
+      el.style.removeProperty('--guard')
+    }
   }
 }
 
-// A bar can change size when it becomes a side rail, rotates or gains a line
-// of text. Scrolling and dragging never regenerate the displacement map.
+// The lens field changes with the shape only. The compositor refracts the
+// current backdrop on every frame without regenerating or reading it in JS.
 export function GlassOptic({bar}:{bar:'top'|'nav'}){
   const map=useRef<SVGFEImageElement>(null)
   const id='pve-lens-'+bar
   useLayoutEffect(()=>{
-    if(bar==='top')return reflectPanels(map.current!.closest('i')!)
-  },[bar])
-  useLayoutEffect(()=>{
     const image=map.current!,pane=image.closest('i')!,host=pane.parentElement!
-    if(!CSS.supports('backdrop-filter','url("#'+id+'")'))return
+    if(!CSS.supports('filter','url("#'+id+'")'))return
     let last=''
     function measure(){
       const width=pane.clientWidth,height=pane.clientHeight
       if(!width||!height)return
-      const edge:Edge=bar==='top'?'bottom':matchMedia('(min-width:860px)').matches?'rail':'top'
       const radius=parseFloat(getComputedStyle(host).borderTopLeftRadius)
-      const shape=[width,height,radius,edge].join('/')
+      const shape=[width,height,radius].join('/')
       if(shape===last)return
       last=shape
-      const {data,cols,rows}=lensMap(width,height,radius,edge)
+      const {data,cols,rows}=lensMap(width,height,radius)
       const canvas=document.createElement('canvas')
       canvas.width=cols
       canvas.height=rows
       const context=canvas.getContext('2d')
       if(!context)return
       context.putImageData(new ImageData(data,cols,rows),0,0)
-      const extra=edge==='rail'?0:bleed
       image.setAttribute('width',String(width))
-      image.setAttribute('height',String(height+extra))
+      image.setAttribute('height',String(height))
       image.setAttribute('href',canvas.toDataURL())
-      host.style.setProperty('--overscan',extra+'px')
       host.style.setProperty('--refraction','url("#'+id+'")')
     }
     const sizes=new ResizeObserver(measure)
@@ -80,10 +108,9 @@ export function GlassOptic({bar}:{bar:'top'|'nav'}){
     measure()
     return ()=>{
       sizes.disconnect()
-      host.style.removeProperty('--overscan')
       host.style.removeProperty('--refraction')
     }
-  },[bar,id])
+  },[id])
   return <i className="glass-optic" aria-hidden="true"><svg width="0" height="0">
     <defs>
       <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
@@ -91,5 +118,5 @@ export function GlassOptic({bar}:{bar:'top'|'nav'}){
         <feDisplacementMap colorInterpolationFilters="sRGB" in="SourceGraphic" in2="offsets" scale={scale} xChannelSelector="R" yChannelSelector="G"/>
       </filter>
     </defs>
-  </svg><span className="glass-reflection"/></i>
+  </svg></i>
 }

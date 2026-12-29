@@ -44,7 +44,17 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends fonts-noto-cjk
           fi
-          npm run test:layout
+          GLASS_RECORD=1 npm run test:layout
+          python3 -m pip install --disable-pip-version-check --only-binary=:all: Pillow==13.0.0
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          frames = [Image.open(p).convert('RGB') for p in sorted(Path('dist/glass-frames').glob('*.png'))]
+          times = [60] * len(frames)
+          times[0] = times[25] = times[50] = 650
+          frames[0].save('dist/layout/motion.webp', save_all=True, append_images=frames[1:],
+                         duration=times, loop=0, quality=91, method=4)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

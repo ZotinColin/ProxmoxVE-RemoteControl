@@ -1,20 +1,18 @@
-@property --reflect-left {syntax:"<color>";inherits:false;initial-value:transparent}
-@property --reflect-middle {syntax:"<color>";inherits:false;initial-value:transparent}
-@property --reflect-right {syntax:"<color>";inherits:false;initial-value:transparent}
+@property --azimuth {syntax:"<angle>";inherits:false;initial-value:-38deg}
 :root {
-  --glass:#ffffff54;--glass-solid:#f9fafc;--cover:#f9fafcb3;
+  --glass:#ffffff23;--glass-solid:#f9fafc;--cover:#f9fafc98;
   --edge:#ffffffea;--gleam:#ffffff94;--under:#1b27341a;
-  --lens:#ffffff60;--lens-shade:#bacbda4a;--rim:#2436461a;
+  --lens:#ffffff60;--rim:#2436461a;
   --depth:0 8px 20px #273b5017,0 2px 5px #1a324216;
-  --polar:#a4c6e2;--amber:#ffbb88;--mist:#dde8f1;
-  --ink:#3d4958;--picked:#a73304;--shine:#fff;--shadow-edge:#162c4640;
+  --selection:#11203916;--ink:#11141a;--picked:#a43100;
+  --cast:0 6px 16px #1822321c,0 1px 4px #151e2d21;--shade:#131d2a30;
 }
 :root.dark {
-  --glass:#151b246b;--glass-solid:#202328;--cover:#181d26c9;
+  --glass:#14161b33;--glass-solid:#202328;--cover:#14161ba8;
   --edge:#ffffff52;--gleam:#ffffff30;--under:#0005;
-  --lens:#eaf3ff27;--lens-shade:#8194aa18;--rim:#ffffff21;--depth:0 8px 24px #0005,0 2px 6px #0003;
-  --polar:#254e75;--amber:#84452b;--mist:#1c2a38;
-  --ink:#dae3ec;--picked:#ffbb91;--shine:#ffffff94;--shadow-edge:#0008;
+  --lens:#eaf3ff27;--rim:#ffffff21;--depth:0 8px 24px #0005,0 2px 6px #0003;
+  --selection:#ffffff23;--ink:#fff;--picked:#ffb27f;
+  --cast:0 6px 18px #0005,0 1px 4px #0006;--shade:#0006;
 }
 .app nav,.tabs {isolation:isolate;position:relative}
 .app nav,.tabs,dialog,.app-bar,.viewer-window {
@@ -24,7 +22,7 @@
 .glass-optic {display:none}
 .app-bar {
   background:var(--material);
-  border-radius:28px;box-shadow:var(--edge-light),0 1px 3px var(--under);
+  border-radius:34px;box-shadow:var(--edge-light),0 1px 3px var(--under);
   margin:8px -5px;padding:5px 7px 5px 12px;
   min-height:62px;
 }
@@ -49,9 +47,9 @@
 .app nav::before,.tabs::before {
   content:"";position:absolute;pointer-events:none;z-index:-1;top:0;left:0;
   transform:translate3d(var(--lens-x,0),var(--lens-y,0),0);width:var(--lens-w,0);height:var(--lens-h,0);
-  background:linear-gradient(157deg,var(--gleam),transparent 46%,var(--lens-shade)),var(--lens);
-  border-radius:inherit;box-shadow:var(--edge-light),0 1px 4px var(--under),0 0 0 1px var(--rim);
+  background:var(--selection);border-radius:inherit;
 }
+.tabs::before {background:var(--surface);box-shadow:0 1px 4px var(--under)}
 .app nav.settled::before,.tabs.settled::before {
   transition:transform .36s cubic-bezier(.24,1.19,.36,1),width .26s ease-out,height .26s ease-out;
 }
@@ -90,7 +88,7 @@ dialog .sheet>header .button {background:var(--lens);box-shadow:var(--edge-light
   .app .app-bar,.app:has(.details) .app-bar {min-height:48px;margin-block:3px;padding-block:0}
   .app-bar .server-switch small {display:none}
   .app-bar .logo {width:36px;height:36px}
-  .app>main {padding-block:4px 10px}
+  .app {--head-gap:4px;--foot-gap:10px}
   .app nav {padding-block:3px}
   .app nav button {min-height:44px}
 }
@@ -142,15 +140,6 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
   html[data-columns="3"] .app:has(.overview):not(:has(.details)) {max-width:1500px}
   html[data-columns="3"] .overview {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media(prefers-reduced-motion:no-preference) {
-  .app nav:active::before,.tabs:active::before {transform:translate3d(var(--lens-x,0),var(--lens-y,0),0) scale(1.04,1.05)}
-  .app nav.tracking::before,.tabs.tracking::before {
-    transition:transform .065s linear,width .09s ease-out;
-    transform:translate3d(var(--lens-x),var(--lens-y),0) scale(1.08,1.06);
-    background:radial-gradient(80px 54px at calc(var(--glint-x) - var(--lens-x)) calc(var(--glint-y) - var(--lens-y)),var(--edge),transparent),linear-gradient(140deg,var(--gleam),transparent 58%,var(--lens-shade)),var(--lens);
-    box-shadow:var(--edge-light),0 4px 14px var(--under),inset 0 -2px 3px var(--rim);
-  }
-}
 .app nav,.tabs {touch-action:pan-y pinch-zoom}
 @media(min-width:860px) {
   .app nav {touch-action:pan-x pinch-zoom}
@@ -159,35 +148,70 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
   .app nav {touch-action:pan-y}
 }
 
-/* The scrollport ends at the controls. Light at either end of the page gives
-   the material a backdrop even while the list is at rest. */
-@supports (backdrop-filter:blur(8px)) {
+/* A stationary selection is ink. Only the moving thumb rises above the bar. */
+.app nav,.tabs,.app-bar {user-select:none}
+.app nav button:active,.tabs button:active {opacity:1}
+@media(prefers-reduced-motion:no-preference) {
+  .app nav.tracking::before,.tabs.tracking::before {
+    transition:transform 72ms linear,width 90ms ease-out;
+    transform:translate3d(var(--lens-x),var(--lens-y),0) scale(var(--stretch-x),var(--stretch-y));
+    background:radial-gradient(80px 48px at calc(var(--glint-x) - var(--lens-x)) calc(var(--glint-y) - var(--lens-y)),var(--gleam),transparent),#ffffff0b;
+    box-shadow:inset 1px 1px 1px var(--edge),inset -1px -1px 1px var(--gleam),inset 0 -3px 5px -3px var(--shade),0 4px 12px var(--shade);
+  }
+  .app nav.tracking button[aria-current] {color:var(--ink)}
+  .app nav.tracking button[data-aim] {color:var(--picked)}
+  .app nav button svg {transition:transform .29s cubic-bezier(.23,1.5,.38,1)}
+  .app nav.tracking button[data-aim] svg,.app nav button:active svg {transform:translateY(-1px) scale(1.14)}
+}
+
+@supports (backdrop-filter:blur(1px)) {
   @media not all and (prefers-reduced-transparency:reduce) {
-    :root:not(.solid) body:has(.login) {
-      background:
-        radial-gradient(ellipse 290px 146px at calc(50% + 194px) 164px,var(--amber),transparent 86%),
-        radial-gradient(ellipse 420px 195px at calc(50% - 194px) 208px,var(--mist),transparent 86%),var(--bg);
-      background-repeat:no-repeat;
+    /* The artwork belongs to the node card, and scrolls off with it.
+       Keep all actual controls at their original positions. */
+    @media(max-width:859px) {
+      :root:not(.solid) .overview .summary {
+        --cap:calc(var(--under-top) + var(--head-gap));
+        margin:calc(-1 * var(--cap)) calc(-1 * var(--gutter)) 0;
+        padding-top:calc(8px + var(--cap));
+        padding-inline:calc(20px + var(--gutter));
+        border-radius:0 0 26px 26px;
+        background:#202225 url('./overview-light.svg') center top / 100% calc(var(--cap) + 12px) no-repeat;
+      }
+      @media(max-width:365px) {
+        :root:not(.solid) .overview .summary {padding-inline:calc(16px + var(--gutter))}
+      }
+      .app[data-rest] .app-bar[data-night] {--focus:2px}
+    }
+    :root:not(.solid) .app>main {
+      /* Fade the last few pixels so text never peeks out of the system edge. */
+      --fade:linear-gradient(to bottom,transparent,#000 calc(var(--under-top) * .45),#000 calc(100% - var(--under-bottom) * .62),transparent);
+      -webkit-mask-image:var(--fade);mask-image:var(--fade);
+    }
+    :root:not(.solid) .app[data-rest]>main {
+      --fade:linear-gradient(to top,transparent,#000 calc(var(--under-bottom) * .62));
     }
     :root:not(.solid) .login .tabs {
-      background:var(--glass);backdrop-filter:blur(10px) saturate(140%);box-shadow:var(--edge-light),var(--depth);
+      background:var(--glass);backdrop-filter:blur(5px) saturate(135%);box-shadow:var(--edge-light),var(--cast);
       --muted:var(--ink)
     }
-    :root:not(.solid) body:has(.app) {
-      background:
-        linear-gradient(var(--bg),transparent 16px,transparent calc(100% - 20px),var(--bg)),
-        radial-gradient(ellipse min(96vw,740px) 125px at 4% -34px,transparent 25%,var(--polar) 68%,var(--mist) 69%,transparent 88%),
-        radial-gradient(ellipse min(68vw,560px) 132px at 100% -18px,var(--amber),transparent 92%),
-        radial-gradient(ellipse min(74vw,640px) 146px at 0 calc(100% + 38px),var(--amber),transparent 92%),
-        radial-gradient(ellipse min(98vw,800px) 172px at 108% calc(100% + 30px),var(--mist) 28%,var(--polar) 60%,transparent 61%),
-        linear-gradient(170deg,var(--mist),var(--bg) 22%,var(--bg) 76%,var(--mist));
-    }
     :root:not(.solid) :is(.app-bar,.app nav) {
-      --material:transparent;--muted:var(--ink);
-      box-shadow:0 0 0 .5px var(--rim),var(--depth);
+      --material:transparent;--muted:var(--ink);color:var(--ink);
+      box-shadow:0 0 0 .5px var(--rim),var(--cast);
+      --tint-rgb:255 255 255;
     }
+    :root.dark:not(.solid) :is(.app-bar,.app nav),:root:not(.solid) :is(.app-bar,.app nav)[data-night] {
+      --tint-rgb:12 16 23;
+    }
+    :root:not(.solid) :is(.app-bar,.app nav)[data-night] {
+      --picked:#ffba87;--selection:#ffffff23;
+      --ink:#fff;--muted:#ebf0f6;--glass:#080f1a2a;--glass-solid:#202225;
+      --text:#fff;--surface:#17202a;--soft:#ffffff21;--good:#6fe6af;--danger:#ff978f;
+      --gleam:#ffffff52;--shade:#0007;
+      text-shadow:0 1px 3px #0006;
+    }
+    :root:not(.solid) .app-bar[data-night] .logo {background:transparent;color:#ff8d51}
     :root:not(.solid) .app nav {border-color:transparent}
-    :root:not(.solid) .app nav button[aria-current] {color:var(--picked)}
+    :root:not(.solid) .app nav:not(.tracking) button[aria-current] {color:var(--picked)}
     .glass-optic {
       display:block;position:absolute;inset:0;pointer-events:none;
       overflow:hidden;border-radius:inherit;z-index:-2;
@@ -195,49 +219,41 @@ body:has(.viewer-window:not(.floating)) {overflow:hidden}
     .glass-optic>svg {position:absolute}
     .glass-optic::before {
       content:"";position:absolute;inset:0;
-      background:var(--glass);
-      /* Keep the displacement filter local to the glass surface. Applying
-         the SVG graph directly to the backdrop can corrupt scrolling tiles. */
-      backdrop-filter:blur(3px) saturate(138%);
+      /* Dampen the split second where a light/dark boundary crosses text. */
+      background:linear-gradient(rgb(var(--tint-rgb) / calc(var(--guard,0) * .68)) 0 100%),var(--glass);
+      backdrop-filter:blur(var(--focus,5.5px)) saturate(155%);
       filter:var(--refraction,none);
     }
-    .app-bar .glass-optic::before {bottom:calc(-1 * var(--overscan,0px))}
-    nav .glass-optic::before {top:calc(-1 * var(--overscan,0px))}
-    /* Confine reflected surface colours to the lip, below the specular edge. */
-    .glass-reflection {
-      --direction:to bottom;
-      position:absolute;inset-inline:0;bottom:0;height:10px;opacity:.3;
-      background:linear-gradient(90deg,var(--reflect-left) 16%,var(--reflect-middle),var(--reflect-right) 84%);
-      -webkit-mask-image:linear-gradient(var(--direction),transparent,#000);
-      mask-image:linear-gradient(var(--direction),transparent,#000);
-      transition:--reflect-left .12s linear,--reflect-middle .12s linear,--reflect-right .12s linear;
-    }
-    nav .glass-reflection {--direction:to top;bottom:auto;top:0}
-    @media(min-width:860px) {nav .glass-reflection {display:none}}
+    /* A directional specular rim rather than a white wash over the face. */
     .glass-optic::after {
-      content:"";position:absolute;inset:0;border-radius:inherit;
-      background:linear-gradient(135deg,var(--gleam),transparent 24%,transparent 75%,var(--gleam));
-      box-shadow:inset 1px 1px 1px var(--shine),inset -1px -1px 1px var(--edge),
-        inset 0 -3px 4px -3px var(--shadow-edge),inset 0 4px 8px -5px var(--edge);
+      content:"";position:absolute;inset:0;border-radius:inherit;padding:1.25px;
+      transition:--azimuth .36s ease-out;
+      background:conic-gradient(from var(--azimuth,-38deg),
+        #fffffff5,#ffffff60 67deg,#ffffff14 94deg,#ffffff23 119deg,
+        #ffffffce 170deg,#ffffff42 220deg,#ffffff08 263deg,#ffffff24 285deg,#fffffff5);
+      -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+      -webkit-mask-composite:xor;mask-composite:exclude;
     }
-    :root:not(.solid) .app-bar::before {
+    :is(.app-bar:active,nav:active,nav.tracking) .glass-optic::after {
+      --azimuth:var(--light-direction,-38deg);transition-duration:.07s;
+    }
+    :root:not(.solid) .app-bar::before,:root:not(.solid) .app nav::after {
       content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
-      background:radial-gradient(100px 60px at var(--glint-x) var(--glint-y),var(--edge),transparent);
-      opacity:0;transition:opacity .28s;
+      box-shadow:inset 0 -4px 5px -4px var(--shade),inset 1px 3px 6px -5px #fff;
     }
-    :root:not(.solid) .app-bar:active::before {opacity:.55;transition-duration:.08s}
-    /* Keep readable surfaces behind forms, terminal output and remote video.
-       Only the window frame samples the content beneath a live session. */
+    :root:not(.solid) .app-bar:active::before,:root:not(.solid) .app nav:active::after {
+      background:radial-gradient(92px 66px at var(--glint-x) var(--glint-y),#ffffff5e,transparent);
+    }
+    /* Forms, terminal output and remote video do not pass through the lens. */
     :root:not(.solid) dialog {
-      --material:var(--cover);backdrop-filter:blur(16px) saturate(145%);
+      --material:var(--cover);backdrop-filter:blur(14px) saturate(140%);
     }
     :root:not(.solid) .viewer-window.floating {background:transparent}
     :root:not(.solid) .viewer-window.floating>header {
-      background:linear-gradient(150deg,var(--gleam),transparent 42%),var(--cover);
-      backdrop-filter:blur(12px) saturate(138%);--muted:var(--ink)
+      background:var(--cover);box-shadow:var(--edge-light);
+      backdrop-filter:blur(10px) saturate(150%);--muted:var(--ink)
     }
     .viewer-window.floating>.console {background:var(--glass-solid)}
-    /* No stacked filters behind an opaque session or a modal. */
     .app[inert] .glass-optic,body:has(dialog[open]) .glass-optic {display:none}
     body:has(dialog[open]) :is(.app nav,.app-bar) {background:var(--glass-solid)}
   }
