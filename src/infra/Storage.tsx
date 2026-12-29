@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Archive,Disc3,Download,HardDrive,Link,Lock,PackageOpen,Trash2,Upload} from 'lucide-react'
 import {bytes,enc,native,percent,resourcePath,taskNode,timestamp,useApp,useQuery,type Resource} from '../core'
-import {Button,Facts,Field,Group,Metrics,Row,Section,Sheet,State,Status} from '../ui'
+import {Button,Facts,Field,Metrics,Row,Sheet,State,Status} from '../ui'
 import {choice,Editor,flag,join,Records,Selector,text,yesNo,type Input,type Item} from './shared'
 
 const contents:Record<string,string>={iso:'ISO 镜像',vztmpl:'容器模板',backup:'备份',images:'磁盘映像',rootdir:'容器卷',snippets:'片段',import:'导入'}
@@ -50,7 +50,7 @@ export function StorageDetail({resource:r}:{resource:Resource}){
           title={filename(v)} sub={join(v.format,v.ctime?timestamp(v.ctime):'',v.notes)} end={<>{flag(v.protected)&&<Lock size={15} aria-label="已保护"/>} {volumeSize(v)}</>} onClick={select}/>}
         details={(v,close,reload)=><Volume r={r} v={v} close={close} after={()=>{close();reload();q.reload()}}/>}/>
     </>}
-    {add==='config'&&<StorageEditor id={r.storage} close={()=>mode('')} after={after}/>}
+    {add==='config'&&<StorageEditor id={r.storage} initial={s} close={()=>mode('')} after={after}/>}
     {(add==='upload'||add==='download')&&<Import mode={add} r={r} kinds={uploads} initial={type} close={()=>mode('')} after={after}/>}
     {add==='templates'&&<Templates r={r} close={()=>mode('')} after={after}/>}
   </div>

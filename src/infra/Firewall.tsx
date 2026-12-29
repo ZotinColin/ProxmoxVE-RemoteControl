@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {ArrowDownLeft,ArrowUpRight,ListFilter,Shield,ShieldCheck} from 'lucide-react'
 import {enc,resourcePath,useApp,useQuery,type Resource} from '../core'
-import {Button,Facts,Group,Row,Sheet,State,Status} from '../ui'
+import {Button,Group,Row,Sheet,State,Status} from '../ui'
 import {choice,Editor,enable,flag,join,Log,names,note,Records,Selector,text,yesNo,type Input,type Item} from './shared'
 
 const policies={ACCEPT:'允许',DROP:'丢弃',REJECT:'拒绝'}

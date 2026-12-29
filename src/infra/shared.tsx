@@ -85,7 +85,7 @@ export function Editor({title,fields,source={},onClose,after,request,remove,chil
         }}
         return <Field key={f.key} label={f.label+(f.required?' *':'')} hint={f.hint}>
           {f.choices?<select {...props}>
-            {!f.required&&<option value="">默认</option>}
+            {!f.required&&(!initial[f.key]||f.clear)&&<option value="">默认</option>}
             {f.required&&!initial[f.key]&&<option value="">请选择</option>}
             {value&&!(value in f.choices)&&<option value={value}>{value}</option>}
             {Object.entries(f.choices).map(([k,v])=><option key={k} value={k}>{v}</option>)}

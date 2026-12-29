@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {KeyRound,Lock,Shield,UserRound,Users} from 'lucide-react'
 import {api,enc,timestamp,useApp,useQuery} from '../core'
-import {Button,Facts,Field,Group,Row,Sheet,State,Status} from '../ui'
+import {Button,Facts,Field,Row,Sheet,State,Status} from '../ui'
 import {choice,Editor,enable,flag,join,names,note,Records,Selector,text,yesNo,type Item,type Input} from './shared'
 
 const expire:Input={key:'expire',kind:'number',min:0,label:'过期时间（Unix 秒）',hint:'0 表示不额外限制有效期'}
@@ -103,6 +103,7 @@ function Tokens(){
 
 function CreateToken({path,user,close,reload}:{path:string,user:string,close:()=>void,reload:()=>void}){
   const [secret,setSecret]=useState<Item>()
+  const [dismiss,askDismiss]=useState(false)
   const [error,warn]=useState('')
   const [busy,setBusy]=useState(false)
   async function submit(e:React.FormEvent<HTMLFormElement>){
@@ -117,12 +118,13 @@ function CreateToken({path,user,close,reload}:{path:string,user:string,close:()=
     }catch(err){warn((err as Error).message)}finally{setBusy(false)}
   }
   // Keep the one-time secret in this dialog only. Never put it in the query cache.
-  if(secret)return <Sheet title="令牌已创建" onClose={close}>
+  if(secret)return <Sheet title="令牌已创建" onClose={()=>askDismiss(true)}>
     <div className="stack">
       <p className="infra-alert">密钥仅显示一次，请在关闭前保存。</p>
       <Field label="令牌 ID"><input readOnly onFocus={e=>e.target.select()} value={secret['full-tokenid']}/></Field>
       <Field label="密钥"><textarea readOnly onFocus={e=>e.target.select()} value={secret.value}/></Field>
-      <Button variant="primary" onClick={close}>已保存</Button>
+      {dismiss&&<small>关闭后无法再次查看密钥。</small>}
+      <Button variant="primary" onClick={close}>{dismiss?'确认关闭':'已保存'}</Button>
     </div>
   </Sheet>
   return <Sheet title="创建 API 令牌" onClose={()=>{if(!busy)close()}}>
